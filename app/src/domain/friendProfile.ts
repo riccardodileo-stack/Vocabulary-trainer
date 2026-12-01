@@ -87,6 +87,17 @@ export type FriendStreak = {
   asOf: DayKey | null;
 };
 
+/** A match between the user and a friend, from the user's side. */
+export type FriendMatch = {
+  id: string;
+  winner: 'me' | 'them' | null;
+  myRounds: number;
+  theirRounds: number;
+  /** Expired: the other didn't play in time. */
+  expired: boolean;
+  finishedAt: string | null;
+};
+
 /** One friend as friend_profile() returns it. stats and streak are null when hidden or never sent. */
 export type FriendProfile = {
   id: string;
@@ -96,6 +107,10 @@ export type FriendProfile = {
   friendsSince: string | null;
   /** false = the friend hides their stats. */
   shared: boolean;
+  /** Challenges between the two played to the end, won / lost by the user and drawn (always visible to friends). */
+  record: { played: number; won: number; lost: number; draws: number };
+  /** The last 5 of them, the latest first. */
+  history: FriendMatch[];
   streak: FriendStreak | null;
   stats: ProfileStats | null;
 };
@@ -154,6 +169,27 @@ function parseStreak(value: unknown): FriendStreak | null {
   };
 }
 
+function parseRecord(value: unknown): FriendProfile['record'] {
+  if (!isObject(value)) return { played: 0, won: 0, lost: 0, draws: 0 };
+  const won = count(value.won);
+  const lost = count(value.lost);
+  // An older server sends only won and lost
+  const played = Math.max(count(value.played), won + lost);
+  return { played, won, lost, draws: Math.max(0, played - won - lost) };
+}
+
+function parseMatch(value: unknown): FriendMatch | null {
+  if (!isObject(value) || !text(value.id)) return null;
+  return {
+    id: value.id as string,
+    winner: value.winner === 'me' || value.winner === 'them' ? value.winner : null,
+    myRounds: count(value.my_rounds),
+    theirRounds: count(value.their_rounds),
+    expired: value.status === 'expired',
+    finishedAt: text(value.finished_at),
+  };
+}
+
 /** Reads what the server sent, keeping only valid values (it was written by another phone). */
 export function parseFriendProfile(data: unknown): FriendProfile {
   if (!isObject(data) || !text(data.id) || !text(data.nickname)) {
@@ -167,6 +203,8 @@ export function parseFriendProfile(data: unknown): FriendProfile {
     photoPath: text(data.photo_path),
     friendsSince: text(data.friends_since),
     shared,
+    record: parseRecord(data.record),
+    history: Array.isArray(data.history) ? data.history.map(parseMatch).filter((match): match is FriendMatch => match !== null).slice(0, 5) : [],
     streak: shared ? parseStreak(data.streak) : null,
     stats: shared ? parseStats(data.stats) : null,
   };

@@ -1,0 +1,47 @@
+// DEBUG, to remove before the release (with set_challenge_unlimited on the server): a section
+// of the Settings with options for testing. Now: challenges without tokens for this account.
+
+import { Alert } from 'react-native';
+
+import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { ListGroup, ListRow } from '@/components/ListGroup';
+import { Section } from '@/components/Section';
+import { accountProblem } from '@/domain/account';
+import { refreshChallengeRewards } from '@/hooks/useChallengeSync';
+import { useT } from '@/i18n';
+import { setChallengeUnlimited } from '@/services/challenges';
+import { useChallengeStore } from '@/store/challengeStore';
+import { useProfileStore } from '@/store/profileStore';
+
+export function DebugSettings() {
+  const t = useT();
+  const unlimited = useChallengeStore((state) => state.unlimited);
+  const signedIn = useProfileStore((state) => state.userId !== null);
+
+  if (!signedIn) {
+    return null;
+  }
+
+  const change = async (on: boolean) => {
+    useChallengeStore.getState().setUnlimited(on);
+    try {
+      await setChallengeUnlimited(on);
+    } catch (error) {
+      useChallengeStore.getState().setUnlimited(!on);
+      Alert.alert(t.account.problems[accountProblem(error)]);
+    }
+    refreshChallengeRewards();
+  };
+
+  return (
+    <Section title={t.settings.debug} hint={t.settings.debugHint}>
+      <ListGroup>
+        <ListRow
+          icon={<ChallengeSymbol name="debug" size={22} color="textMuted" />}
+          label={t.settings.debugUnlimited}
+          toggle={{ value: unlimited, onChange: change }}
+        />
+      </ListGroup>
+    </Section>
+  );
+}

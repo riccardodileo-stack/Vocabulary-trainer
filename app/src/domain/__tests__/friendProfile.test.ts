@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { computeAchievements } from '../achievements';
+import { ACHIEVEMENT_RULES, computeAchievements } from '../achievements';
 import {
   buildProfileStats,
   daysSinceTraining,
@@ -146,6 +146,32 @@ describe('daysSinceTraining and friendAchievements', () => {
     const words = medals.find((medal) => medal.id === 'words');
     expect(words?.tier).toBe('silver');
     expect(medals.find((medal) => medal.id === 'streak')?.tier).toBeNull();
-    expect(medals).toHaveLength(6);
+    expect(medals).toHaveLength(ACHIEVEMENT_RULES.length);
+  });
+});
+
+describe('challenges between two friends', () => {
+  const base = { id: 'f1', nickname: 'bruno' };
+
+  it('reads the record and the last matches, dropping invalid ones', () => {
+    const profile = parseFriendProfile({
+      ...base,
+      record: { played: 4, won: 2, lost: 1, draws: 1 },
+      history: [
+        { id: 'c1', status: 'finished', winner: 'me', my_rounds: 3, their_rounds: 1, finished_at: '2026-11-30T10:00:00Z' },
+        { id: 'c2', status: 'expired', winner: 'them', my_rounds: 0, their_rounds: 1, finished_at: '2026-11-29T10:00:00Z' },
+        { nope: true },
+      ],
+    });
+    expect(profile.record).toEqual({ played: 4, won: 2, lost: 1, draws: 1 });
+    expect(profile.history).toHaveLength(2);
+    expect(profile.history[0]).toMatchObject({ winner: 'me', myRounds: 3, theirRounds: 1, expired: false });
+    expect(profile.history[1].expired).toBe(true);
+  });
+
+  it('an older server sends only won and lost', () => {
+    const profile = parseFriendProfile({ ...base, record: { won: 2, lost: 1 } });
+    expect(profile.record).toEqual({ played: 3, won: 2, lost: 1, draws: 0 });
+    expect(profile.history).toEqual([]);
   });
 });

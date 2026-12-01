@@ -2,6 +2,7 @@
 
 import { router } from 'expo-router';
 
+import { DebugSettings } from '@/components/DebugSettings';
 import { ListGroup, ListRow } from '@/components/ListGroup';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -63,6 +64,9 @@ export default function SettingsScreen() {
           />
         </ListGroup>
       </Section>
+
+      {/* DEBUG: to remove before the release */}
+      <DebugSettings />
     </Screen>
   );
 }

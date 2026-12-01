@@ -17,8 +17,8 @@ const SYNC_DELAY_MS = 2000;
 let lastSent = '';
 
 export async function syncStreak(): Promise<void> {
-  const { days, bestStreak } = useActivityStore.getState();
-  const snapshot = streakSnapshot(days, bestStreak);
+  const { days, bestStreak, bonusSaveDays } = useActivityStore.getState();
+  const snapshot = streakSnapshot(days, bestStreak, undefined, bonusSaveDays);
   const key = JSON.stringify(snapshot);
   if (key === lastSent) {
     return;
@@ -45,7 +45,7 @@ export function useStreakSync(enabled: boolean) {
     syncStreak();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = useActivityStore.subscribe((state, previous) => {
-      if (state.days !== previous.days) {
+      if (state.days !== previous.days || state.bonusSaveDays !== previous.bonusSaveDays) {
         clearTimeout(timer);
         timer = setTimeout(syncStreak, SYNC_DELAY_MS);
       }

@@ -19,9 +19,11 @@ export type AchievementStats = {
   words: Word[];
   bestStreak: number;
   perfectQuizzes: number;
+  /** Challenges won against friends (from the server, see services/challenges.ts). */
+  challengeWins?: number;
 };
 
-export type AchievementId = 'words' | 'learned' | 'streak' | 'answers' | 'perfect' | 'polyglot';
+export type AchievementId = 'words' | 'learned' | 'streak' | 'answers' | 'perfect' | 'polyglot' | 'challenger';
 
 type AchievementRule = {
   id: AchievementId;
@@ -43,6 +45,7 @@ export const ACHIEVEMENT_RULES: AchievementRule[] = [
   { id: 'answers', icon: '🎯', targets: [50, 250, 1000, 5000], value: correctAnswers },
   { id: 'perfect', icon: '🎉', targets: [1, 5, 20, 50], value: ({ perfectQuizzes }) => perfectQuizzes },
   { id: 'polyglot', icon: '🌍', targets: [2, 3, 4, 5], value: studiedLanguages },
+  { id: 'challenger', icon: '⚔️', targets: [1, 5, 25, 100], value: ({ challengeWins }) => challengeWins ?? 0 },
 ];
 
 export type Achievement = {

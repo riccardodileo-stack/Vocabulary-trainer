@@ -21,8 +21,11 @@ type ActivityState = {
   perfectQuizzes: number;
   /** Full rounds completed, keyed by the first word of each block. */
   blockCompletions: Partial<Record<string, number>>;
+  /** Days a streak save was won with challenges (5 wins, see services/challenges.ts). */
+  bonusSaveDays: DayKey[];
 
   markToday: () => void;
+  addBonusSave: (day: DayKey) => void;
   recordQuizFinished: (questions: number, mistakes: number, blockId?: string) => void;
 };
 
@@ -33,13 +36,16 @@ export const useActivityStore = create<ActivityState>()(
       bestStreak: 0,
       perfectQuizzes: 0,
       blockCompletions: {},
+      bonusSaveDays: [],
 
       markToday: () =>
         set((state) => {
           const days = withDay(state.days, dayKey());
           // The best streak counts the days kept alive by a save too
-          return { days, bestStreak: Math.max(state.bestStreak, streakStatus(days).best) };
+          return { days, bestStreak: Math.max(state.bestStreak, streakStatus(days, dayKey(), state.bonusSaveDays).best) };
         }),
+
+      addBonusSave: (day) => set((state) => ({ bonusSaveDays: [...state.bonusSaveDays, day] })),
 
       recordQuizFinished: (questions, mistakes, blockId) =>
         set((state) => {
@@ -63,6 +69,7 @@ export const useActivityStore = create<ActivityState>()(
           bestStreak: state.bestStreak ?? longestStreak(state.days),
           perfectQuizzes: state.perfectQuizzes ?? 0,
           blockCompletions: state.blockCompletions ?? {},
+          bonusSaveDays: state.bonusSaveDays ?? [],
         };
       },
       storage: persistStorage,
@@ -73,7 +80,8 @@ export const useActivityStore = create<ActivityState>()(
 /** The streak with its saves (see domain/activity.ts). */
 export function useStreakStatus(): StreakStatus {
   const days = useActivityStore((state) => state.days);
-  return streakStatus(days, dayKey());
+  const bonusSaveDays = useActivityStore((state) => state.bonusSaveDays);
+  return streakStatus(days, dayKey(), bonusSaveDays);
 }
 
 export function useTrainedToday(): boolean {

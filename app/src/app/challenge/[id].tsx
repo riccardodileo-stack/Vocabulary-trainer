@@ -1,0 +1,272 @@
+// One challenge: the two players and the score (rounds won, the first to 3 wins), what happens
+// now, the settings and the rounds with both results (the other's appear once you have played
+// that round too). When it's your turn: play the round, or make the next one and play it
+// (domain/challenge.ts makes the questions here on the phone). Also: decline, withdraw or give up.
+
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/AppText';
+import { Appear } from '@/components/Appear';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { ChallengeSymbol, PlayerAvatar, settingsSummary, statusLine } from '@/components/ChallengeParts';
+import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
+import { TopicIcon } from '@/components/TopicBadge';
+import { WORD_BANK } from '@/content/wordBank';
+import { accountProblem } from '@/domain/account';
+import {
+  buildBankRound,
+  buildDictionaryRound,
+  CHALLENGE_ROUNDS,
+  formatRoundTime,
+  roundTopic,
+  roundWinner,
+  type ChallengeDetail,
+  type ChallengeRound,
+} from '@/domain/challenge';
+import { refreshChallenges } from '@/hooks/useChallengeSync';
+import { useT } from '@/i18n';
+import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
+import { useProfileStore } from '@/store/profileStore';
+import { useActivePair } from '@/store/settingsStore';
+import { useWordStore } from '@/store/wordStore';
+import { radius, spacing, useTheme } from '@/theme';
+
+function RoundRow({ round, nickname }: { round: ChallengeRound; nickname: string }) {
+  const t = useT();
+  const { colors } = useTheme();
+  const mine = round.mine?.finished ? round.mine : null;
+  const theirs = round.theirs?.finished ? round.theirs : null;
+  const winner =
+    mine && theirs && mine.correct !== null && theirs.correct !== null && mine.timeMs !== null && theirs.timeMs !== null
+      ? roundWinner({ correct: mine.correct, timeMs: mine.timeMs }, { correct: theirs.correct, timeMs: theirs.timeMs })
+      : undefined;
+  const result = (played: typeof mine, hidden: boolean) =>
+    played && played.correct !== null && played.timeMs !== null
+      ? `${t.challenges.correctShort(played.correct)} · ${formatRoundTime(played.timeMs)}`
+      : hidden
+        ? t.challenges.hiddenUntilYouPlay
+        : t.challenges.notPlayed;
+
+  return (
+    <View style={[styles.round, round.n > 1 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+      <View style={styles.roundTitle}>
+        <AppText variant="bodyBold">{t.challenges.roundShort(round.n)}</AppText>
+        {round.topic ? <TopicIcon topic={round.topic} compact /> : null}
+      </View>
+      <View style={styles.flex}>
+        <View style={styles.resultLine}>
+          {winner === 'me' ? <ChallengeSymbol name="trophy" size={14} /> : null}
+          <AppText variant="small" color={winner === 'me' ? 'primaryStrong' : 'text'} style={styles.flex}>
+            {t.challenges.you}: {result(mine, false)}
+          </AppText>
+        </View>
+        <View style={styles.resultLine}>
+          {winner === 'them' ? <ChallengeSymbol name="trophy" size={14} /> : null}
+          <AppText variant="small" color={winner === 'them' ? 'primaryStrong' : 'textMuted'} style={styles.flex}>
+            @{nickname}: {result(theirs, !mine && round.theirs?.finished === true)}
+          </AppText>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export default function ChallengeScreen() {
+  const t = useT();
+  const { colors } = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const pair = useActivePair();
+  const nickname = useProfileStore((state) => state.nickname);
+  const avatar = useProfileStore((state) => state.avatar);
+  const photoPath = useProfileStore((state) => state.photoPath);
+  const userId = useProfileStore((state) => state.userId);
+  const [challenge, setChallenge] = useState<ChallengeDetail | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    fetchChallenge(id)
+      .then((detail) => {
+        setChallenge(detail);
+        setProblem(null);
+      })
+      .catch((error) => setProblem(t.account.problems[accountProblem(error)]));
+  }, [id, t]);
+
+  useFocusEffect(load);
+
+  if (!challenge) {
+    return (
+      <>
+        <Stack.Screen options={{ title: t.challenges.title, headerLargeTitle: false }} />
+        <Screen>
+          {problem ? <AppText color="danger">{problem}</AppText> : <ActivityIndicator color={colors.primary} />}
+        </Screen>
+      </>
+    );
+  }
+
+  const lastRound = challenge.rounds[challenge.rounds.length - 1];
+  const playedLast = lastRound?.mine?.finished === true;
+  // My turn: play the last round, or (when I played it) make the next one
+  const next = !challenge.myTurn ? null : lastRound && !playedLast ? 'play' : 'create';
+  const nextN = next === 'play' ? lastRound.n : (lastRound?.n ?? 0) + 1;
+  const answered = challenge.rounds.some((round) => (challenge.challenger ? round.theirs?.finished : round.mine?.finished));
+
+  const play = async () => {
+    if (next === 'play') {
+      router.push({ pathname: '/challenge/play', params: { id: challenge.id, n: String(nextN) } });
+      return;
+    }
+    setBusy(true);
+    try {
+      const { settings } = challenge;
+      const topic = roundTopic(settings);
+      const questions =
+        settings.words === 'bank'
+          ? buildBankRound(WORD_BANK, settings, topic, pair.target)
+          : buildDictionaryRound(
+              useWordStore.getState().words.filter((word) => word.sourceLang === settings.source && word.targetLang === settings.target),
+              WORD_BANK,
+              settings,
+              { source: settings.source, target: settings.target ?? pair.target }
+            );
+      await createChallengeRound(challenge.id, nextN, questions, topic);
+      router.push({ pathname: '/challenge/play', params: { id: challenge.id, n: String(nextN) } });
+    } catch (error) {
+      Alert.alert(t.account.problems[accountProblem(error)]);
+      load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leave = () => {
+    const title = !answered ? (challenge.challenger ? t.challenges.cancelTitle : t.challenges.declineTitle) : t.challenges.giveUpTitle;
+    Alert.alert(title, !answered ? undefined : t.challenges.giveUpMessage, [
+      { text: t.common.cancel, style: 'cancel' },
+      {
+        text: !answered ? (challenge.challenger ? t.challenges.cancel : t.challenges.decline) : t.challenges.giveUp,
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await leaveChallenge(challenge.id);
+            refreshChallenges();
+            load();
+          } catch (error) {
+            Alert.alert(t.account.problems[accountProblem(error)]);
+          }
+        },
+      },
+    ]);
+  };
+
+  const me = { id: userId ?? 'me', nickname, avatar: avatar.kind === 'preset' ? avatar.id : null, photoPath };
+  const summaryLine = statusLine(t, { ...challenge, next: challenge.myTurn ? 'play' : challenge.status === 'active' ? 'wait' : null, round: challenge.rounds.length });
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t.challenges.versus(challenge.opponent.nickname), headerLargeTitle: false }} />
+
+      <Screen>
+        <Card style={styles.scoreCard}>
+          <View style={styles.player}>
+            <PlayerAvatar player={me} size={56} />
+            <AppText variant="small" numberOfLines={1}>
+              {t.challenges.you}
+            </AppText>
+          </View>
+          <View style={styles.score}>
+            <AppText variant="display">
+              {challenge.myRounds}–{challenge.theirRounds}
+            </AppText>
+            <AppText variant="caption" color="textMuted">
+              {t.challenges.bestOf(CHALLENGE_ROUNDS)}
+            </AppText>
+          </View>
+          <View style={styles.player}>
+            <PlayerAvatar player={challenge.opponent} size={56} />
+            <AppText variant="small" numberOfLines={1}>
+              @{challenge.opponent.nickname}
+            </AppText>
+          </View>
+        </Card>
+
+        <AppText variant="bodyBold" color={challenge.myTurn ? 'primaryStrong' : 'textMuted'} style={styles.centered}>
+          {summaryLine}
+        </AppText>
+
+        {next ? (
+          <Appear>
+            <Button label={t.challenges.playRound(nextN)} onPress={play} disabled={busy} />
+          </Appear>
+        ) : null}
+
+        <Section title={t.challenges.settingsTitle}>
+          <AppText color="textMuted">{settingsSummary(t, challenge.settings)}</AppText>
+        </Section>
+
+        <Section title={t.challenges.rounds}>
+          <View style={[styles.rounds, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {challenge.rounds.length === 0 ? <AppText color="textMuted">{t.challenges.noRounds}</AppText> : null}
+            {challenge.rounds.map((round) => (
+              <RoundRow key={round.n} round={round} nickname={challenge.opponent.nickname} />
+            ))}
+          </View>
+        </Section>
+
+        {challenge.status === 'active' ? (
+          <Button
+            label={!answered ? (challenge.challenger ? t.challenges.cancel : t.challenges.decline) : t.challenges.giveUp}
+            tone="danger"
+            onPress={leave}
+          />
+        ) : (
+          <Button label={t.challenges.rematch} tone="secondary" onPress={() => router.push({ pathname: '/challenge/new', params: { friendId: challenge.opponent.id } })} />
+        )}
+      </Screen>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  resultLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  centered: { textAlign: 'center' },
+  scoreCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.lg,
+  },
+  player: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    width: 96,
+  },
+  score: {
+    alignItems: 'center',
+  },
+  rounds: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+  },
+  round: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  roundTitle: {
+    width: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+});

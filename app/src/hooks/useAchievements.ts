@@ -5,13 +5,15 @@ import { useEffect } from 'react';
 import { computeAchievements, estimateReachedAt, reachedTiers, tierKey, type Achievement } from '@/domain/achievements';
 import { useAchievementStore } from '@/store/achievementStore';
 import { useActivityStore } from '@/store/activityStore';
+import { useChallengeStore } from '@/store/challengeStore';
 import { useWordStore } from '@/store/wordStore';
 
 export function useAchievements(): Achievement[] {
   const words = useWordStore((state) => state.words);
   const bestStreak = useActivityStore((state) => state.bestStreak);
   const perfectQuizzes = useActivityStore((state) => state.perfectQuizzes);
-  return computeAchievements({ words, bestStreak, perfectQuizzes });
+  const challengeWins = useChallengeStore((state) => state.wins);
+  return computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins });
 }
 
 /**

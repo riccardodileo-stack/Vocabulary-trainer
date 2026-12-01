@@ -39,10 +39,14 @@ export type StreakStatus = {
  * The streak with its saves. Every DAYS_PER_SAVE days in a row earn one save (MAX_SAVES at
  * most); a skipped day uses one by itself and the streak goes on. Everything is worked out
  * from the training days, so nothing else has to be stored.
+ * `bonusDays` are the days a save was won with challenges (5 wins): each adds a save from
+ * that day on (still MAX_SAVES at most).
  * A streak is not broken until the end of today: today is never counted as skipped.
  */
-export function streakStatus(days: DayKey[], today: DayKey = dayKey()): StreakStatus {
+export function streakStatus(days: DayKey[], today: DayKey = dayKey(), bonusDays: DayKey[] = []): StreakStatus {
   const sorted = [...new Set(days)].filter((day) => day <= today).sort();
+  const bonuses = bonusDays.filter((day) => day <= today).sort();
+  let nextBonus = 0;
   let streak = 0;
   let saves = 0;
   let savedDays: DayKey[] = [];
@@ -59,7 +63,19 @@ export function streakStatus(days: DayKey[], today: DayKey = dayKey()): StreakSt
     }
   };
 
+  // Saves won before `limit` (excluded) are added now
+  const addBonuses = (limit: DayKey, included: boolean) => {
+    while (nextBonus < bonuses.length && (included ? bonuses[nextBonus] <= limit : bonuses[nextBonus] < limit)) {
+      if (saves < MAX_SAVES) {
+        saves += 1;
+        savesEarned += 1;
+      }
+      nextBonus += 1;
+    }
+  };
+
   for (const day of sorted) {
+    addBonuses(day, false);
     const skipped = previous ? daysBetween(previous, day) - 1 : 0;
     if (previous && skipped > 0) {
       if (skipped <= saves) {
@@ -79,6 +95,7 @@ export function streakStatus(days: DayKey[], today: DayKey = dayKey()): StreakSt
   }
 
   // Days skipped after the last training day (today can still be done)
+  addBonuses(today, true);
   if (previous) {
     const skipped = Math.max(0, daysBetween(previous, today) - 1);
     if (skipped > 0 && skipped <= saves) {
@@ -125,8 +142,13 @@ export type StreakSnapshot = {
   asOf: DayKey;
 };
 
-export function streakSnapshot(days: DayKey[], bestStreak: number, today: DayKey = dayKey()): StreakSnapshot {
-  const status = streakStatus(days, today);
+export function streakSnapshot(
+  days: DayKey[],
+  bestStreak: number,
+  today: DayKey = dayKey(),
+  bonusDays: DayKey[] = []
+): StreakSnapshot {
+  const status = streakStatus(days, today, bonusDays);
   const past = days.filter((day) => day <= today).sort();
   return {
     current: status.streak,

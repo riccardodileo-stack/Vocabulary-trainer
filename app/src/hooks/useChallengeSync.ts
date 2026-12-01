@@ -1,0 +1,62 @@
+// Keeps the challenges up to date: how many wait for the user (badge on the Challenges tab),
+// wins and losses (Challenger medal) and the save won with 5 wins, claimed as soon as there
+// is room for it. Runs when the app opens and when it comes back to the foreground; screens
+// call refreshChallenges() after a change. Mounted once in app/_layout.tsx, only with an account.
+
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+
+import { MAX_SAVES, streakStatus } from '@/domain/activity';
+import { canClaimSave, type ChallengeSummary } from '@/domain/challenge';
+import { dayKey } from '@/domain/dates';
+import { claimChallengeSave, fetchChallengeRewards, fetchChallenges } from '@/services/challenges';
+import { useActivityStore } from '@/store/activityStore';
+import { useChallengeStore } from '@/store/challengeStore';
+
+/** Challenges where the user has something to do. */
+export function myTurnCount(challenges: ChallengeSummary[]): number {
+  return challenges.filter((challenge) => challenge.next === 'play' || challenge.next === 'create').length;
+}
+
+/** Reads rewards (and claims a won save when possible). Offline: keeps the last values. */
+export async function refreshChallengeRewards(): Promise<void> {
+  try {
+    let rewards = await fetchChallengeRewards();
+    const { days, bonusSaveDays, addBonusSave } = useActivityStore.getState();
+    const saves = streakStatus(days, dayKey(), bonusSaveDays).saves;
+    if (canClaimSave(rewards, saves, MAX_SAVES) && (await claimChallengeSave())) {
+      addBonusSave(dayKey());
+      rewards = await fetchChallengeRewards();
+    }
+    useChallengeStore.getState().setRewards(rewards);
+  } catch {
+    // Offline or no profile yet: tried again next time
+  }
+}
+
+/** Reads the challenges (for the badge) and the rewards; returns the list, or null offline. */
+export async function refreshChallenges(): Promise<ChallengeSummary[] | null> {
+  refreshChallengeRewards();
+  try {
+    const challenges = await fetchChallenges();
+    useChallengeStore.getState().setMyTurn(myTurnCount(challenges));
+    return challenges;
+  } catch {
+    return null;
+  }
+}
+
+export function useChallengeSync(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    refreshChallenges();
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        refreshChallenges();
+      }
+    });
+    return () => appState.remove();
+  }, [enabled]);
+}

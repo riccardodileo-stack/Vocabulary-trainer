@@ -140,3 +140,73 @@ export function playSound(name: SoundName) {
     console.warn('Sound error:', error);
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The topic wheel of the challenges (components/TopicWheel.tsx): one file per number of topics,
+// with a tick each time a line passes the pointer and a chime at the stop, made to match the
+// animation exactly (design/sounds/wheel.py). Loaded before the wheel starts, so the two begin
+// together.
+
+const WHEEL_SOURCES: Record<number, number> = {
+  2: require('../../assets/sounds/wheel-2.wav'),
+  3: require('../../assets/sounds/wheel-3.wav'),
+  4: require('../../assets/sounds/wheel-4.wav'),
+  5: require('../../assets/sounds/wheel-5.wav'),
+  6: require('../../assets/sounds/wheel-6.wav'),
+  7: require('../../assets/sounds/wheel-7.wav'),
+  8: require('../../assets/sounds/wheel-8.wav'),
+  9: require('../../assets/sounds/wheel-9.wav'),
+  10: require('../../assets/sounds/wheel-10.wav'),
+  11: require('../../assets/sounds/wheel-11.wav'),
+  12: require('../../assets/sounds/wheel-12.wav'),
+};
+
+/** Longest wait for the sound to load: after that the wheel starts anyway (without it). */
+const WHEEL_LOAD_TIMEOUT_MS = 800;
+
+export type WheelSound = {
+  /** Resolves when the sound is ready to start at once (or never will be). */
+  ready: Promise<void>;
+  play: () => void;
+  release: () => void;
+};
+
+/** Prepares the sound of a wheel with `count` topics (a silent one with the sounds off). */
+export function prepareWheelSound(count: number): WheelSound {
+  const source = WHEEL_SOURCES[count];
+  if (!source || !useSettingsStore.getState().soundsEnabled) {
+    return { ready: Promise.resolve(), play: () => {}, release: () => {} };
+  }
+  try {
+    preloadSounds();
+    const player = createAudioPlayer(source, { keepAudioSessionActive: true });
+    let usable = false;
+    const ready = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, WHEEL_LOAD_TIMEOUT_MS);
+      const done = () => {
+        usable = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      if (player.isLoaded) {
+        done();
+        return;
+      }
+      const subscription = player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+        if (status.isLoaded) {
+          subscription.remove();
+          done();
+        }
+      });
+    });
+    return {
+      ready,
+      // Not loaded in time: silence, rather than a sound out of step with the wheel
+      play: () => usable && player.play(),
+      release: () => player.remove(),
+    };
+  } catch (error) {
+    console.warn('Wheel sound error:', error);
+    return { ready: Promise.resolve(), play: () => {}, release: () => {} };
+  }
+}

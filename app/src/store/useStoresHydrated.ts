@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { useAchievementStore } from './achievementStore';
+import { useChallengeStore } from './challengeStore';
 import { useActivityStore } from './activityStore';
 import { useDailyStore } from './dailyStore';
 import { useProfileStore } from './profileStore';
@@ -11,7 +12,7 @@ import { useSettingsStore } from './settingsStore';
 import { useWordStore } from './wordStore';
 
 /** Every store that uses `persist`. Add new persisted stores here. */
-const PERSISTED_STORES = [useSettingsStore, useWordStore, useActivityStore, useDailyStore, useProfileStore, useAchievementStore];
+const PERSISTED_STORES = [useSettingsStore, useWordStore, useActivityStore, useDailyStore, useProfileStore, useAchievementStore, useChallengeStore];
 
 function allHydrated(): boolean {
   return PERSISTED_STORES.every((store) => store.persist.hasHydrated());

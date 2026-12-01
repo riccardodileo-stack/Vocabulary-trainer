@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { fontWeight, radius, spacing, touchTarget, useTheme } from '@/theme';
@@ -17,10 +18,12 @@ type ButtonProps = {
   size?: 'md' | 'sm';
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** Small symbol before the label (e.g. a SymbolView). */
+  icon?: ReactNode;
 };
 
 /** Rounded button. */
-export function Button({ label, onPress, tone = 'primary', size = 'md', disabled = false, accessibilityLabel }: ButtonProps) {
+export function Button({ label, onPress, tone = 'primary', size = 'md', disabled = false, accessibilityLabel, icon }: ButtonProps) {
   const { colors } = useTheme();
 
   const toneStyle = {
@@ -40,10 +43,12 @@ export function Button({ label, onPress, tone = 'primary', size = 'md', disabled
       style={({ pressed }) => [
         styles.button,
         size === 'sm' && styles.small,
+        icon ? styles.withIcon : null,
         { backgroundColor: toneStyle.backgroundColor },
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}>
+      {icon}
       <AppText variant={size === 'sm' ? 'small' : 'bodyBold'} color={toneStyle.color} style={size === 'sm' && styles.smallLabel}>
         {label}
       </AppText>
@@ -52,6 +57,10 @@ export function Button({ label, onPress, tone = 'primary', size = 'md', disabled
 }
 
 const styles = StyleSheet.create({
+  withIcon: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
   button: {
     alignItems: 'center',
     justifyContent: 'center',

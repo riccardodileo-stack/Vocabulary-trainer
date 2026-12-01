@@ -12,6 +12,7 @@ export const MEDAL_SYMBOLS = {
   answers: { ios: 'scope', android: 'track_changes', web: 'track_changes' },
   perfect: { ios: 'star.fill', android: 'star', web: 'star' },
   polyglot: { ios: 'globe', android: 'language', web: 'language' },
+  challenger: { ios: 'flag.checkered', android: 'sports_score', web: 'sports_score' },
 } satisfies Record<AchievementId, SymbolViewProps['name']>;
 
 export const MEDAL_MARKS = {
@@ -30,6 +31,7 @@ export function medalTint(id: AchievementId, colors: ThemeColors, scheme: ColorS
     answers: topicTints.tech[scheme],
     perfect: colors.warning,
     polyglot: topicTints.travel[scheme],
+    challenger: topicTints.sport[scheme],
   };
   return tints[id];
 }

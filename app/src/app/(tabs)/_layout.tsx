@@ -4,11 +4,14 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useT } from '@/i18n';
+import { useChallengeStore } from '@/store/challengeStore';
 import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
   const t = useT();
   const { colors } = useTheme();
+  // Challenges waiting for the user: a badge on their tab
+  const myTurn = useChallengeStore((state) => state.myTurn);
 
   return (
     <NativeTabs tintColor={colors.primary}>
@@ -30,6 +33,7 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="challenges">
         <NativeTabs.Trigger.Label>{t.tabs.challenges}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'trophy', selected: 'trophy.fill' }} md="emoji_events" />
+        <NativeTabs.Trigger.Badge hidden={myTurn === 0}>{String(myTurn)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profile">

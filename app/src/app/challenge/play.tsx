@@ -1,0 +1,451 @@
+// One round of a challenge. The server hands out the questions and starts the clock
+// (start_challenge_round); the words appear one after the other, written or multiple choice,
+// each right or wrong shown for a moment. At the end the answers go to the server, which stops
+// the clock (finish_challenge_round). Then the result, with the other player's if they have
+// already played the round, and "add to my vocabulary" for the words missed.
+// Words that are also in the user's vocabulary move their bars like in the normal exercises.
+// A challenge counts as a training day. With a random topic each round, a wheel "draws" the
+// topic first (components/TopicWheel.tsx) and the clock starts only when the user taps Start.
+// Params: id (challenge), n (round).
+
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components/AppText';
+import { Appear } from '@/components/Appear';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { ProgressBar } from '@/components/ProgressBar';
+import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
+import { SpeakButton } from '@/components/SpeakButton';
+import { TextField, type TextFieldRef } from '@/components/TextField';
+import { TopicBadge, TopicIcon } from '@/components/TopicBadge';
+import { TopicWheel } from '@/components/TopicWheel';
+import { WORD_BANK } from '@/content/wordBank';
+import { accountProblem } from '@/domain/account';
+import {
+  findOwnWord,
+  formatRoundTime,
+  playQuestions,
+  roundWinner,
+  wheelTopics,
+  type ChallengeSettings,
+  type PlayQuestion,
+} from '@/domain/challenge';
+import { evaluateAnswer } from '@/domain/text';
+import type { TopicId } from '@/domain/topics';
+import { refreshChallenges } from '@/hooks/useChallengeSync';
+import { useT } from '@/i18n';
+import { fetchChallenge, finishChallengeRound, startChallengeRound } from '@/services/challenges';
+import { playSound, soundsForScreen } from '@/services/sounds';
+import { useActivityStore } from '@/store/activityStore';
+import { useActivePair } from '@/store/settingsStore';
+import { useWordStore } from '@/store/wordStore';
+import { radius, spacing, touchTarget, useTheme } from '@/theme';
+
+/** How long right / wrong stays on screen before the next word. */
+const FEEDBACK_MS = 700;
+
+/** pick: the option chosen (multiple choice), checked again by the server. */
+type Answer = { correct: boolean; given: string; pick?: string };
+type Loaded = { questions: PlayQuestion[]; settings: ChallengeSettings; topic: TopicId | null };
+type Result = { correct: number; timeMs: number; theirs: { correct: number; timeMs: number } | null };
+
+export default function ChallengeRoundScreen() {
+  const t = useT();
+  const { colors } = useTheme();
+  const params = useLocalSearchParams<{ id: string; n: string }>();
+  const n = Number(params.n) || 1;
+  const pair = useActivePair();
+  const words = useWordStore((state) => state.words);
+  const inputRef = useRef<TextFieldRef>(null);
+
+  // Before the round: 'check' (is there a topic to draw?), 'draw' (the wheel), 'go' (start)
+  const [phase, setPhase] = useState<'check' | 'draw' | 'go'>('check');
+  const [wheel, setWheel] = useState<{ topics: TopicId[]; topic: TopicId } | null>(null);
+  const [drawn, setDrawn] = useState(false);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Answer[]>([]);
+  const [text, setText] = useState('');
+  const [picked, setPicked] = useState<number | null>(null);
+  const [flash, setFlash] = useState<boolean | null>(null);
+  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [result, setResult] = useState<Result | null>(null);
+  const [added, setAdded] = useState<string[]>([]);
+  const sent = useRef(false);
+
+  useEffect(soundsForScreen, []);
+
+  // A random topic each round: the wheel comes first (only the first time the round is opened)
+  useEffect(() => {
+    let cancelled = false;
+    fetchChallenge(params.id)
+      .then((detail) => {
+        if (cancelled) return;
+        const round = detail.rounds.find((item) => item.n === n);
+        const topics = wheelTopics(detail.settings, round);
+        if (topics && round?.topic) {
+          setWheel({ topics, topic: round.topic });
+          setPhase('draw');
+        } else {
+          setPhase('go');
+        }
+      })
+      .catch(() => !cancelled && setPhase('go'));
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id, n]);
+
+  // The questions: the server starts the clock now (the first time the round is opened)
+  useEffect(() => {
+    if (phase !== 'go') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const round = await startChallengeRound(params.id, n);
+        const questions = playQuestions(round.questions, round.settings, pair.target, WORD_BANK);
+        if (!cancelled) {
+          setStartedAt(Date.now());
+          setLoaded({ questions, settings: round.settings, topic: round.topic });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          const message = String((error as { message?: unknown })?.message ?? '');
+          setProblem(message.includes('not_your_turn') || message.includes('invalid_round') ? t.challenges.errors.notYourTurn : t.account.problems[accountProblem(error)]);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, params.id, n, pair.target, t]);
+
+  // The clock on screen (the one that counts is the server's)
+  useEffect(() => {
+    if (!loaded || result) return;
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [loaded, result]);
+
+  const questions = loaded?.questions ?? [];
+  const question = questions[index];
+  const done = loaded !== null && index >= questions.length;
+  const ownPair = loaded ? { source: loaded.settings.source, target: loaded.settings.words === 'dictionaries' ? loaded.settings.target ?? pair.target : pair.target } : pair;
+
+  // All answered: send them (once)
+  useEffect(() => {
+    if (!done || sent.current || !loaded) return;
+    sent.current = true;
+    (async () => {
+      try {
+        const mine = await finishChallengeRound(params.id, n, answers);
+        useActivityStore.getState().markToday();
+        playSound('finish');
+        let theirs: Result['theirs'] = null;
+        try {
+          const detail = await fetchChallenge(params.id);
+          const round = detail.rounds.find((r) => r.n === n);
+          if (round?.theirs?.finished && round.theirs.correct !== null && round.theirs.timeMs !== null) {
+            theirs = { correct: round.theirs.correct, timeMs: round.theirs.timeMs };
+          }
+        } catch {
+          // Offline after sending: the result shows without the other's
+        }
+        setResult({ ...mine, theirs });
+        refreshChallenges();
+      } catch (error) {
+        sent.current = false;
+        setProblem(t.account.problems[accountProblem(error)]);
+      }
+    })();
+  }, [done, loaded, answers, params.id, n, t]);
+
+  const answer = (given: string, correct: boolean, pick?: string) => {
+    if (!question || flash !== null) return;
+    setFlash(correct);
+    playSound(correct ? 'correct' : 'wrong');
+    // The same word in the user's vocabulary moves its bars, like in the normal exercises
+    const own = findOwnWord(words, question, ownPair);
+    if (own) {
+      const store = useWordStore.getState();
+      if (loaded?.settings.quiz === 'choice') store.recordChoiceAnswer(own.id, correct);
+      else store.recordAnswer(own.id, correct);
+    }
+    setTimeout(() => {
+      setAnswers((current) => [...current, pick === undefined ? { correct, given } : { correct, given, pick }]);
+      setIndex((current) => current + 1);
+      setText('');
+      setPicked(null);
+      setFlash(null);
+      inputRef.current?.focus();
+    }, FEEDBACK_MS);
+  };
+
+  const submitText = () => {
+    if (!question || !text.trim()) return;
+    answer(text.trim(), evaluateAnswer(text, question.accepted, question.answerLanguage) !== 'wrong');
+  };
+
+  const pick = (choice: number) => {
+    if (!question?.options || picked !== null) return;
+    setPicked(choice);
+    answer(question.options[choice], choice === question.correctIndex, question.optionKeys?.[choice]);
+  };
+
+  const addToVocabulary = (item: PlayQuestion) => {
+    useWordStore.getState().addWord(ownPair, item.word);
+    setAdded((current) => [...current, item.prompt]);
+  };
+
+  const title = t.challenges.roundTitle(n);
+
+  if (problem && !result) {
+    return (
+      <>
+        <Stack.Screen options={{ title, headerLargeTitle: false }} />
+        <Screen>
+          <AppText color="danger">{problem}</AppText>
+          <Button label={t.challenges.backToChallenge} tone="secondary" onPress={() => router.back()} />
+        </Screen>
+      </>
+    );
+  }
+
+  if (phase === 'draw' && wheel) {
+    return (
+      <>
+        <Stack.Screen options={{ title, headerLargeTitle: false }} />
+        <Screen>
+          <AppText variant="title" style={styles.centered} accessibilityRole="header">
+            {t.challenges.drawTitle}
+          </AppText>
+          <TopicWheel topics={wheel.topics} topic={wheel.topic} onLanded={() => setDrawn(true)} />
+          <View style={styles.drawResult} accessibilityLiveRegion="polite">
+            {drawn ? (
+              <Appear from="down" style={styles.drawResult}>
+                <AppText color="textMuted">{t.challenges.drawResult}</AppText>
+                <TopicBadge topic={wheel.topic} label={t.topicsShort[wheel.topic]} centered />
+              </Appear>
+            ) : (
+              <AppText color="textMuted">{t.challenges.drawSpinning}</AppText>
+            )}
+          </View>
+          {drawn ? (
+            <Appear>
+              <Button label={t.challenges.drawStart} onPress={() => setPhase('go')} />
+            </Appear>
+          ) : null}
+          <AppText variant="small" color="textMuted" style={styles.centered}>
+            {t.challenges.drawHint}
+          </AppText>
+        </Screen>
+      </>
+    );
+  }
+
+  if (!loaded || (done && !result)) {
+    return (
+      <>
+        <Stack.Screen options={{ title, headerLargeTitle: false }} />
+        <Screen>
+          <ActivityIndicator color={colors.primary} />
+          <AppText color="textMuted" style={styles.centered}>
+            {done ? t.challenges.sending : t.challenges.loadingRound}
+          </AppText>
+        </Screen>
+      </>
+    );
+  }
+
+  if (result) {
+    const winner = result.theirs ? roundWinner(result, result.theirs) : undefined;
+    const missed = questions.filter((item, i) => !answers[i]?.correct);
+    return (
+      <>
+        <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
+        <Screen>
+          <Card tone="primary" style={styles.resultCard}>
+            <AppText variant="display">
+              {result.correct} / {questions.length}
+            </AppText>
+            <View style={styles.time}>
+              <ChallengeSymbol name="timer" color="textMuted" />
+              <AppText color="textMuted">{formatRoundTime(result.timeMs)}</AppText>
+            </View>
+            {result.theirs ? (
+              <AppText variant="bodyBold" style={styles.centered}>
+                {winner === 'me' ? t.challenges.roundWon : winner === 'them' ? t.challenges.roundLost : t.challenges.roundTie}
+                {'\n'}
+                <AppText color="textMuted">
+                  {t.challenges.theirResult(result.theirs.correct, formatRoundTime(result.theirs.timeMs))}
+                </AppText>
+              </AppText>
+            ) : (
+              <AppText color="textMuted" style={styles.centered}>
+                {t.challenges.waitTheirTurn}
+              </AppText>
+            )}
+          </Card>
+
+          <Section title={t.challenges.wordsOfRound}>
+            <Card style={styles.list}>
+              {questions.map((item, i) => {
+                const right = answers[i]?.correct;
+                const own = findOwnWord(words, item, ownPair);
+                const canAdd = !right && !own && !added.includes(item.prompt);
+                return (
+                  <View key={`${item.prompt}-${i}`} style={[styles.wordRow, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                    <ChallengeSymbol name={right ? 'right' : 'wrong'} size={22} color={right ? 'primary' : 'danger'} />
+                    <View style={styles.flex}>
+                      <AppText variant="bodyBold">{item.prompt}</AppText>
+                      <AppText variant="small" color="textMuted">
+                        {item.correctText}
+                        {!right && answers[i]?.given ? ` · ${t.quiz.yourAnswer} ${answers[i].given}` : ''}
+                      </AppText>
+                    </View>
+                    {canAdd ? <Button label={t.challenges.addWord} size="sm" tone="secondary" onPress={() => addToVocabulary(item)} /> : null}
+                    {added.includes(item.prompt) ? <AppText variant="small" color="primary">{t.challenges.added}</AppText> : null}
+                  </View>
+                );
+              })}
+            </Card>
+            {missed.length > 0 ? (
+              <AppText variant="small" color="textMuted">
+                {t.challenges.addHint}
+              </AppText>
+            ) : null}
+          </Section>
+
+          <Button label={t.challenges.backToChallenge} onPress={() => router.back()} />
+        </Screen>
+      </>
+    );
+  }
+
+  const elapsed = Math.max(0, now - startedAt);
+  const choice = loaded.settings.quiz === 'choice' && question?.options;
+
+  return (
+    <>
+      <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
+      <Screen>
+        <View style={styles.top}>
+          <AppText variant="bodyBold">
+            {index + 1} / {questions.length}
+          </AppText>
+          {loaded.topic ? (
+            <View style={styles.topic}>
+              <TopicIcon topic={loaded.topic} compact />
+              <AppText variant="small" color="textMuted">
+                {t.topicsShort[loaded.topic]}
+              </AppText>
+            </View>
+          ) : null}
+          <View style={[styles.time, styles.clock]}>
+            <ChallengeSymbol name="timer" color="textMuted" />
+            <AppText variant="bodyBold" color="textMuted" style={styles.tabular}>
+              {formatRoundTime(elapsed)}
+            </AppText>
+          </View>
+        </View>
+        <ProgressBar progress={index / questions.length} />
+
+        <Appear key={index} from="right" exit={false}>
+          <Card style={[styles.promptCard, flash !== null && { borderColor: flash ? colors.primary : colors.danger, borderWidth: 2 }]}>
+            <AppText variant="hero" style={styles.centered} accessibilityRole="header">
+              {question.prompt}
+            </AppText>
+            {flash === false ? (
+              <AppText color="danger" style={styles.centered}>
+                {question.correctText}
+              </AppText>
+            ) : null}
+            <View style={styles.speak}>
+              <SpeakButton text={question.prompt} language={loaded.settings.source} />
+            </View>
+          </Card>
+        </Appear>
+
+        {choice ? (
+          <View style={styles.options}>
+            {question.options!.map((option, i) => {
+              const state = picked === null ? 'open' : i === question.correctIndex ? 'right' : i === picked ? 'wrong' : 'other';
+              const look = {
+                open: { bg: colors.card, border: colors.border, text: 'text' as const },
+                right: { bg: colors.primarySoft, border: colors.primary, text: 'primaryStrong' as const },
+                wrong: { bg: colors.dangerSoft, border: colors.danger, text: 'danger' as const },
+                other: { bg: colors.card, border: colors.border, text: 'textMuted' as const },
+              }[state];
+              return (
+                <Pressable
+                  key={`${index}-${option}`}
+                  onPress={() => pick(i)}
+                  disabled={picked !== null}
+                  accessibilityRole="button"
+                  accessibilityLabel={option}
+                  style={({ pressed }) => [styles.option, { backgroundColor: look.bg, borderColor: look.border }, pressed && styles.pressed]}>
+                  <AppText variant="bodyBold" color={look.text}>
+                    {option}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <>
+            <TextField
+              ref={inputRef}
+              value={text}
+              onChangeText={setText}
+              placeholder={t.quiz.answerPlaceholder}
+              accessibilityLabel={t.quiz.answerPlaceholder}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              returnKeyType="done"
+              submitBehavior="submit"
+              onSubmitEditing={submitText}
+            />
+            <Button label={t.quiz.check} onPress={submitText} disabled={!text.trim() || flash !== null} />
+          </>
+        )}
+        <AppText variant="small" color="textMuted" style={styles.centered}>
+          {t.challenges.clockHint}
+        </AppText>
+      </Screen>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  centered: { textAlign: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  clock: { marginLeft: 'auto' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  time: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  drawResult: { alignItems: 'center', gap: spacing.sm, minHeight: 72 },
+  topic: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  promptCard: { paddingVertical: spacing.xl, gap: spacing.xs },
+  speak: { position: 'absolute', right: spacing.xs, bottom: spacing.xs },
+  options: { gap: spacing.md },
+  option: {
+    minHeight: touchTarget + spacing.md,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+  },
+  pressed: { opacity: 0.7 },
+  resultCard: { alignItems: 'center', gap: spacing.xs },
+  list: { paddingVertical: 0 },
+  wordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+});

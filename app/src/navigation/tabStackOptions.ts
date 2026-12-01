@@ -9,4 +9,6 @@ export const tabStackOptions: StackScreenOptions = {
   headerLargeTitle: true,
   headerShadowVisible: false,
   headerLargeTitleShadowVisible: false,
+  // Back button: just the arrow
+  headerBackButtonDisplayMode: 'minimal',
 };

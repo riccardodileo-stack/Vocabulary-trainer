@@ -15,6 +15,7 @@ import { groupFriends } from '@/domain/account';
 import { createProfile, fetchFriends, fetchMyProfile, uploadProfilePhoto } from '@/services/account';
 import { supabase } from '@/services/supabase';
 import { useAccountStore } from '@/store/accountStore';
+import { useChallengeStore } from '@/store/challengeStore';
 import { useProfileStore } from '@/store/profileStore';
 
 /** Asks the server again for friends and requests, to update the counters. */
@@ -58,6 +59,7 @@ async function onSession(session: Session | null) {
   if (!session) {
     if (profileStore.userId) {
       profileStore.resetAccount();
+      useChallengeStore.getState().reset();
     }
     setStatus('signedOut');
     return;

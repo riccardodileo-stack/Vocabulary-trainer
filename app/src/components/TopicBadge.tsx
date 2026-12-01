@@ -24,7 +24,7 @@ const TOPIC_SYMBOLS = {
   feelings: { ios: 'heart.fill', material: 'favorite' },
 } satisfies Record<TopicId, { ios: SFSymbol; material: AndroidSymbol }>;
 
-export function TopicIcon({ topic, compact = false }: { topic: TopicId; compact?: boolean }) {
+export function TopicIcon({ topic, compact = false, large = false }: { topic: TopicId; compact?: boolean; large?: boolean }) {
   const { scheme } = useTheme();
   const { ios, material } = TOPIC_SYMBOLS[topic];
   const tint = topicTints[topic][scheme];
@@ -37,11 +37,12 @@ export function TopicIcon({ topic, compact = false }: { topic: TopicId; compact?
       style={[
         styles.icon,
         compact && styles.iconCompact,
+        large && styles.iconLarge,
         { backgroundColor: `${tint}20`, borderColor: `${tint}38` },
       ]}>
       <SymbolView
         name={{ ios, android: material, web: material }}
-        size={compact ? 13 : 18}
+        size={large ? 26 : compact ? 13 : 18}
         weight="semibold"
         tintColor={tint}
       />
@@ -95,6 +96,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  iconLarge: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
   },
   iconCompact: {
     width: 20,

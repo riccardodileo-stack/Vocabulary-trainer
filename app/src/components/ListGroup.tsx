@@ -26,7 +26,8 @@ export function ListGroup({ children }: { children: ReactNode }) {
 }
 
 type ListRowProps = {
-  icon?: string;
+  /** An emoji, or a symbol (e.g. a SymbolView). */
+  icon?: ReactNode;
   label: string;
   /** Small text under the label. */
   hint?: string;
@@ -43,10 +44,14 @@ export function ListRow({ icon, label, hint, value, onPress, toggle }: ListRowPr
 
   const content = (
     <>
-      {icon ? (
+      {typeof icon === 'string' ? (
         <AppText style={styles.icon} accessible={false}>
           {icon}
         </AppText>
+      ) : icon ? (
+        <View style={styles.iconBox} accessible={false}>
+          {icon}
+        </View>
       ) : null}
       <View style={styles.texts}>
         <AppText>{label}</AppText>
@@ -109,6 +114,10 @@ const styles = StyleSheet.create({
     fontSize: iconSize.md,
     width: iconSize.md + 6,
     textAlign: 'center',
+  },
+  iconBox: {
+    width: iconSize.md + 6,
+    alignItems: 'center',
   },
   texts: {
     flex: 1,

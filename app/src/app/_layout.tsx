@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { HeaderButton } from '@/components/HeaderButton';
 import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
+import { useChallengeSync } from '@/hooks/useChallengeSync';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useServerTopicCheck } from '@/hooks/useServerTopicCheck';
@@ -64,6 +65,8 @@ export default function RootLayout() {
   useStreakSync(hydrated && signedIn);
   // The summary friends see in the user's profile (languages, medals, learned words)
   useProfileStatsSync(hydrated && signedIn);
+  // Challenges: the badge on their tab, wins and the save won with 5 wins
+  useChallengeSync(hydrated && signedIn);
 
   const ready = hydrated && account !== 'loading';
 
@@ -81,7 +84,8 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <AchievementTracker />
-      <Stack>
+      {/* Back button: just the arrow (otherwise iOS writes the name of the previous route, e.g. "(tabs)") */}
+      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
         </Stack.Protected>
@@ -114,6 +118,10 @@ export default function RootLayout() {
           {/* The quiz covers the tabs: opened from Home or Train, closing it goes back there */}
           <Stack.Screen name="quiz" options={{ title: t.train.title }} />
           <Stack.Screen name="choice" options={{ title: t.train.title }} />
+          {/* Challenges: above the tabs, like the quiz */}
+          <Stack.Screen name="challenge/new" options={{ title: t.challenges.newChallenge }} />
+          <Stack.Screen name="challenge/[id]" options={{ title: t.challenges.title }} />
+          <Stack.Screen name="challenge/play" options={{ title: t.challenges.title, gestureEnabled: false }} />
           <Stack.Screen
             name="daily-topics"
             options={{
