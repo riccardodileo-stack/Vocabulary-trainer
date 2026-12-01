@@ -18,12 +18,13 @@ Vive tutto in questa cartella e nel branch `server`: non tocca l'app.
 
 - **`meaning_topics`**: una riga per *(lingua di partenza, lingua di arrivo, parola, traduzione)* → categorie (max 3) e tipo di parola, con chi le ha decise (`dictionary`, `model`, `user`). Condivisa da tutti: una coppia chiesta una volta non viene mai più chiesta al modello. Leggibile da tutti, scrivibile solo dalle funzioni. Le parole sono salvate in **forma chiave** (`keyForm` in `classify.ts`, uguale a `dictionaryForm` nell'app): minuscole, senza articolo o "to" iniziale, senza accenti (*"to bake"* → `bake`, *"la città"* → `citta`).
   Contiene già le **~408.000 coppie dei sensi di Wiktionary** (`source = 'dictionary'`, nelle due direzioni), caricate con `scripts/load_wiktionary.py` da `pairs.json` (generato da `app/design/topic-model/wiktionary/build.py`): la maggior parte delle domande non arriva mai al modello.
-- **`model_usage`** e `take_model_call(max)`: contavano le chiamate giornaliere al modello di linguaggio. **Non più usati** da quando Gemini è stato tolto (21/11/2026); restano nel database finché una migrazione non li toglie.
+- ~~`model_usage` e `take_model_call`~~: tolti con `20261201150000_security.sql` (servivano a Gemini, tolto il 21/11/2026).
 
 - **`profiles`**: il profilo pubblico di ogni utente (ospite o registrato): `id` = l'id nascosto dell'utente (`auth.users`), `nickname` **unico** (minuscolo, 3–20 caratteri `a-z 0-9 _ .`, inizia con una lettera), `friend_code` **unico** dato dal server (`K7M2-X9PQ`, mai modificato), `avatar` (id di un avatar disegnato, usato quando non c'è una foto). La chiave è l'`id`, non il nick: amicizie e serie puntano all'id, quindi il nick si può cambiare senza rompere nulla (e un nick lasciato libero da qualcuno non eredita i suoi amici).
 - **`profiles.photo_path`** e bucket di storage **`avatars`** (`migrations/20261116200000_profile_photos.sql`): la foto profilo, nella cartella dell'utente `<id>/<nome casuale>.jpg` (JPEG/PNG/WebP, max 1 MB; l'app manda 512×512 JPEG). Lettura pubblica (si trova solo conoscendo il percorso, che vedono solo amici e richieste); scrivere, sostituire e cancellare solo nella propria cartella. Le funzioni accettano solo percorsi nella cartella di chi chiama (`invalid_photo` altrimenti).
 - **`friendships`**: amicizie e richieste: `requester` → `addressee`, `status` `pending` o `accepted`. Una sola riga per coppia di utenti.
 - **`streaks`** (`migrations/20261116220000_streaks.sql`): la serie di giorni di ogni utente, una riga per utente: `current_streak` (serie attuale), `best_streak` (record, **non scende mai**), `saves` (salvaserie disponibili, 0–2), `saves_earned` e `saves_used` (salvaserie guadagnati e usati da sempre), `last_training_day`, `as_of` (il giorno del telefono in cui i numeri sono stati calcolati) e `updated_at`. La calcola il telefono dai suoi giorni di allenamento (l'app è *local-first*) e la manda con `save_streak`; il server controlla solo che i numeri siano coerenti (`best ≥ current`, `used ≤ earned`, `as_of` non nel futuro). Ognuno legge la propria riga e quelle degli amici (non delle richieste), tranne quelle di chi nasconde le statistiche (`stats_hidden`). ⚠️ È una fotografia: se l'app non viene aperta per giorni la serie resta quella dell'ultimo `as_of` (l'app di chi guarda la porta a oggi contando i salvaserie).
+- **Sfide** (`migrations/20261127200000_challenges.sql`): **`challenges`** (chi sfida, lo sfidato, `settings` jsonb, `status` `active`/`finished`/`declined`/`cancelled`/`expired`, di chi è il turno e fino a quando — 48 ore —, round vinti da ognuno, vincitore), **`challenge_rounds`** (numero 1–5, chi l'ha creato, categoria, `questions` jsonb: max 20 domande e 20 KB), **`challenge_plays`** (una riga per giocatore e round: inizio e fine misurati dal server, risposte giuste, tempo in ms, risposte date) e **`challenge_rewards`** (per utente: vittorie, sconfitte, contatore 0–5 verso il salvaserie, ultimo salvaserie preso, quanti presi; da `20261201120000_challenge_tokens.sql` anche i **gettoni**: `tokens` 0–5, `token_from` da quando conta il prossimo, `unlimited` solo per il debug). Nessuno legge le tabelle direttamente (RLS senza regole): solo le funzioni qui sotto.
 - **`profile_stats`** (`migrations/20261121120000_friend_profiles.sql`): il **riepilogo degli studi** che vedono gli amici, una riga per utente: `share` (l'interruttore *Mostra le mie statistiche agli amici*), `native_language`, `languages` (`[{code, words, learned}]`, max 10), `medals` (`{words: 320, streak: 12, …}`: il valore di ogni medaglia, i livelli li calcola l'app), `topics` (`[{id, words}]`, le 5 categorie con più parole), `learned_words` (`[{term, lang}]`, le ultime 20 parole imparate) e `updated_at`. Mai il vocabolario intero: il riepilogo intero non può superare 8.000 byte. Lo calcola e lo manda il telefono con `save_profile_stats`; con `share = false` viene svuotato. Nessuno legge le righe degli altri direttamente: gli amici passano da `friend_profile`.
 
 I codici amico non si possono sfogliare (solo cercare esatti). I nick sì, ma solo per inizio (`search_profiles`, almeno 3 caratteri, massimo 10 risultati), che dà nick, avatar e foto, mai id o codice. Ognuno vede il proprio profilo completo e quelli di amici e richieste; tutte le scritture passano dalle funzioni qui sotto (`security definer`), che controllano le regole.
@@ -45,6 +46,25 @@ I codici amico non si possono sfogliare (solo cercare esatti). I nick sì, ma so
 | `save_streak(attuale, record, salvaserie, guadagnati, usati, ultimo_giorno, as_of)` | utente loggato | salva la serie (`migrations/20261116220000_streaks.sql`) e restituisce la riga: il record è il più alto mai ricevuto, così un telefono nuovo se lo riprende; `invalid_streak` se i numeri non tornano |
 | `save_profile_stats(share, madrelingua, lingue, medaglie, categorie, parole)` | utente loggato | salva il riepilogo degli studi (`migrations/20261121120000_friend_profiles.sql`); con `share = false` lo svuota e nasconde agli amici anche la serie |
 | `friend_profile(id)` | un amico | in una sola risposta: nick, avatar, foto, `friends_since`, `shared`, `streak` (attuale, record, salvaserie, ultimo giorno, `as_of`) e `stats` (il riepilogo); `streak` e `stats` sono `null` se l'amico le nasconde o non le ha ancora mandate. Errore `not_friends` se non siete amici (anche con una richiesta in attesa) |
+
+### Funzioni delle sfide (`migrations/20261127200000_challenges.sql`)
+
+| Funzione | Cosa fa |
+|---|---|
+| `create_challenge(amico, impostazioni, domande, categoria)` | crea la sfida con il round 1 (che gioca subito chi sfida) e restituisce l'id; errori `not_friends`, `invalid_challenge`, `already_playing` (c'è già una sfida aperta con lui), `too_many` (30 aperte) |
+| `create_challenge_round(sfida, n, domande, categoria)` | crea il round successivo (lo fa chi ha appena giocato il round precedente per secondo); `not_your_turn`, `invalid_round` |
+| `start_challenge_round(sfida, n)` | segna l'inizio (per il tempo) e restituisce domande, categoria e impostazioni |
+| `finish_challenge_round(sfida, n, risposte)` | segna la fine, salva risposte giuste e tempo (max 1 ora), passa il turno; quando hanno giocato entrambi assegna il round e, a 3 round vinti o dopo il 5°, chiude la sfida e aggiorna `challenge_rewards` |
+| `leave_challenge(sfida)` | annulla (chi sfida, prima della risposta), rifiuta (lo sfidato) o si arrende (sconfitta): `cancelled`, `declined`, `lost` |
+| `my_challenges()` | le proprie sfide (aperte e ultime finite) con l'avversario, i round vinti e `next`: `play`, `create` o `wait` |
+| `challenge_detail(sfida)` | una sfida con tutti i round; i risultati dell'altro si vedono solo dopo aver giocato lo stesso round |
+| `my_challenge_rewards()` | vittorie, sconfitte, contatore, data del prossimo salvaserie possibile, `tokens`, `max_tokens`, `next_token_at` (quando torna il prossimo gettone), `unlimited` |
+| `set_challenge_unlimited(on)` | ⚠️ **DEBUG, da togliere prima della pubblicazione**: sfide senza gettoni per chi la chiama (Impostazioni → Debug nell'app) |
+| `claim_challenge_save()` | prende un salvaserie se il contatore è a 5 e sono passati 4 giorni dall'ultimo (l'app lo chiede solo se c'è posto) |
+
+Le sfide scadute vengono chiuse da `challenge_expire` ogni volta che uno dei due le legge. `friend_profile` restituisce anche `record` (`{played, won, lost, draws}`: le sfide finite contro quell'amico, senza quelle annullate, rifiutate o scadute senza risposta) e `history` (le ultime 5: `id`, `status`, `winner` `me`/`them`/`null`, round vinti da ognuno, `finished_at`).
+
+**Gettoni** (`migrations/20261201120000_challenge_tokens.sql`): `create_challenge` costa 1 gettone (errore `no_tokens` se finiti); rispondere e giocare i round è gratis. Massimo 5, uno torna ogni 4 ore (contate da `token_from`), una vittoria sposta `token_from` indietro di 2 ore (`challenge_award`), una sfida annullata, rifiutata o scaduta senza risposta restituisce il gettone (`challenge_refund`). Il conto lo fa `challenge_refill` ogni volta che i gettoni vengono letti o usati: nessun job programmato.
 
 ### Login
 
@@ -102,7 +122,7 @@ deno test supabase/functions/classify-meaning/classify.test.ts
 
 ## Pubblicare sul progetto online
 
-Stato attuale (21/11/2026): tutte le migrations applicate (fino a `20261121120000_friend_profiles.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici), ospiti attivi, `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
+Stato attuale (01/12/2026): tutte le migrations applicate (fino a `20261201150000_security.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza; provate online con due utenti di prova, poi cancellati), ospiti attivi, `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
 
 ```powershell
 npx supabase db push                                  # applica le nuove migrations al database online
@@ -123,6 +143,25 @@ Invoke-RestMethod -Method Post -Uri https://siwureexhbcmfznposll.supabase.co/fun
 ```
 Risponde `source: dictionary` (dalla tabella). Se il modello non risponde, `message` dice perché (chiave sbagliata, modello sconosciuto…).
 
+## Sicurezza (revisione del 01/12/2026)
+
+Come è protetto il server, e cosa resta da fare prima della pubblicazione.
+
+- **Tabelle**: RLS attiva su tutte; le uniche regole permettono di **leggere** (il proprio profilo e quello di amici e richieste, le amicizie proprie, la propria serie e quella degli amici che non la nascondono, `meaning_topics` a tutti). Nessuno scrive direttamente: tutte le scritture passano dalle funzioni `security definer` con `search_path = ''`, che controllano chi chiama (`auth.uid()`). Le funzioni interne (`challenge_award`, `challenge_expire`, `challenge_refill`, `challenge_refund`, `new_friend_code`, `valid_photo_path`) non sono chiamabili da fuori; senza login solo `nickname_available`.
+- **Foto**: bucket `avatars` con lettura pubblica (si trova solo conoscendo il percorso), scrittura solo nella propria cartella, max 1 MB, solo JPEG/PNG/WebP.
+- **Sfide**: le risposte a scelta multipla le controlla il server (`pick`, migrazione `20261201150000_security.sql`), le scritte restano giudicate dall'app; un round più veloce di 0,5 s a domanda viene rifiutato (`too_fast`).
+- **Richieste di amicizia**: max 50 mandate in attesa per utente e max 100 ricevute in attesa per utente (contro i flood da tanti account ospite).
+- **Login**: codice di 6 cifre valido 15 minuti, limiti di Supabase per IP (30 ospiti/ora, 30 mail/ora, 30 verifiche); password non usate (minimo 8 caratteri e riautenticazione per cambiarla, nel caso).
+- **Segreti**: nel repo e nella sua storia ci sono solo la chiave `anon` (pubblica) e segnaposto; il token personale sta solo in `supabase/.temp` (ignorato da git).
+
+**Da fare prima della pubblicazione**
+1. Togliere `set_challenge_unlimited` e la colonna `unlimited` (debug) e la sezione Debug dell'app.
+2. Attivare il **CAPTCHA** (hCaptcha o Turnstile) per ospiti e mail: serve anche un pezzo nell'app.
+3. Correggere sul server anche le risposte scritte (portando lì il controllo tollerante e le traduzioni della lista integrata), prima delle sfide con sconosciuti.
+4. Servizio di posta con un dominio vostro al posto di Gmail; impostare `site_url` (ora `localhost`) sul dominio.
+5. Moderazione: segnalazione di nick o foto offensivi (oggi nick e foto si vedono cercando il nick).
+6. Quando un account viene cancellato, la foto la cancella l'app prima di chiamare `delete_my_account`: se l'app si chiude a metà la foto resta nel bucket. Si può aggiungere una pulizia periodica.
+
 ## Regole
 
 - **Mai modificare una migration già pubblicata** (`db push`): per cambiare lo schema si crea un nuovo file con `npx supabase migration new nome-modifica`.
@@ -138,5 +177,5 @@ Risponde `source: dictionary` (dalla tabella). Se il modello non risponde, `mess
 3. ~~Login (ospiti e mail), profili e amici~~ (fatto, anche il servizio di posta per i codici).
 4. ~~Foto profilo, ricerca amici per nick, serie e salvaserie~~ (fatto).
 5. ~~Profilo degli amici (riepilogo degli studi, privacy)~~ (fatto).
-6. Sfide (possono usare `streaks`, `profile_stats` e `friendships`).
+6. ~~Sfide tra amici, gettoni, storico~~ (fatto). Prima della pubblicazione: togliere `set_challenge_unlimited` e la colonna `unlimited` (debug). Prossimi: avversario casuale e notifiche push "tocca a te" (con la development build); eventualmente correzione delle risposte sul server.
 7. Google e Apple, con la development build.
