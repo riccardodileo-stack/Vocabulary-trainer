@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { mergeWords, type MergeResult } from '@/domain/backup';
+import { wordUpdatedAt, type Tombstone } from '@/domain/wordSync';
 import type { LanguagePair } from '@/domain/languages';
 import {
   belongsToPair,
@@ -24,6 +25,12 @@ import { persistStorage } from './persistStorage';
 
 type WordState = {
   words: Word[];
+  /** Words deleted here that the server doesn't know about yet (hooks/useWordSync.ts). */
+  tombstones: Tombstone[];
+  /** Ids of the words changed since the last sync. */
+  dirty: string[];
+  /** Account of the last sync and position in the server's changes (null = never synced). */
+  syncedAs: { userId: string; cursor: string } | null;
 
   addWord: (pair: LanguagePair, input: NewWordInput) => Word;
   updateWord: (id: string, changes: Partial<Omit<Word, 'id'>>) => void;
@@ -40,8 +47,8 @@ type WordState = {
  * Saved data of older versions -> current shape. `version` is the number saved
  * with the data; every step upgrades by one version.
  */
-function migrate(persisted: unknown, version: number): { words: Word[] } {
-  const state = persisted as { words: Word[] };
+function migrate(persisted: unknown, version: number): Pick<WordState, 'words' | 'tombstones' | 'dirty' | 'syncedAs'> {
+  const state = persisted as Pick<WordState, 'words' | 'tombstones' | 'dirty' | 'syncedAs'>;
   // Words saved by older versions miss some of today's fields: they are filled below
 
   if (version < 2) {
@@ -90,23 +97,68 @@ function migrate(persisted: unknown, version: number): { words: Word[] } {
     });
   }
 
+  if (version < 7) {
+    // v7: the vocabulary is also on the server. The time of the last change of older words
+    // is the latest between creation and last answer; everything is sent at the first sync.
+    state.words = state.words.map((word) => {
+      const answered = word.stats.lastAnsweredAt;
+      return { ...word, updatedAt: answered && answered > word.createdAt ? answered : word.createdAt };
+    });
+    state.tombstones = [];
+    state.dirty = [];
+    state.syncedAs = null;
+  }
+
   return state;
+}
+
+/**
+ * The words after a change made on this phone: the changed and new ones get the time of the
+ * change and are marked to send, the missing ones leave a tombstone. Every action goes through
+ * here, so nothing is forgotten by the sync.
+ */
+function changed(state: WordState, words: Word[]): Pick<WordState, 'words' | 'tombstones' | 'dirty'> {
+  const now = new Date().toISOString();
+  const before = new Map(state.words.map((word) => [word.id, word]));
+  const dirty = new Set(state.dirty);
+  const stamped = words.map((word) => {
+    if (before.get(word.id) === word) {
+      return word;
+    }
+    dirty.add(word.id);
+    // A time not earlier than the previous one, even if the phone's clock went back
+    const previous = before.get(word.id);
+    const at = previous && wordUpdatedAt(previous) >= now ? new Date(Date.parse(wordUpdatedAt(previous)) + 1).toISOString() : now;
+    return { ...word, updatedAt: at };
+  });
+  const kept = new Set(words.map((word) => word.id));
+  const tombstones = [...state.tombstones];
+  for (const word of state.words) {
+    if (!kept.has(word.id)) {
+      dirty.delete(word.id);
+      tombstones.push({ id: word.id, source: word.sourceLang, target: word.targetLang, at: now });
+    }
+  }
+  return { words: stamped, tombstones, dirty: [...dirty] };
 }
 
 export const useWordStore = create<WordState>()(
   persist(
     (set, get) => ({
       words: [],
+      tombstones: [],
+      dirty: [],
+      syncedAs: null,
 
       addWord: (pair, input) => {
         const word = createWord(pair, input);
-        set((state) => ({ words: [...state.words, word] }));
-        return word;
+        set((state) => changed(state, [...state.words, word]));
+        return get().words.find((item) => item.id === word.id) ?? word;
       },
 
       updateWord: (id, changes) =>
-        set((state) => ({
-          words: state.words.map((word) => {
+        set((state) =>
+          changed(state, state.words.map((word) => {
             if (word.id !== id) {
               return word;
             }
@@ -121,40 +173,38 @@ export const useWordStore = create<WordState>()(
               changes.meanings
             );
             return { ...updated, meanings, topics: topicsOfMeanings(meanings) };
-          }),
-        })),
+          }))
+        ),
 
-      removeWord: (id) =>
-        set((state) => ({
-          words: state.words.filter((word) => word.id !== id),
-        })),
+      removeWord: (id) => set((state) => changed(state, state.words.filter((word) => word.id !== id))),
 
       importWords: (imported) => {
         const { words, ...result } = mergeWords(get().words, imported);
-        set({ words });
+        set((state) => changed(state, words));
         return result;
       },
 
       recordAnswer: (id, correct) => {
-        set((state) => ({
-          words: state.words.map((word) => (word.id === id ? { ...word, stats: statsAfterAnswer(word.stats, correct) } : word)),
-        }));
+        set((state) =>
+          changed(state, state.words.map((word) => (word.id === id ? { ...word, stats: statsAfterAnswer(word.stats, correct) } : word)))
+        );
         useActivityStore.getState().markToday();
       },
 
       recordChoiceAnswer: (id, correct) => {
-        set((state) => ({
-          words: state.words.map((word) => (word.id === id ? { ...word, stats: statsAfterChoice(word.stats, correct) } : word)),
-        }));
+        set((state) =>
+          changed(state, state.words.map((word) => (word.id === id ? { ...word, stats: statsAfterChoice(word.stats, correct) } : word)))
+        );
         useActivityStore.getState().markToday();
       },
     }),
     {
       name: 'words',
       // Increase and extend `migrate` when the saved Word shape changes
-      version: 6,
+      version: 7,
       migrate,
       storage: persistStorage,
+      partialize: ({ words, tombstones, dirty, syncedAs }) => ({ words, tombstones, dirty, syncedAs }),
     }
   )
 );

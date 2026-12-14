@@ -2,7 +2,7 @@
 
 **Echo - WordKeeper** (sotto l'icona: **Echo**, `name` in `app.json`; nome di lavoro: Vocabulary Trainer) è l'app per costruire il proprio vocabolario in una lingua straniera e ricordarlo nel tempo.
 React Native con **Expo** (SDK 58) e **TypeScript**: lo stesso codice genera l'app per iPhone e Android.
-Parole e progressi restano sul telefono e funzionano **offline**; account, amici, serie di giorni e un riepilogo dei tuoi studi per gli amici sono copiati su un server **Supabase** (branch `server`, `supabase/README.md`).
+Parole e progressi restano sul telefono e funzionano **offline**; una copia del vocabolario, account, amici, serie di giorni e un riepilogo dei tuoi studi per gli amici sono copiati su un server **Supabase** (branch `server`, `supabase/README.md`).
 
 Il README ha due parti:
 1. **[In breve](#parte-1--in-breve)** — cosa fa l'app, le scelte di design e come fare le cose più comuni.
@@ -32,7 +32,7 @@ Il README ha due parti:
 - **Ripasso spaziato (sistema Leitner)** invece di quiz casuali: l'app chiede le parole quando stai per dimenticarle, non tutte ogni volta.
 - **Parole del giorno = parole nuove**, 5 al giorno, scelte da una lista integrata, anche solo delle **categorie** che vuoi imparare. Il codice è già pronto per prenderle da un server: si cambia **una riga**.
 - **Correzione indulgente ma onesta**: articoli ("la batteria", "to run") e accenti mancanti non sono errori; una lettera sbagliata in una parola lunga vale "Quasi!" e mostra come si scrive.
-- **Local-first**: le parole e i progressi restano sul telefono (AsyncStorage, backup in un file JSON). Sul server (Supabase) ci sono solo l'account (ospite o mail), il profilo pubblico (nick unico, codice amico, avatar o foto), gli amici, la serie di giorni (attuale, record, salvaserie), un **riepilogo degli studi** che vedono gli amici (lingue, medaglie, categorie preferite, ultime 20 parole imparate: mai tutto il vocabolario, e si può nascondere) e le categorie delle parole.
+- **Local-first**: le parole e i progressi vivono sul telefono (AsyncStorage, backup in un file JSON) e funzionano offline; il server ne tiene una **copia sincronizzata** (sezione 8 bis), così seguono l'account su un altro telefono e gli amici possono sfogliarle. Sul server (Supabase) ci sono anche l'account (ospite o mail), il profilo pubblico (nick unico, codice amico, avatar o foto), gli amici, la serie di giorni (attuale, record, salvaserie), un **riepilogo degli studi** che vedono gli amici (lingue, medaglie, categorie preferite, ultime 20 parole imparate: mai tutto il vocabolario, e si può nascondere) e le categorie delle parole.
 - **Accessibile**: tutti i testi hanno contrasto WCAG AA (4.5:1), ogni elemento toccabile è almeno 44 pt, i bottoni-icona hanno un'etichetta per lo screen reader.
 - **Uguale su ogni iPhone**: il testo scala con la larghezza dello schermo, quindi le righe vanno a capo negli stessi punti su un iPhone normale e su un Max.
 - **Le scelte si muovono, non saltano**: cambiando un'opzione l'indicatore scivola, la spunta compare con un piccolo rimbalzo, i contenuti nuovi entrano in dissolvenza. Animazioni brevi (≤ 260 ms) e disattivate se il telefono ha "Riduci movimento".
@@ -163,7 +163,7 @@ Perché così:
 
 | Chiave AsyncStorage | Store | Contenuto | Versione |
 |---|---|---|---|
-| `words` | `wordStore` | tutte le parole di tutte le coppie | 6 |
+| `words` | `wordStore` | tutte le parole di tutte le coppie + per la sincronizzazione: parole cambiate da mandare (`dirty`), parole cancellate da comunicare (`tombstones`), account e posizione dell'ultima sincronizzazione (`syncedAs`) | 7 |
 | `settings` | `settingsStore` | tema, lingue, livello parole del giorno, suoni, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
 | `activity` | `activityStore` | giorni in cui ti sei allenato (max 2.000; da qui si calcolano serie e salvaserie), giorni dei **salvaserie vinti** con le sfide, record di giorni di fila, quiz perfetti | 2 |
 | `daily` | `dailyStore` | parole del giorno di oggi per coppia (con livello e categorie con cui sono state scelte) + parole segnate "la so già" | 1 |
@@ -185,7 +185,7 @@ All'avvio la splash screen resta visibile finché tutti gli store non sono caric
   meanings: [{ text: 'batteria', note?: 'elettrica', examples: [], topics: ['tech'], topicsByUser?: true },
              { text: 'pila', examples: [], topics: [] }],
   stats: { correct, wrong, streak, lastWrongAt?, lastAnsweredAt? },
-  level?: 'B1', tags: [], createdAt,
+  level?: 'B1', tags: [], createdAt, updatedAt,      // updatedAt: ultima modifica (anche una risposta)
   topics: ['tech'],                                  // categorie di tutte le traduzioni insieme
   partOfSpeech: 'noun', partOfSpeechSource: 'dictionary', // noun | verb | adjective | other; guess | dictionary | user
 }
@@ -195,6 +195,8 @@ Ogni coppia di lingue (es. 🇬🇧→🇮🇹) è un vocabolario separato. La c
 **Migrazione v1 → v2** (`wordStore.migrate`): la v2 aggiunge `stats.lastAnsweredAt`. Per le parole esistenti si usa `lastWrongAt` se c'è; le parole mai sbagliate diventano "nuove" e quindi entrano subito nel ripasso.
 
 **Migrazione v2 → v3**: aggiunge tematiche e tipo di parola. Al primo avvio ogni parola già salvata riceve le tematiche suggerite dalla rete neurale e il tipo stimato offline (`withClassification` in `domain/word.ts`); poi il tipo viene controllato su Wiktionary in sottofondo (vedi §4 bis). Anche i backup vecchi vengono classificati quando li importi.
+
+**Migrazione v6 → v7**: arriva la sincronizzazione col server. Ogni parola riceve `updatedAt` (la più recente tra creazione e ultima risposta); alla prima sincronizzazione con l'account vengono mandate tutte.
 
 **Migrazione v3 → v4 → v5**: nuovo modello delle categorie e categorie **per significato**: ogni traduzione riceve le sue; se avevi scelto a mano le categorie della parola, vanno a tutte le sue traduzioni (poi le puoi separare). Quando si rigenera il modello (`design/topic-model`) si aggiunge un passo che ricalcola quelle automatiche.
 
@@ -385,6 +387,17 @@ File: `src/domain/backup.ts`, `src/services/backupFiles.ts`.
 - **Esporta**: file JSON `{ app, version: 2, exportedAt, words }` condiviso col foglio di condivisione (File, AirDrop, mail…). Include statistiche, livello e date di ripasso.
 - **Importa**: accetta il formato dell'app e quello della **vecchia PWA** (`{ english, italian }`, importato come Inglese → Italiano). Una parola già presente non viene duplicata: si aggiungono solo le traduzioni mancanti.
 
+## 8 bis. Vocabolario sul server
+
+File: `src/domain/wordSync.ts`, `src/hooks/useWordSync.ts`, `src/services/words.ts`, `src/store/wordStore.ts`; sul server `sync_words` e `friend_words` (branch `server`, `supabase/README.md`).
+
+- **Il telefono resta il posto delle parole**: tutto funziona offline come prima, il server ne tiene una copia. Ogni account ha la sua (anche gli **ospiti**).
+- **Quando**: `useWordSync` (montato in `app/_layout.tsx` solo con un account) sincronizza all'apertura, quando l'app torna in primo piano e 4 secondi dopo un cambiamento. Offline o con un errore non succede nulla: ci riprova alla prossima occasione.
+- **Cosa parte**: ogni azione di `wordStore` passa da `changed()`, che segna l'ora della modifica (`updatedAt`) e mette la parola tra quelle da mandare (`dirty`); una parola cancellata lascia una "lapide" (`tombstones`: id e ora) finché il server non la conosce, così sparisce anche dagli altri telefoni. Si mandano solo i cambiamenti (al massimo 500 per chiamata) e si ricevono le parole cambiate sul server dall'ultima volta (`syncedAs.cursor`, chiesto con 2 minuti di margine), 1.000 per pagina.
+- **Unire** (`mergeServerWords`): vince sempre la modifica **più recente** (anche una cancellazione). La prima volta con un account (o con un account diverso sullo stesso telefono) si manda tutto e si riceve tutto: le parole dei due lati restano insieme; la stessa parola presente sui due lati (stessa coppia, stessa parola senza maiuscole e accenti) diventa una sola, quella modificata più di recente, e l'altra copia viene cancellata anche sul server. ⚠️ Uscendo, le parole restano sul telefono: se entra un altro account, alla prima sincronizzazione finiscono anche nel suo vocabolario.
+- **Limiti del server**: 10.000 parole per account, 16 KB per parola; oltre, la sincronizzazione si ferma (l'app continua a funzionare).
+- **Dizionario di un amico** (`src/app/friend-words/[id].tsx`): dal profilo di un amico, *Sfoglia il dizionario* (solo se condivide le statistiche) apre le sue parole (al massimo 3.000, in ordine alfabetico; per ognuna parola, traduzioni con nota, categorie, tipo, livello: mai statistiche o esempi) con una ricerca. **+ Aggiungi** copia una parola nel tuo vocabolario (nella stessa coppia, con le sue traduzioni; categorie e tipo vengono ricalcolati); compare solo se le traduzioni sono nella tua lingua madre. Le parole che hai già sono segnate *Ce l'hai*.
+
 ## 9. Utente: profilo, medaglie, amici
 
 File: `src/app/(tabs)/profile/index.tsx` (profilo), `src/app/(tabs)/profile/edit.tsx` (modifica), `src/app/friends.tsx` (amici), `src/store/profileStore.ts`, `src/domain/achievements.ts`.
@@ -394,7 +407,7 @@ File: `src/app/(tabs)/profile/index.tsx` (profilo), `src/app/(tabs)/profile/edit
 - **Registrato con la mail**: si scrive la mail, arriva un **codice di 6 cifre**, lo si scrive nell'app. Lo stesso modulo serve per registrarsi e per rientrare su un altro telefono. Un ospite può **registrarsi in qualsiasi momento** (Utente → *Registrati con la mail*, `profile/register.tsx`): resta **lo stesso account** (stesso id, nick, codice amico e amici).
 - **Google e Apple** arriveranno con la *development build* (Expo Go non basta; Apple richiede l'account sviluppatore, e l'App Store chiede Apple se c'è Google).
 
-**Il flusso.** `app/_layout.tsx` usa `Stack.Protected`: senza account esistono solo le schermate `welcome/` (scelta → ospite / mail → nick e avatar), con l'account solo l'app. `useAccountSession` legge la sessione salvata (supabase-js in AsyncStorage) all'avvio: se il profilo copiato sul telefono è dello stesso account l'app si apre **subito, anche offline**, e il profilo si aggiorna dal server in background; un account nuovo senza profilo va a scegliere il nick (`welcome/profile.tsx`). *Esci* chiude la sessione (da ospite l'account si perde, l'app avvisa); *Elimina account* cancella sul server account, profilo, foto, amicizie, serie e riepilogo degli studi (richiesto dall'App Store). In entrambi i casi **le parole restano sul telefono**.
+**Il flusso.** `app/_layout.tsx` usa `Stack.Protected`: senza account esistono solo le schermate `welcome/` (scelta → ospite / mail → nick e avatar), con l'account solo l'app. `useAccountSession` legge la sessione salvata (supabase-js in AsyncStorage) all'avvio: se il profilo copiato sul telefono è dello stesso account l'app si apre **subito, anche offline**, e il profilo si aggiorna dal server in background; un account nuovo senza profilo va a scegliere il nick (`welcome/profile.tsx`). *Esci* chiude la sessione (da ospite l'account si perde, l'app avvisa); *Elimina account* cancella sul server account, profilo, foto, amicizie, serie e riepilogo degli studi (richiesto dall'App Store). In entrambi i casi **le parole restano sul telefono** (eliminando l'account si cancella anche la copia sul server).
 
 **Profilo.** Il server tiene la parte pubblica (nick, codice amico, immagine); il telefono ne tiene una copia (`profileStore`, per vederla offline) più il nome, che resta solo sul telefono. La chiave di tutto è l'**id nascosto**, non il nick: amicizie e serie puntano all'id, quindi cambiando nick gli amici vedono subito quello nuovo e il codice amico non cambia.
 
@@ -415,7 +428,7 @@ La **versione 3** di `profileStore` trasforma il vecchio "nome utente" in *nome*
 
 - **Cosa parte dal telefono.** Mai tutto il vocabolario: solo un **riepilogo** calcolato sul telefono (`buildProfileStats`): per ogni lingua quante parole e quante imparate, il valore di ogni medaglia (i livelli li calcola l'app di chi guarda, con gli stessi traguardi), le 5 categorie con più parole, le ultime 20 parole imparate (solo la parola e la lingua, tagliata a 40 caratteri) e la madrelingua. Lo manda `useProfileStatsSync` (montato in `app/_layout.tsx` solo con un account): all'apertura, quando l'app torna in primo piano e 5 secondi dopo un cambiamento di parole, medaglie o madrelingua; un riepilogo uguale all'ultimo inviato non viene rimandato, offline ci riprova alla prossima occasione. Il server rifiuta riepiloghi troppo grandi.
 - **Serie di un amico.** Il server ha i numeri dell'ultima volta che il suo telefono era acceso: l'app li porta a oggi (`friendStreakToday`): ogni giorno saltato da allora usa un salvaserie e, finiti quelli, la serie è a 0. Oggi non conta mai come saltato.
-- **Privacy.** In Impostazioni → *Privacy* c'è *Mostra le mie statistiche agli amici* (acceso di serie, `settingsStore.shareStats`). Spento, il riepilogo sul server viene **svuotato** subito e gli amici vedono solo nick e immagine, con la scritta "🔒 @nick tiene private le sue statistiche"; anche la serie diventa invisibile agli amici. Chi non è amico (anche con una richiesta in attesa) non vede mai nulla di tutto questo.
+- **Privacy.** In Impostazioni → *Privacy* c'è *Mostra le mie statistiche agli amici* (acceso di serie, `settingsStore.shareStats`). Spento, il riepilogo sul server viene **svuotato** subito e gli amici vedono solo nick e immagine, con la scritta "🔒 @nick tiene private le sue statistiche"; anche la serie e il **dizionario** (sezione 8 bis) diventano invisibili agli amici. Acceso, gli amici possono anche sfogliare il dizionario e copiarne le parole. Chi non è amico (anche con una richiesta in attesa) non vede mai nulla di tutto questo.
 - Un amico che non ha ancora aggiornato l'app non ha un riepilogo: si vede "non ha ancora condiviso statistiche".
 
 **Immagine.** Si sceglie fra 12 avatar illustrati (6 donne e 6 uomini con carnagioni, capelli, età e accessori diversi: occhiali, barba, velo, turbante) oppure una foto dalla galleria. Gli avatar sono disegnati in codice: il generatore e i sorgenti SVG sono in `design/avatars/` (fuori dall'app), i PNG usati dall'app in `assets/avatars/`, l'elenco in `content/avatars.ts`. Un profilo nuovo parte con un avatar a caso; la versione 2 di `profileStore` sostituisce i vecchi avatar-animale con un avatar a caso. La foto è ritagliata quadrata e viene **copiata nei documenti dell'app** (`services/profilePhoto.ts`): la copia del selettore sta in una cache che il sistema può svuotare. Quando la foto viene sostituita o rimossa, il file vecchio viene cancellato. Le modifiche valgono solo premendo **Salva**.
@@ -585,7 +598,7 @@ Stessi nomi in chiaro e scuro, i componenti usano solo i nomi:
 
 ## 13. Test
 
-`npm test` esegue 180 test, in `src/domain/__tests__/` e `src/services/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick, testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour.
+`npm test` esegue 185 test, in `src/domain/__tests__/` e `src/services/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick, testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide).
 Sono test della logica pura: girano in un secondo, senza telefono.
 
 ## 14. Limiti noti e prossimi passi

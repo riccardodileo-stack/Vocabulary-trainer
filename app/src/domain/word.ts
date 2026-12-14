@@ -120,6 +120,8 @@ export type Word = {
   partOfSpeech: PartOfSpeech;
   partOfSpeechSource: PartOfSpeechSource;
   createdAt: string;
+  /** Last change (also a quiz answer): the most recent copy wins between phones (domain/wordSync.ts). */
+  updatedAt?: string;
 };
 
 export type NewWordInput = {
@@ -142,6 +144,7 @@ export function emptyStats(): WordStats {
 
 export function createWord(pair: LanguagePair, input: NewWordInput): Word {
   const term = input.term.trim();
+  const now = new Date().toISOString();
   return {
     id: createId(),
     sourceLang: pair.source,
@@ -151,7 +154,8 @@ export function createWord(pair: LanguagePair, input: NewWordInput): Word {
     level: input.level,
     tags: input.tags ?? [],
     ...classification(pair, term, input.meanings, input),
-    createdAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
 }
 

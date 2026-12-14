@@ -18,6 +18,7 @@ import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useServerTopicCheck } from '@/hooks/useServerTopicCheck';
 import { useStreakSync } from '@/hooks/useStreakSync';
+import { useWordSync } from '@/hooks/useWordSync';
 import { useWordKindCheck } from '@/hooks/useWordKindCheck';
 import { useT } from '@/i18n';
 import { configureNotifications } from '@/services/reminders';
@@ -70,6 +71,8 @@ export default function RootLayout() {
   useProfileStatsSync(hydrated && signedIn);
   // Challenges: the badge on their tab, wins and the save won with 5 wins
   useChallengeSync(hydrated && signedIn);
+  // The vocabulary on the server: same words on another phone, friends can browse them
+  useWordSync(hydrated && signedIn);
 
   const loaded = hydrated && account !== 'loading';
   // First launch: the questions and the first words (null = being decided, see useOnboardingCheck)
@@ -192,6 +195,16 @@ export default function RootLayout() {
               presentation: 'formSheet',
               sheetGrabberVisible: true,
               sheetAllowedDetents: [0.75, 1],
+              sheetCornerRadius: 28,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="friend-words/[id]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [1],
               sheetCornerRadius: 28,
               headerShown: false,
             }}

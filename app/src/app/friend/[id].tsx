@@ -3,7 +3,8 @@
 // and last learned words. Everything comes from friend_profile() (services/profileStats.ts);
 // what the friend sends is a summary worked out on their phone (hooks/useProfileStatsSync.ts).
 // Then the challenges between the two (played, won, lost and the last 5 matches, always shown:
-// they are the user's too), "Challenge" and "Remove".
+// they are the user's too), "Browse the dictionary" (app/friend-words/[id].tsx, only if they share),
+// "Challenge" and "Remove".
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -221,6 +222,16 @@ export default function FriendProfileSheet() {
 
           </View>
         </Appear>
+      ) : null}
+
+      {profile && profile.shared ? (
+        <Button
+          label={t.friendProfile.browseWords}
+          tone="secondary"
+          onPress={() =>
+            router.push({ pathname: '/friend-words/[id]', params: { id: profile.id, nickname: profile.nickname } })
+          }
+        />
       ) : null}
 
       {profile ? <FriendMatches profile={profile} /> : null}
