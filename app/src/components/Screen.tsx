@@ -11,6 +11,9 @@ type TabSwipeProps = {
   tab?: TabRoute;
 };
 
+/** The scroll view of the screen (the guided tour scrolls to the element it highlights). */
+export const ScreenScroll = createContext<RefObject<ComponentRef<typeof ScrollView> | null> | null>(null);
+
 export const ScreenViewport = createContext<{
   scrollRef: RefObject<ComponentRef<typeof ScrollView> | null>;
   subscribe: (listener: () => void) => () => void;
@@ -58,7 +61,7 @@ export function Screen({
       style={[{ backgroundColor: colors.background }, style]}
       contentContainerStyle={[styles.content, contentContainerStyle]}
       {...rest}
-      ref={trackViewport ? scrollRef : undefined}
+      ref={scrollRef}
       scrollEventThrottle={scrollEventThrottle ?? (trackViewport ? 64 : undefined)}
       onScroll={trackViewport ? (event) => { onScroll?.(event); notifyViewport(); } : onScroll}
       onLayout={trackViewport ? (event) => { onLayout?.(event); notifyViewport(); } : onLayout}
@@ -67,9 +70,11 @@ export function Screen({
         notifyViewport();
       } : onContentSizeChange}
     >
-      <ScreenViewport.Provider value={trackViewport ? viewport : null}>
-        <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
-      </ScreenViewport.Provider>
+      <ScreenScroll.Provider value={scrollRef}>
+        <ScreenViewport.Provider value={trackViewport ? viewport : null}>
+          <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
+        </ScreenViewport.Provider>
+      </ScreenScroll.Provider>
     </ScrollView>
   );
 

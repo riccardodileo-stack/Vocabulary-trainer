@@ -31,6 +31,7 @@ import { useWordsOfPair } from '@/store/wordStore';
 import { radius, spacing, touchTarget, useTheme } from '@/theme';
 import { Pill } from '@/components/Pill';
 import { TopicBadges } from '@/components/TopicBadge';
+import { TourTarget } from '@/components/tour/TourTarget';
 
 type TrainMode = QuizMode | 'blocks';
 const TRAIN_MODES: TrainMode[] = [...QUIZ_MODES, 'blocks'];
@@ -85,7 +86,7 @@ export default function TrainScreen() {
       <Stack.Screen options={{ title: t.train.title }} />
 
       <Screen tab="/train" trackViewport>
-      
+        <TourTarget id="train.setup" style={styles.tourGroup}>
         <SegmentedControl
           options={[
             { value: 'forward', label: `${source} → ${target}` },
@@ -141,6 +142,7 @@ export default function TrainScreen() {
           </View>
           {/* Under the three choices: the filters and, when some are on, what they keep */}
         </Section>
+        </TourTarget>
 
         {showingBlocks ? (
           <Section title="Quiz" style={styles.questionsSection}>
@@ -177,6 +179,7 @@ export default function TrainScreen() {
           ) : null}
         </Section>
 
+        <TourTarget id="train.start">
         <Card>
           <View style={styles.startHeader}>
             <AppText color="textMuted" style={styles.availableWords}>
@@ -212,9 +215,11 @@ export default function TrainScreen() {
 
           <Button label={t.train.start} onPress={start} disabled={availableCount === 0} />
         </Card>
+        </TourTarget>
 
         {/* A section of its own for the exercises that aren't the written quiz */}
-        <Section title={t.exercises.title} hint={t.exercises.hint} style={styles.otherExercises}>
+        <TourTarget id="train.other" style={styles.otherExercises}>
+        <Section title={t.exercises.title} hint={t.exercises.hint}>
           <ExerciseCard
             kind="choice"
             title={t.exercises.choiceTitle}
@@ -237,6 +242,7 @@ export default function TrainScreen() {
             disabled={availableCount === 0}
           />
         </Section>
+        </TourTarget>
           </>
         ) : null}
       </Screen>
@@ -245,6 +251,7 @@ export default function TrainScreen() {
 }
 
 const styles = StyleSheet.create({
+  tourGroup: { gap: spacing.lg },
   mascotRow: {
     flexDirection: 'row',
     alignItems: 'center',

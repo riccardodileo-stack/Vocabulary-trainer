@@ -9,6 +9,7 @@ import { DailyWordsCard } from '@/components/DailyWordsCard';
 import { HomeAddWordCard } from '@/components/HomeAddWordCard';
 import { LanguagePairChip } from '@/components/LanguagePairChip';
 import { Screen } from '@/components/Screen';
+import { TourTarget } from '@/components/tour/TourTarget';
 import { dayKey } from '@/domain/dates';
 import { isDue, isMastered } from '@/domain/review';
 import { useT, useUiLanguage } from '@/i18n';
@@ -85,10 +86,13 @@ export default function HomeScreen() {
         bubbleColor={colors.card}
         compact={largeText}
         languageSelector={
-          <LanguagePairChip pair={pair} compact onPress={() => router.push('/languages')} />
+          <TourTarget id="home.languages">
+            <LanguagePairChip pair={pair} compact onPress={() => router.push('/languages')} />
+          </TourTarget>
         }
       />
 
+      <TourTarget id="home.stats">
       <View style={[styles.stats, largeText && styles.statsStacked]}>
         <StreakTile stacked={largeText} />
         {stats.map((stat) => {
@@ -132,7 +136,12 @@ export default function HomeScreen() {
         })}
       </View>
 
-      <HomeAddWordCard key={`${pair.source}-${pair.target}`} pair={pair} />
+      </TourTarget>
+
+      <TourTarget id="home.add">
+        <HomeAddWordCard key={`${pair.source}-${pair.target}`} pair={pair} />
+      </TourTarget>
+      <TourTarget id="home.review">
       <View style={[styles.review, { backgroundColor: colors.homeReviewSurface }]}>
         <View pointerEvents="none" style={[styles.reviewHalo, { borderColor: colors.homeReviewStroke }]} />
         <View style={styles.reviewHeader}>
@@ -182,7 +191,11 @@ export default function HomeScreen() {
         ) : null}
       </View>
 
-      <DailyWordsCard />
+      </TourTarget>
+
+      <TourTarget id="home.daily">
+        <DailyWordsCard />
+      </TourTarget>
     </Screen>
   );
 }

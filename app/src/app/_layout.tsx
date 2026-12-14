@@ -1,5 +1,5 @@
 // Root of the app: loads saved data, applies the theme and declares
-// the top-level screens (the welcome screens without an account; with one the tab bar, the settings, the language sheet, the
+// the top-level screens (the first-launch questions until they are done, app/onboarding/; the welcome screens without an account; with one the tab bar, the settings, the language sheet, the
 // medal sheet, the medals-per-level sheet, the streak sheet, the friends sheet and a friend's profile). It also mounts the tracker that
 // dates the medal levels and keeps the streak and the summary friends see on the server up to date.
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,9 +9,11 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { HeaderButton } from '@/components/HeaderButton';
+import { TourOverlay } from '@/components/tour/TourOverlay';
 import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
 import { useChallengeSync } from '@/hooks/useChallengeSync';
+import { useOnboardingCheck, useTourAutoStart } from '@/hooks/useOnboarding';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useServerTopicCheck } from '@/hooks/useServerTopicCheck';
@@ -20,6 +22,7 @@ import { useWordKindCheck } from '@/hooks/useWordKindCheck';
 import { useT } from '@/i18n';
 import { configureNotifications } from '@/services/reminders';
 import { useAccountStore } from '@/store/accountStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { useStoresHydrated } from '@/store/useStoresHydrated';
 import { useApplyThemePreference, useTheme } from '@/theme';
 
@@ -68,7 +71,13 @@ export default function RootLayout() {
   // Challenges: the badge on their tab, wins and the save won with 5 wins
   useChallengeSync(hydrated && signedIn);
 
-  const ready = hydrated && account !== 'loading';
+  const loaded = hydrated && account !== 'loading';
+  // First launch: the questions and the first words (null = being decided, see useOnboardingCheck)
+  const setupDone = useOnboardingStore((state) => state.setupDone);
+  useOnboardingCheck(loaded, signedIn);
+  const ready = loaded && setupDone !== null;
+  // The guided tour starts by itself the first time the app is open after the setup
+  useTourAutoStart(ready && setupDone === true && signedIn);
 
   useEffect(() => {
     if (ready) {
@@ -86,10 +95,13 @@ export default function RootLayout() {
       <AchievementTracker />
       {/* Back button: just the arrow (otherwise iOS writes the name of the previous route, e.g. "(tabs)") */}
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={!setupDone}>
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!setupDone && !signedIn}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn}>
+        <Stack.Protected guard={!!setupDone && signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 
           <Stack.Screen
@@ -204,6 +216,7 @@ export default function RootLayout() {
           />
         </Stack.Protected>
       </Stack>
+      {signedIn && setupDone ? <TourOverlay /> : null}
       </GestureHandlerRootView>
     </ThemeProvider>
   );

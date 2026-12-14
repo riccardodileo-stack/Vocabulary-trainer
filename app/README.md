@@ -20,7 +20,8 @@ Il README ha due parti:
 | **Dizionario** | Il vocabolario della coppia di lingue attiva: ricerca, ordinamento (A–Z, recenti) e filtro **Errori** (solo le parole sbagliate, con i contatori errori/giuste), barra di "quanto la so" per ogni parola (anche a mezzo trattino) e 🔊 per **sentire la pronuncia**. Tocca una parola per vedere i progressi e modificarla (anche lì c'è 🔊). |
 | **Allenati** | Quiz a risposta scritta: direzione (🇬🇧→🇮🇹 o al contrario), quali parole (*da imparare*, *tutte*, *errori*), con il tasto **Filtra** sotto: **categorie** (Informatica, Salute, Cibo…, anche più di una) e **tipo di parola** (sostantivi, verbi, aggettivi, altro), quante domande (10, 20, tutte o **Altro**: un numero a scelta da 1 a 200). Sotto, **Altri esercizi** con le stesse scelte: **Scelta multipla** (le parole con meno di 3 trattini; giusta +½ trattino, sbagliata −1), **Ascolta e scegli** e **Ascolta e scrivi** (dettato). Nel quiz 🔊 fa sentire la parola. |
 | **Sfide** | Sfide a turni con gli amici, al meglio dei 5 round: in alto vittorie/sconfitte e il contatore 🛡️ verso un salvaserie (5 vittorie = 1 salvaserie), i **gettoni** (una nuova sfida ne costa uno), **Nuova sfida** e *Avversario casuale* (in arrivo); sotto le sfide divise in **Tocca a te**, **In attesa** e **Finite**. Quando tocca a te, la tab ha un badge con il numero. Dettagli nella sezione 9 bis. |
-| **Benvenuto** (primo avvio, senza account) | **Registrati o accedi con la mail** (codice di 6 cifre, niente password) oppure **Continua come ospite** (scegli solo nick e immagine: uno dei 12 avatar o una **foto dalla galleria**). Il nick è **unico**: mentre lo scrivi l'app ti dice se è libero. |
+| **Primo avvio** (`app/onboarding/`) | Goricheco saluta, poi quattro domande (lingua da imparare, la tua lingua, livello, temi preferiti) e le **prime 10 parole**, una carta alla volta: *Aggiungi* o *La so già*. Poi l'account e il **tour guidato** dell'app. Dettagli nella sezione 9 ter. |
+| **Benvenuto** (senza account) | **Registrati o accedi con la mail** (codice di 6 cifre, niente password) oppure **Continua come ospite** (scegli solo nick e immagine: uno dei 12 avatar o una **foto dalla galleria**). Il nick è **unico**: mentre lo scrivi l'app ti dice se è libero. |
 | **Utente** | Il tuo nome come titolo della pagina; immagine profilo (12 avatar illustrati o una foto) con accanto il nick (`@stefano`), lingua studiata e data di inizio; contatori amici, record di giorni di fila e medaglie (ognuno apre dal basso la sua finestra: **Amici**, **La tua serie**, **Le tue medaglie**), **7 medaglie a 4 livelli** (bronzo, argento, oro, diamante), sezione **Amici** che apre la finestra degli amici: in alto *Aggiungi un amico* (cercando il nick o con il codice amico) e il tuo **codice amico**, sotto richieste e lista amici: toccando un amico si apre il suo **profilo** (lingue, serie, medaglie, categorie preferite, ultime parole imparate, ultimo allenamento); account (ospite o mail), **Registrati** per gli ospiti, **Esci**, **Elimina account**. In alto a destra ⚙️ apre le Impostazioni. |
 | **Impostazioni** (⚙️ in Utente) | Il tema chiaro/scuro direttamente nella pagina, poi le categorie che si aprono da destra: **Lingue** (lingua studiata, lingua madre, livello delle parole del giorno, lingua dell'app), **Suoni**, **Notifiche** (promemoria e orario), **Importa da elenco** (incolla un elenco `parola - traduzione` o scegli un file di testo/CSV), **Backup**. Accanto a ogni categoria si vede il valore attuale (es. `🇬🇧 → 🇮🇹 · B1–B2`, `On`, `18:00`). |
 | **Lingue** (selettore 🇬🇧 → 🇮🇹 in Home o nel Dizionario) | Solo le scelte di studio: lingua studiata, lingua madre, livello delle parole del giorno. |
@@ -51,6 +52,27 @@ Il README ha due parti:
    Ogni file salvato aggiorna l'app sul telefono in pochi secondi.
 
 Se il telefono non si collega (reti universitarie, firewall di Windows): `npx expo start --tunnel`.
+
+## Far provare l'app agli altri (EAS Update)
+
+Per i tester non si usa il tunnel dal PC: si **pubblica** una versione sui server di Expo (EAS Update) e loro la aprono con **Expo Go**, anche a PC spento. Su Expo Go una versione pubblicata si apre solo se il tester è **membro dell'organizzazione Expo** che possiede il progetto, con il suo account personale (nessuna password condivisa). La guida per i tester è il documento "Echo - WordKeeper: guida per chi prova l'app".
+
+**Una volta sola** (da `app/`):
+
+1. `npx eas-cli@latest login` con il tuo account Expo (membro dell'organizzazione).
+2. `npx eas-cli@latest init` → quando chiede il proprietario scegli **l'organizzazione**, non il tuo account. Scrive in `app.json` `owner` ed `extra.eas.projectId`.
+3. In `app.json` aggiungi `"runtimeVersion": "exposdk:58.0.0"` e `"updates": { "url": "https://u.expo.dev/<projectId>" }` (lo stesso `projectId` del punto 2). Il `runtimeVersion` deve essere **esattamente** quello dell'SDK (`exposdk:58.0.0`): è quello che Expo Go sa aprire. Con una *policy* (es. `appVersion`, che `eas update` propone di aggiungere da solo) l'aggiornamento non si apre in Expo Go. Quando si aggiorna l'SDK, si aggiorna anche questo numero; con la development build si passerà a una policy. Anche `web.output` è `single` (non `server`): `eas update` esporta pure il web e il render lato server falliva (`window is not defined`).
+4. Su expo.dev → organizzazione → **Members** invita ogni tester (deve prima crearsi un account Expo gratuito).
+
+**Ogni volta che vuoi far provare una nuova versione**:
+
+```sh
+npm run pubblica -- "cosa c'è di nuovo"
+```
+
+(= `eas update --branch tester --environment preview --platform all --message …`). Alla fine il comando stampa il link alla pagina dell'aggiornamento su expo.dev: lì **Preview** mostra il QR da mandare ai tester. Chi ha già aperto l'app la chiude del tutto e la riapre per scaricare la nuova versione.
+
+Limiti: funziona finché l'app usa solo librerie incluse in Expo Go (come ora); con la development build si useranno gli stessi aggiornamenti dentro la build. Il piano gratuito di EAS ha un tetto di utenti al mese per gli aggiornamenti, ampio per qualche tester.
 
 ## Prima di fare commit
 
@@ -146,6 +168,7 @@ Perché così:
 | `activity` | `activityStore` | giorni in cui ti sei allenato (max 2.000; da qui si calcolano serie e salvaserie), giorni dei **salvaserie vinti** con le sfide, record di giorni di fila, quiz perfetti | 2 |
 | `daily` | `dailyStore` | parole del giorno di oggi per coppia (con livello e categorie con cui sono state scelte) + parole segnate "la so già" | 1 |
 | `achievements` | `achievementStore` | data in cui è stato raggiunto ogni livello di ogni medaglia | 1 |
+| `onboarding` | `onboardingStore` | se le domande del primo avvio e il tour sono stati fatti (il tour in corso resta in memoria) | 1 |
 | `challenges` | `challengeStore` | copia dal server di vittorie, sconfitte, contatore del salvaserie, data del prossimo salvaserie vinto, quante sfide aspettano te (badge) | 1 |
 | `profile` | `profileStore` | copia del profilo del server (id nascosto, nick, codice amico, avatar o foto con il suo percorso sul server, ospite o mail) + nome (solo sul telefono), contatori amici e richieste, data di inizio | 5 |
 | `sb-…-auth-token` | supabase-js | la sessione dell'account (si rinnova da sola) | — |
@@ -433,13 +456,27 @@ Ogni medaglia mostra: il cerchio del colore del livello raggiunto (grigio e sbia
 
 **Dove mettere le mani.** Regole e numeri (`CHALLENGE_COUNT_*`, `ROUNDS_TO_WIN`, `WINS_PER_SAVE`, `DAYS_BETWEEN_WON_SAVES`, `MAX_TOKENS`, `TOKEN_HOURS`, `WIN_TOKEN_HOURS`) in `domain/challenge.ts` (le regole del server sono in `supabase/migrations/20261127200000_challenges.sql` e `20261201120000_challenge_tokens.sql`: se cambi un numero, cambialo anche lì); chiamate al server in `services/challenges.ts`; testi in `challenges` di `en.ts`/`it.ts`. Nelle schermate delle sfide niente emoji: i simboli (SF Symbols su iOS, Material Symbols su Android e web, come quelli dei salvaserie) sono in `CHALLENGE_SYMBOLS` di `components/ChallengeParts.tsx`; `Button` e `ListRow` accettano un simbolo come icona.
 
+## 9 ter. Primo avvio e tour guidato
+
+**Le domande** (`app/onboarding/`, stack mostrato solo finché `onboardingStore.setupDone` è falso, prima dell'account): Goricheco saluta (`index.tsx`, con *Ho già un account* per saltare tutto), poi *Che lingua vuoi imparare?* (`learn.tsx`), *Qual è la tua lingua?* (`native.tsx`, preimpostata con quella del telefono), *Come te la cavi?* (`level.tsx`: principiante A1–A2, intermedio B1–B2, avanzato C1–C2, non lo so = tutti) e i temi (`topics.tsx`, facoltativi). Le risposte vanno direttamente nelle impostazioni (lingue, livello e categorie delle parole del giorno), quindi si cambiano poi come sempre. La cornice comune (passo N di 5, titolo, *Continua*) è `components/OnboardingFrame.tsx`.
+
+**Le prime parole** (`words.tsx`): 10 parole della lista integrata del livello e dei temi scelti (se i temi non ne hanno abbastanza si completano con le altre dello stesso livello: `onboardingWords` in `domain/onboarding.ts`), mai quelle già nel dizionario. Una carta alla volta con livello, traduzione, categorie e 🔊: *Aggiungi* la mette nel dizionario, *La so già* la segna come conosciuta (le parole del giorno non la propongono più), *Salta* finisce qui. Poi il riepilogo e l'account (ospite o mail).
+
+**Chi aveva già l'app** non vede niente: un'installazione senza il dato salvato (`null`) con un account o delle parole è considerata già avviata (`useOnboardingCheck` in `hooks/useOnboarding.ts`).
+
+**Il tour** (`components/tour/`): parte da solo la prima volta che si entra nell'app dopo le domande (`useTourAutoStart`, dopo 1,2 s), e si rivede da Impostazioni → *Rivedi il tour dell'app*. Tutto lo schermo diventa più scuro tranne l'elemento di cui si parla (un "buco" con gli angoli arrotondati che si sposta da un elemento all'altro), e sotto o sopra c'è la nuvoletta di Goricheco con *Indietro*, *Salta questa parte*, *Avanti* e *Salta il tour*. È in un `Modal` trasparente, quindi copre anche la barra delle tab e mentre è aperto non si tocca altro. I passi (`TOUR_STEPS` in `domain/onboarding.ts`, testi in `tour` di `en.ts`/`it.ts`) sono divisi in parti: Home (progressi, aggiungi parola, ripasso, parole del giorno, lingue), Dizionario, Allenati, Sfide, Utente. Ogni passo dice la scheda e l'elemento: il tour apre la scheda da solo, scorre la pagina fino all'elemento e ne misura la posizione. Gli elementi sono segnati nelle schermate con `<TourTarget id="…">` (`components/tour/TourTarget.tsx`), che si registra in `components/tour/registry.ts`; `Screen` dà al tour la sua `ScrollView` (contesto `ScreenScroll`). Se un elemento non c'è (es. dizionario vuoto) la nuvoletta compare da sola al centro.
+
+**Per provarlo**: Impostazioni → Debug → *Rifai il primo avvio* (domande, prime parole e tour, senza uscire dall'account e senza cancellare le parole; da togliere prima della pubblicazione).
+
+**Aggiungere un passo**: un `<TourTarget id="scheda.elemento">` intorno all'elemento, una riga in `TOUR_STEPS` e il testo in `tour.steps` di `en.ts` e `it.ts`.
+
 ## 10. Impostazioni
 
 File: `src/app/settings/`. Le impostazioni hanno una loro navigazione dentro la finestra modale (`settings/_layout.tsx`): la pagina principale (`index.tsx`) ha il tema e l'elenco delle categorie, e ogni categoria è una pagina che entra da destra con il tasto indietro.
 
 | Pagina | Contenuto |
 |---|---|
-| `index.tsx` | tema (Sistema / Chiaro / Scuro) + categorie con il valore attuale a destra + **Privacy**: *Mostra le mie statistiche agli amici* (vedi sezione 9) + **Debug** (da togliere prima della pubblicazione: *Sfide senza gettoni*, sezione 9 bis) |
+| `index.tsx` | tema (Sistema / Chiaro / Scuro) + categorie con il valore attuale a destra + **Privacy**: *Mostra le mie statistiche agli amici* (vedi sezione 9) + *Rivedi il tour dell'app* + **Debug** (da togliere prima della pubblicazione: *Sfide senza gettoni*, sezione 9 bis; *Rifai il primo avvio*, sezione 9 ter) |
 | `languages.tsx` | lingua studiata, lingua madre, livello delle parole del giorno (`components/StudySettings.tsx`, lo stesso della finestra Lingue della Home) e lingua dell'app |
 | `sounds.tsx` | suoni del quiz (pensata per accogliere altre opzioni audio) |
 | `notifications.tsx` | promemoria giornaliero e orario |
@@ -548,7 +585,7 @@ Stessi nomi in chiaro e scuro, i componenti usano solo i nomi:
 
 ## 13. Test
 
-`npm test` esegue 175 test, in `src/domain/__tests__/` e `src/services/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick, testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato).
+`npm test` esegue 180 test, in `src/domain/__tests__/` e `src/services/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick, testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour.
 Sono test della logica pura: girano in un secondo, senza telefono.
 
 ## 14. Limiti noti e prossimi passi

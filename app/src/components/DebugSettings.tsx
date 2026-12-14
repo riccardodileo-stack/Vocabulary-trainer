@@ -1,5 +1,6 @@
 // DEBUG, to remove before the release (with set_challenge_unlimited on the server): a section
-// of the Settings with options for testing. Now: challenges without tokens for this account.
+// of the Settings with options for testing: challenges without tokens for this account, and the
+// first launch again (questions, first words, tour; the words already there are kept).
 
 import { Alert } from 'react-native';
 
@@ -11,6 +12,7 @@ import { refreshChallengeRewards } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { setChallengeUnlimited } from '@/services/challenges';
 import { useChallengeStore } from '@/store/challengeStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProfileStore } from '@/store/profileStore';
 
 export function DebugSettings() {
@@ -40,6 +42,12 @@ export function DebugSettings() {
           icon={<ChallengeSymbol name="debug" size={22} color="textMuted" />}
           label={t.settings.debugUnlimited}
           toggle={{ value: unlimited, onChange: change }}
+        />
+        <ListRow
+          icon={<ChallengeSymbol name="debug" size={22} color="textMuted" />}
+          label={t.settings.debugFirstRun}
+          hint={t.settings.debugFirstRunHint}
+          onPress={() => useOnboardingStore.getState().restart()}
         />
       </ListGroup>
     </Section>

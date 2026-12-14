@@ -15,6 +15,7 @@ import { Pill } from '@/components/Pill';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
+import { TourTarget } from '@/components/tour/TourTarget';
 import { canStartChallenge, MAX_TOKENS, timeUntil, WINS_PER_SAVE, type ChallengeSummary } from '@/domain/challenge';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT, useUiLanguage } from '@/i18n';
@@ -80,6 +81,7 @@ export default function ChallengesScreen() {
       <Stack.Screen options={{ title: t.challenges.title }} />
 
       <Screen tab="/challenges">
+        <TourTarget id="challenges.rewards" style={styles.tourGroup}>
         <Card style={styles.rewards}>
           <View style={styles.rewardsRow}>
             <AppText variant="bodyBold" style={styles.flex}>
@@ -122,12 +124,16 @@ export default function ChallengesScreen() {
           </AppText>
         </Card>
 
+        </TourTarget>
+
+        <TourTarget id="challenges.new">
         <Button
           label={t.challenges.newChallenge}
           icon={<ChallengeSymbol name="duel" color="onPrimary" />}
           onPress={() => router.push('/challenge/new')}
           disabled={!canStart}
         />
+        </TourTarget>
         {/* Random opponents: coming later (matchmaking, reports) */}
         <Card style={[styles.row, styles.disabled]} accessible accessibilityLabel={`${t.challenges.randomTitle}. ${t.common.comingSoon}`}>
           <ChallengeSymbol name="dice" size={26} color="textMuted" />
@@ -179,6 +185,7 @@ export default function ChallengesScreen() {
 }
 
 const styles = StyleSheet.create({
+  tourGroup: { gap: spacing.lg },
   flex: { flex: 1, minWidth: 0 },
   rewards: { gap: spacing.sm },
   rewardsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

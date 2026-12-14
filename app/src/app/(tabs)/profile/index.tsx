@@ -16,6 +16,7 @@ import { Pill } from '@/components/Pill';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { ProfileAccountRow, ProfileCounterTile, ProfileFriendsCard, StreakTile } from '@/components/ProfileVisuals';
+import { TourTarget } from '@/components/tour/TourTarget';
 import { MEDAL_TIERS, tiersEarned, type Achievement } from '@/domain/achievements';
 import { LANGUAGES } from '@/domain/languages';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
@@ -110,7 +111,7 @@ export default function ProfileScreen() {
       />
 
       <Screen tab="/profile">
-
+        <TourTarget id="profile.hero" style={styles.tourGroup}>
         <Card style={styles.hero}>
           <Pressable onPress={openEdit} accessibilityRole="button" accessibilityLabel={t.profile.edit}>
             <Avatar avatar={profile.avatar} size={96} ring />
@@ -155,7 +156,9 @@ export default function ProfileScreen() {
             accessibilityHint={t.medalsSheet.hint}
           />
         </View>
+        </TourTarget>
 
+        <TourTarget id="profile.medals">
         <Section title={t.profile.medalsTitle}>
           <View style={styles.medals}>
             {achievements.map((achievement) => (
@@ -171,6 +174,9 @@ export default function ProfileScreen() {
           </View>
         </Section>
 
+        </TourTarget>
+
+        <TourTarget id="profile.friends">
         <Section title={t.profile.friendsTitle}>
           <ProfileFriendsCard
             count={profile.friendsCount}
@@ -178,6 +184,7 @@ export default function ProfileScreen() {
             onPress={openFriends}
           />
         </Section>
+        </TourTarget>
 
         <Section title={t.profile.accountTitle} hint={t.profile.accountHint}>
           <ListGroup>
@@ -216,6 +223,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  tourGroup: { gap: spacing.lg },
   hero: {
     flexDirection: 'row',
     alignItems: 'center',

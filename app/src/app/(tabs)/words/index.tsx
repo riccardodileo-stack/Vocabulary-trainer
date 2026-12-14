@@ -18,6 +18,7 @@ import { ListScreen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SpeakButton } from '@/components/SpeakButton';
 import { TextField } from '@/components/TextField';
+import { TourTarget } from '@/components/tour/TourTarget';
 import { compareWordsOldestFirst, QUIZ_BLOCK_SIZE } from '@/domain/quiz';
 import { MASTERED_BOX, reviewBox } from '@/domain/review';
 import { capitalizeFirstLetter, normalizeText } from '@/domain/text';
@@ -151,6 +152,7 @@ export default function WordsScreen() {
   // An element (not a component), so the search field keeps focus while typing
   const header = (
     <View style={styles.header}>
+      <TourTarget id="words.tools" style={styles.tools}>
       <View style={styles.toolbar}>
         <LanguagePairChip pair={pair} onPress={() => router.push('/languages')} />
         <Pill
@@ -180,6 +182,7 @@ export default function WordsScreen() {
           ) : null}
         </>
       )}
+      </TourTarget>
     </View>
   );
 
@@ -206,12 +209,23 @@ export default function WordsScreen() {
                 ))}
               </View>
             ) : null}
-            <WordRow
-              word={item}
-              errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
-              correctLabel={showingMistakes ? t.words.correctCount(item.stats.correct) : undefined}
-              masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
-            />
+            {index === 0 ? (
+              <TourTarget id="words.first">
+                <WordRow
+                  word={item}
+                  errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
+                  correctLabel={showingMistakes ? t.words.correctCount(item.stats.correct) : undefined}
+                  masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
+                />
+              </TourTarget>
+            ) : (
+              <WordRow
+                word={item}
+                errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
+                correctLabel={showingMistakes ? t.words.correctCount(item.stats.correct) : undefined}
+                masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
+              />
+            )}
           </>
         )}
       />
@@ -244,6 +258,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
 
+  tools: {
+    gap: spacing.lg,
+  },
   header: {
     gap: spacing.lg,
     marginBottom: spacing.lg,

@@ -11,6 +11,7 @@ import { DAILY_LEVEL_LABELS } from '@/components/StudySettings';
 import { LANGUAGES } from '@/domain/languages';
 import { useT } from '@/i18n';
 import { formatTime } from '@/services/reminders';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { useSettingsStore, type ThemePreference } from '@/store/settingsStore';
 
 export default function SettingsScreen() {
@@ -54,6 +55,14 @@ export default function SettingsScreen() {
         />
         <ListRow label={t.importList.title} onPress={() => router.push('/settings/import-list')} />
         <ListRow label={t.settings.backup} onPress={() => router.push('/settings/backup')} />
+        <ListRow
+          label={t.settings.tour}
+          onPress={() => {
+            // Closes the settings, then the tour starts from the Home
+            router.back();
+            setTimeout(() => useOnboardingStore.getState().startTour(), 400);
+          }}
+        />
       </ListGroup>
 
       <Section title={t.settings.privacy} hint={settings.shareStats ? t.settings.shareStatsOn : t.settings.shareStatsOff}>

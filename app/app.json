@@ -20,7 +20,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -63,6 +63,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "shiningbulbs",
+    "extra": {
+      "eas": {
+        "projectId": "c1f97a78-5fc9-4eef-b36b-f6cdb5535514"
+      }
+    },
+    "runtimeVersion": "exposdk:58.0.0",
+    "updates": {
+      "url": "https://u.expo.dev/c1f97a78-5fc9-4eef-b36b-f6cdb5535514"
     }
   }
 }
