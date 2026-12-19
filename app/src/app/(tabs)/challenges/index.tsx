@@ -50,6 +50,9 @@ function ChallengeRow({ challenge }: { challenge: ChallengeSummary }) {
   );
 }
 
+/** Finished challenges shown in History. */
+const HISTORY_LIMIT = 10;
+
 export default function ChallengesScreen() {
   const t = useT();
   const language = useUiLanguage();
@@ -71,7 +74,8 @@ export default function ChallengesScreen() {
 
   const yourTurn = (list ?? []).filter((c) => c.next === 'play' || c.next === 'create');
   const waiting = (list ?? []).filter((c) => c.next === 'wait');
-  const finished = (list ?? []).filter((c) => c.status !== 'active');
+  // History: only the last ones (the server already sends them newest first)
+  const finished = (list ?? []).filter((c) => c.status !== 'active').slice(0, HISTORY_LIMIT);
   const waitSave = nextSaveAt && Date.parse(nextSaveAt) > checkedAt ? new Date(nextSaveAt) : null;
   const nextToken = tokens < MAX_TOKENS && checkedAt > 0 ? timeUntil(nextTokenAt, new Date(checkedAt)) : null;
   const canStart = canStartChallenge({ tokens, unlimited });
