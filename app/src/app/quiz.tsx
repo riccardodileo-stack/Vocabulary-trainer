@@ -29,6 +29,8 @@ import { SpeakButton } from '@/components/SpeakButton';
 import { Section } from '@/components/Section';
 import { TextField, type TextFieldRef } from '@/components/TextField';
 import { splitExample } from '@/domain/highlight';
+import { ExampleHint } from '@/components/ExampleHint';
+import { loadExample } from '@/services/exampleHint';
 import { TopicBadge } from '@/components/TopicBadge';
 import {
   buildDictation,
@@ -48,6 +50,7 @@ import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
 import { spacing } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type Mistake = { question: QuizQuestion; given: string };
 
@@ -59,6 +62,7 @@ export default function QuizScreen() {
   const blockId = params.blockId === baseOptions.wordIds?.[0] ? params.blockId : undefined;
   const options = { ...baseOptions, allowRepeatedPrompts: !!blockId };
   const pair = useActivePair();
+  const show = useDisplayCase();
   const words = useWordsOfPair(pair);
   const recordAnswer = useWordStore((state) => state.recordAnswer);
   const recordQuizFinished = useActivityStore((state) => state.recordQuizFinished);
@@ -100,6 +104,8 @@ export default function QuizScreen() {
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
+  // "Show an example" used on this question: a right answer then doesn't move the word forward
+  const [exampleUsed, setExampleUsed] = useState(false);
   const [mistakes, setMistakes] = useState<Mistake[]>([]);
   const [roundBlockId, setRoundBlockId] = useState(blockId);
   const roundRecorded = useRef(false);
@@ -121,8 +127,8 @@ export default function QuizScreen() {
 
   const submit = (given: string) => {
     const result = given.trim() ? evaluateAnswer(given, question.accepted, question.answerLanguage) : 'wrong';
-    if (dictation) {
-      // Practice: it counts as a training day, the word's box doesn't change
+    if (dictation || (exampleUsed && result !== 'wrong')) {
+      // Practice (or helped by the example): a training day, the word's box doesn't change
       useActivityStore.getState().markToday();
     } else {
       recordAnswer(question.word.id, result !== 'wrong');
@@ -153,6 +159,7 @@ export default function QuizScreen() {
     setIndex(index + 1);
     setAnswer('');
     setVerdict(null);
+    setExampleUsed(false);
     inputRef.current?.focus();
   };
 
@@ -163,6 +170,7 @@ export default function QuizScreen() {
     setIndex(0);
     setAnswer('');
     setVerdict(null);
+    setExampleUsed(false);
     setMistakes([]);
     // The answer field appears again with the new round
     setTimeout(() => inputRef.current?.focus(), 0);
@@ -229,7 +237,9 @@ export default function QuizScreen() {
               mistakes.map(({ question: wrong, given }) => (
                 <Card key={wrong.word.id}>
                   <AppText variant="bodyBold">
-                    {dictation ? wrong.correctText : `${wrong.prompt} → ${wrong.correctText}`}
+                    {dictation
+                      ? show(wrong.correctText, pair.source)
+                      : `${show(wrong.prompt, options.direction === 'forward' ? pair.source : pair.target)} → ${show(wrong.correctText, wrong.answerLanguage)}`}
                   </AppText>
                   <AppText variant="small" color="textMuted">
                     {t.quiz.yourAnswer} {given.trim() || '–'}
@@ -284,13 +294,13 @@ export default function QuizScreen() {
               <SpeakButton text={question.prompt} language={pair.source} size="lg" />
               {/* The written word appears only after answering: before, it would be the answer */}
               <AppText color="textMuted" style={styles.centered}>
-                {verdict ? question.word.term : t.exercises.dictationHint}
+                {verdict ? show(question.word.term, pair.source) : t.exercises.dictationHint}
               </AppText>
             </Card>
           ) : (
           <Card style={styles.questionCard}>
             <AppText variant="hero" style={styles.centered} accessibilityRole="header">
-              {question.prompt}
+              {show(question.prompt, options.direction === 'forward' ? pair.source : pair.target)}
             </AppText>
             {question.note ? (
               <AppText color="textMuted" style={styles.centered}>
@@ -316,6 +326,19 @@ export default function QuizScreen() {
           )}
         </Appear>
 
+        {!dictation && (verdict === null || exampleUsed) ? (
+          <ExampleHint
+            key={`example-${index}`}
+            load={() => loadExample(question.word, options.direction === 'forward', pair)}
+            highlight={question.prompt}
+            language={options.direction === 'forward' ? pair.source : pair.target}
+            onUse={() => setExampleUsed(true)}
+            disabled={verdict !== null}
+            hint={t.exampleHint.training}
+            usedNote={t.exampleHint.trainingUsed}
+          />
+        ) : null}
+
         <TextField
           ref={inputRef}
           value={answer}
@@ -338,17 +361,17 @@ export default function QuizScreen() {
               />
               {verdict === 'wrong' ? (
                 <AppText>
-                  {t.quiz.correctAnswer} <AppText variant="bodyBold">{question.correctText}</AppText>
+                  {t.quiz.correctAnswer} <AppText variant="bodyBold">{show(question.correctText, question.answerLanguage)}</AppText>
                 </AppText>
               ) : null}
               {verdict === 'almost' ? (
                 <AppText>
-                  {t.quiz.almostHint} <AppText variant="bodyBold">{question.correctText}</AppText>
+                  {t.quiz.almostHint} <AppText variant="bodyBold">{show(question.correctText, question.answerLanguage)}</AppText>
                 </AppText>
               ) : null}
               <View style={styles.answerRow}>
                 <AppText color="textMuted" style={styles.flex}>
-                  {question.word.term} → {meaningsToText(question.word)}
+                  {show(question.word.term, pair.source)} → {show(meaningsToText(question.word), pair.target)}
                 </AppText>
                 {/* After the answer the word can always be heard, in both directions */}
                 <SpeakButton text={question.word.term} language={pair.source} />

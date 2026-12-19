@@ -20,6 +20,7 @@ import { pickBackupText } from '@/services/backupFiles';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { radius, spacing, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 /** Entries shown in the preview. */
 const PREVIEW_ENTRIES = 5;
@@ -28,6 +29,7 @@ export default function ImportListScreen() {
   const t = useT();
   const { colors } = useTheme();
   const pair = useActivePair();
+  const show = useDisplayCase();
   const [text, setText] = useState('');
 
   const { entries, invalidLines } = parseWordList(text);
@@ -80,10 +82,10 @@ export default function ImportListScreen() {
                   key={entry.term}
                   style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                   <AppText variant="bodyBold" style={styles.term} numberOfLines={1}>
-                    {entry.term}
+                    {show(entry.term, pair.source)}
                   </AppText>
                   <AppText color="textMuted" style={styles.meanings} numberOfLines={1}>
-                    {entry.meanings.join(', ')}
+                    {entry.meanings.map((meaning) => show(meaning, pair.target)).join(', ')}
                   </AppText>
                 </View>
               ))}

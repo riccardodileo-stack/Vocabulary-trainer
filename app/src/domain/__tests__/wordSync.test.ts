@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { changesToSend, mergeServerWords, parseSyncedWord, type ServerWordRow } from '../wordSync';
 import type { Word } from '../word';
 import { makeWord } from './helpers';

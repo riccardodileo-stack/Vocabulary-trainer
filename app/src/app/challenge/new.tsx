@@ -11,7 +11,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Appear } from '@/components/Appear';
-import { Card } from '@/components/Card';
 import { ChallengeSymbol, PlayerAvatar } from '@/components/ChallengeParts';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { ListGroup, ListRow } from '@/components/ListGroup';
@@ -26,6 +25,10 @@ import { accountProblem, groupFriends, type FriendEntry } from '@/domain/account
 import {
   buildBankRound,
   buildDictionaryRound,
+  CHALLENGE_ROUND_CHOICES,
+  roundsToWin,
+  type ChallengeRounds,
+  type StoredQuestion,
   CHALLENGE_COUNT_MAX,
   CHALLENGE_COUNT_MIN,
   canStartChallenge,
@@ -44,6 +47,7 @@ import { useT } from '@/i18n';
 import { fetchFriends } from '@/services/account';
 import { createChallenge } from '@/services/challenges';
 import { fetchFriendProfile } from '@/services/profileStats';
+import { withExamples } from '@/services/challengeExamples';
 import { useChallengeStore } from '@/store/challengeStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
@@ -113,9 +117,11 @@ export default function NewChallengeScreen() {
     setProblem(null);
     try {
       const topic = roundTopic(effective);
-      const questions = bank
+      const built = bank
         ? buildBankRound(WORD_BANK, effective, topic, pair.target)
         : buildDictionaryRound(myWords, WORD_BANK, effective, pair);
+      // A sentence for the "Example" help, the same for both players
+      const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: effective.source, target: bank ? pair.target : (effective.target ?? pair.target) });
       const id = await createChallenge(friend.id, effective, questions, topic);
       refreshChallenges();
       router.replace({ pathname: '/challenge/play', params: { id, n: '1' } });
@@ -190,6 +196,14 @@ export default function NewChallengeScreen() {
             ]}
             value={settings.quiz}
             onChange={(quiz) => change({ quiz })}
+          />
+        </Section>
+
+        <Section title={t.challenges.roundCount} hint={t.challenges.roundCountHint(settings.rounds, roundsToWin(settings.rounds))}>
+          <SegmentedControl<string>
+            options={CHALLENGE_ROUND_CHOICES.map((rounds) => ({ value: String(rounds), label: String(rounds) }))}
+            value={String(settings.rounds)}
+            onChange={(value) => change({ rounds: Number(value) as ChallengeRounds })}
           />
         </Section>
 
@@ -269,9 +283,7 @@ export default function NewChallengeScreen() {
           </>
         ) : null}
 
-        <Card style={styles.summary}>
-          <AppText color="textMuted">{t.challenges.rules}</AppText>
-        </Card>
+        <AppText color="textMuted">{t.challenges.rules}</AppText>
 
         {problem ? <AppText color="danger">{problem}</AppText> : null}
         {!unlimited ? (
@@ -304,9 +316,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     borderRadius: radius.md,
     borderWidth: 1.5,
-  },
-  summary: {
-    gap: spacing.xs,
   },
   topics: {
     gap: spacing.sm,

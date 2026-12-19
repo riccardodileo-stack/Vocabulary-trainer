@@ -16,6 +16,7 @@ import { useT, useUiLanguage } from '@/i18n';
 import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { fontSize, iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 const SYMBOLS = {
@@ -39,6 +40,8 @@ export default function HomeScreen() {
   const greeting = name ? t.home.greetingName(name) : t.home.greeting;
 
   const today = dayKey();
+  // During the guided tour the 3D mascot stands still: the tour stays smooth
+  const tourActive = useOnboardingStore((state) => state.tourActive);
   const numberFormat = new Intl.NumberFormat(language);
 
   const dueCount = words.filter((word) => isDue(word, today)).length;
@@ -85,6 +88,7 @@ export default function HomeScreen() {
         greeting={greeting}
         bubbleColor={colors.card}
         compact={largeText}
+        visible={!tourActive}
         languageSelector={
           <TourTarget id="home.languages">
             <LanguagePairChip pair={pair} compact onPress={() => router.push('/languages')} />
@@ -261,4 +265,4 @@ const styles = StyleSheet.create({
   },
   reviewButtonLabel: { flex: 1 },
   pressed: { opacity: 0.78 },
-});
+});

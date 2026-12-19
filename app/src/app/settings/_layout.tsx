@@ -24,6 +24,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="languages" options={{ title: t.settings.languagesCategory }} />
       <Stack.Screen name="backup" options={{ title: t.settings.backup }} />
       <Stack.Screen name="import-list" options={{ title: t.importList.title }} />
+      <Stack.Screen name="feedback" options={{ title: t.feedback.title }} />
     </Stack>
   );
 }

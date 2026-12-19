@@ -105,7 +105,9 @@ export default function ProfileScreen() {
         options={{
           title,
           headerRight: () => (
-            <IconButton icon="⚙️" onPress={openSettings} accessibilityLabel={t.settings.title} />
+            <TourTarget id="profile.settings">
+              <IconButton icon="⚙️" onPress={openSettings} accessibilityLabel={t.settings.title} />
+            </TourTarget>
           ),
         }}
       />

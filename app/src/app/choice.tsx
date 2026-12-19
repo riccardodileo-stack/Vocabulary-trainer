@@ -26,14 +26,17 @@ import { buildChoiceQuiz, type ChoiceOptions, type ChoiceQuestion } from '@/doma
 import { quizOptionsFromParams, type QuizParams } from '@/domain/quiz';
 import { reviewBox } from '@/domain/review';
 import { TopicBadge } from '@/components/TopicBadge';
+import { ExampleHint } from '@/components/ExampleHint';
 import { CHOICE_MAX_BOX, meaningsToText } from '@/domain/word';
 import { useT } from '@/i18n';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { speak } from '@/services/speech';
+import { loadExample } from '@/services/exampleHint';
 import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
 import { radius, spacing, touchTarget, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type ChoiceParams = QuizParams & { kind?: string };
 
@@ -53,6 +56,7 @@ export default function ChoiceScreen() {
     ? { ...quizOptionsFromParams(params), direction: 'forward' }
     : { ...quizOptionsFromParams(params), mode: 'all', belowChoiceBox: true };
   const pair = useActivePair();
+  const show = useDisplayCase();
   const words = useWordsOfPair(pair);
   const recordChoiceAnswer = useWordStore((state) => state.recordChoiceAnswer);
   const recordQuizFinished = useActivityStore((state) => state.recordQuizFinished);
@@ -61,6 +65,8 @@ export default function ChoiceScreen() {
 
   // With few words the wrong answers come from the built-in word list
   const answerLanguage = options.direction === 'forward' ? pair.target : pair.source;
+  const optionLanguage = answerLanguage;
+  const promptLanguage = options.direction === 'forward' ? pair.source : pair.target;
   const build = (roundOptions: ChoiceOptions) =>
     buildChoiceQuiz(
       words,
@@ -74,6 +80,8 @@ export default function ChoiceScreen() {
   const [picked, setPicked] = useState<number | null>(null);
   /** Boxes of the word before the answer (to show "+½" or "−1" afterwards). */
   const [boxBefore, setBoxBefore] = useState<{ box: number; half: boolean } | null>(null);
+  // "Show an example" used on this question: a right answer then doesn't move the word forward
+  const [exampleUsed, setExampleUsed] = useState(false);
   const [mistakes, setMistakes] = useState<Mistake[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -113,6 +121,7 @@ export default function ChoiceScreen() {
     }
     setIndex((current) => current + 1);
     setPicked(null);
+    setExampleUsed(false);
   };
 
   const pick = (choice: number) => {
@@ -121,9 +130,10 @@ export default function ChoiceScreen() {
     }
     const correct = choice === question.correctIndex;
     setPicked(choice);
-    if (listening) {
-      // Practice: it counts as a training day, the word's box doesn't change
+    if (listening || (exampleUsed && correct)) {
+      // Practice (or helped by the example): a training day, the word's box doesn't change
       useActivityStore.getState().markToday();
+      setBoxBefore(null);
     } else {
       const current = words.find((word) => word.id === question.word.id) ?? question.word;
       setBoxBefore({ box: reviewBox(current), half: current.stats.halfStep === true });
@@ -141,6 +151,7 @@ export default function ChoiceScreen() {
     setQuestions(build(roundOptions));
     setIndex(0);
     setPicked(null);
+    setExampleUsed(false);
     setMistakes([]);
   };
 
@@ -208,10 +219,10 @@ export default function ChoiceScreen() {
               mistakes.map(({ question: wrong, given }) => (
                 <Card key={wrong.word.id}>
                   <AppText variant="bodyBold">
-                    {wrong.word.term} → {meaningsToText(wrong.word)}
+                    {show(wrong.word.term, pair.source)} → {show(meaningsToText(wrong.word), pair.target)}
                   </AppText>
                   <AppText variant="small" color="textMuted">
-                    {t.quiz.yourAnswer} {given}
+                    {t.quiz.yourAnswer} {show(given, optionLanguage)}
                   </AppText>
                 </Card>
               ))
@@ -278,7 +289,7 @@ export default function ChoiceScreen() {
               {answered ? (
                 <Appear>
                   <AppText variant="title" style={styles.centered}>
-                    {question.prompt}
+                    {show(question.prompt, promptLanguage)}
                   </AppText>
                 </Appear>
               ) : (
@@ -290,7 +301,7 @@ export default function ChoiceScreen() {
           ) : (
             <Card style={styles.promptCard}>
               <AppText variant="hero" style={styles.centered} accessibilityRole="header">
-                {question.prompt}
+                {show(question.prompt, promptLanguage)}
               </AppText>
               {/* Bottom right of the word's card, like in the written quiz */}
               {options.direction === 'forward' ? (
@@ -300,6 +311,19 @@ export default function ChoiceScreen() {
               ) : null}
             </Card>
           )}
+
+          {!listening && (!answered || exampleUsed) ? (
+            <ExampleHint
+              key={`example-${index}`}
+              load={() => loadExample(question.word, options.direction === 'forward', pair)}
+              highlight={question.prompt}
+              language={promptLanguage}
+              onUse={() => setExampleUsed(true)}
+              disabled={answered}
+              hint={t.exampleHint.training}
+              usedNote={t.exampleHint.trainingUsed}
+            />
+          ) : null}
 
           <View style={styles.options}>
             {question.options.map((option, choice) => {
@@ -329,7 +353,7 @@ export default function ChoiceScreen() {
                     pressed && styles.pressed,
                   ]}>
                   <AppText variant="bodyBold" color={look.text} style={styles.optionText}>
-                    {option}
+                    {show(option, optionLanguage)}
                   </AppText>
                   {state === 'right' ? (
                     <AppText variant="bodyBold" color="primaryStrong">
@@ -353,7 +377,7 @@ export default function ChoiceScreen() {
               <Pill label={wasRight ? t.quiz.correct : t.quiz.wrong} tone={wasRight ? 'primary' : 'warning'} />
               {boxDelta ? <Pill label={boxDelta} tone={wasRight ? 'primary' : 'neutral'} /> : null}
               <AppText color="textMuted" style={styles.flex}>
-                {question.word.term} → {meaningsToText(question.word)}
+                {show(question.word.term, pair.source)} → {show(meaningsToText(question.word), pair.target)}
               </AppText>
             </View>
             {/* A right answer moves on by itself; the button is for those who want to go faster or stop and read */}

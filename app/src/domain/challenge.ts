@@ -17,6 +17,7 @@ import { pickDistractors, type AnswerCandidate } from './choiceQuiz';
 import { DAILY_LEVELS, inTopics, suggestionFromEntry, suggestionToWordInput, type DailyLevel } from './dailyWords';
 import { isLanguageCode, type LanguageCode } from './languages';
 import { shuffle } from './quiz';
+import { splitExample } from './highlight';
 import { normalizeText, splitSlashOptions } from './text';
 import { isTopicId, TOPIC_IDS, type TopicId } from './topics';
 import type { NewWordInput, Word } from './word';
@@ -38,13 +39,29 @@ export type ChallengeSettings = {
   topics: TopicId[];
   /** Built-in list only: each round gets one random topic (among `topics`, or among all). */
   randomTopic: boolean;
+  /** Best of 1, 3, 5 or 7 rounds (older challenges: 5). */
+  rounds: ChallengeRounds;
 };
+
+export const CHALLENGE_ROUND_CHOICES = [1, 3, 5, 7] as const;
+export type ChallengeRounds = (typeof CHALLENGE_ROUND_CHOICES)[number];
+
+function isChallengeRounds(value: unknown): value is ChallengeRounds {
+  return CHALLENGE_ROUND_CHOICES.includes(value as ChallengeRounds);
+}
+
+/** Rounds needed to win the match: more than half (best of 5 -> 3). */
+export function roundsToWin(rounds: ChallengeRounds): number {
+  return Math.floor(rounds / 2) + 1;
+}
 
 export const CHALLENGE_COUNT_DEFAULT = 8;
 export const CHALLENGE_COUNT_MIN = 3;
 export const CHALLENGE_COUNT_MAX = 20;
-export const CHALLENGE_ROUNDS = 5;
-export const CHALLENGE_ROUNDS_TO_WIN = 3;
+/** Rounds of a match when not chosen (and of the challenges made before the choice). */
+export const CHALLENGE_ROUNDS: ChallengeRounds = 5;
+/** Seconds added to the round's time for each "Show an example" used (as on the server). */
+export const EXAMPLE_PENALTY_SECONDS = 3;
 /** Wins that earn a streak save, and the days between two of them (same rules as the server). */
 export const WINS_PER_SAVE = 5;
 export const DAYS_BETWEEN_WON_SAVES = 4;
@@ -66,6 +83,7 @@ export function defaultChallengeSettings(source: LanguageCode, target: LanguageC
     level: 'all',
     topics: [],
     randomTopic: false,
+    rounds: CHALLENGE_ROUNDS,
   };
 }
 
@@ -111,6 +129,7 @@ export function parseChallengeSettings(value: unknown): ChallengeSettings | null
     level: LEVELS.includes(value.level as DailyLevel) ? (value.level as DailyLevel) : 'all',
     topics: Array.isArray(value.topics) ? value.topics.filter(isTopicId) : [],
     randomTopic: value.randomTopic === true,
+    rounds: isChallengeRounds(value.rounds) ? value.rounds : CHALLENGE_ROUNDS,
   };
 }
 
@@ -118,9 +137,9 @@ export function parseChallengeSettings(value: unknown): ChallengeSettings | null
 // Questions saved on the server
 
 /** A question of the built-in list: entry ids only (each phone shows its own language). */
-export type BankQuestion = { bank: string; options?: string[] };
+export type BankQuestion = { bank: string; options?: string[]; example?: string };
 /** A question from the creator's vocabulary: the word and its translations. */
-export type WordQuestion = { term: string; meanings: string[]; options?: string[] };
+export type WordQuestion = { term: string; meanings: string[]; options?: string[]; example?: string };
 export type StoredQuestion = BankQuestion | WordQuestion;
 
 function isBankQuestion(question: StoredQuestion): question is BankQuestion {
@@ -199,7 +218,10 @@ export function buildDictionaryRound(
 ): WordQuestion[] {
   const own = shuffle(words.filter((word) => word.meanings.length > 0))
     .slice(0, settings.count)
-    .map((word) => ({ term: word.term, meanings: word.meanings.map((meaning) => meaning.text), topics: word.topics }));
+    .map((word) => {
+      const example = exampleOfWord(word);
+      return { term: word.term, meanings: word.meanings.map((meaning) => meaning.text), topics: word.topics, ...(example ? { example } : {}) };
+    });
   const taken = new Set(own.map((item) => normalizeText(first(item.term))));
   const filling = shuffle(bank.filter((entry) => entry.text[pair.source] && entry.text[pair.target]))
     .filter((entry) => !taken.has(normalizeText(first(entry.text[pair.source]))))
@@ -209,9 +231,9 @@ export function buildDictionaryRound(
       meanings: splitSlashOptions(entry.text[pair.target]),
       topics: entry.topics,
     }));
-  const items = [...own, ...filling];
+  const items: { term: string; meanings: string[]; topics: TopicId[]; example?: string }[] = [...own, ...filling];
   if (settings.quiz === 'written') {
-    return items.map(({ term, meanings }) => ({ term, meanings }));
+    return items.map(({ term, meanings, example }) => ({ term, meanings, ...(example ? { example } : {}) }));
   }
 
   const candidates: AnswerCandidate[] = [
@@ -220,11 +242,32 @@ export function buildDictionaryRound(
     ),
     ...bank.filter((entry) => entry.text[pair.target]).map((entry) => ({ text: first(entry.text[pair.target]), topics: entry.topics })),
   ];
-  return items.map(({ term, meanings, topics }) => {
+  return items.map(({ term, meanings, topics, example }) => {
     const correct = first(meanings[Math.floor(Math.random() * meanings.length)]);
     const wrong = pickDistractors({ text: correct, topics }, meanings.flatMap(splitSlashOptions), candidates, OPTIONS - 1);
-    return { term, meanings, options: shuffle([correct, ...wrong]) };
+    return { term, meanings, options: shuffle([correct, ...wrong]), ...(example ? { example } : {}) };
   });
+}
+
+/** Longest example sentence kept in a round (the round on the server must stay small). */
+export const EXAMPLE_MAX = 200;
+
+/** The first example sentence saved with the word (without its translation: it would be the answer). */
+export function exampleOfWord(word: Word): string | undefined {
+  for (const meaning of word.meanings) {
+    for (const example of meaning.examples) {
+      const sentence = splitExample(example).sentence.trim();
+      if (sentence && sentence.length <= EXAMPLE_MAX) return sentence;
+    }
+  }
+  return undefined;
+}
+
+/** The studied word a question asks (what to look for in an example sentence). */
+export function questionTerm(question: StoredQuestion, bank: BankEntry[], source: LanguageCode): string | undefined {
+  if (!isBankQuestion(question)) return first(question.term);
+  const entry = bank.find((item) => item.id === question.bank);
+  return entry?.text[source] ? first(entry.text[source]) : undefined;
 }
 
 /** Questions read back from the server (written by another phone): invalid ones are dropped. */
@@ -237,12 +280,14 @@ export function parseStoredQuestions(value: unknown): StoredQuestion[] {
       return [];
     }
     const options = Array.isArray(item.options) ? item.options.filter((option): option is string => typeof option === 'string') : undefined;
+    const example = typeof item.example === 'string' && item.example.trim() ? item.example.trim().slice(0, EXAMPLE_MAX) : undefined;
+    const extra = { ...(options ? { options } : {}), ...(example ? { example } : {}) };
     if (typeof item.bank === 'string') {
-      return [{ bank: item.bank, ...(options ? { options } : {}) }];
+      return [{ bank: item.bank, ...extra }];
     }
     if (typeof item.term === 'string' && Array.isArray(item.meanings)) {
       const meanings = item.meanings.filter((meaning): meaning is string => typeof meaning === 'string' && meaning.length > 0);
-      return meanings.length > 0 ? [{ term: item.term, meanings, ...(options ? { options } : {}) }] : [];
+      return meanings.length > 0 ? [{ term: item.term, meanings, ...extra }] : [];
     }
     return [];
   });
@@ -269,6 +314,8 @@ export type PlayQuestion = {
   optionKeys?: string[];
   /** For "add to my vocabulary": the word in the player's language pair. */
   word: NewWordInput;
+  /** A sentence with the word, in the studied language (the "Example" help). */
+  example?: string;
 };
 
 /**
@@ -315,6 +362,7 @@ export function playQuestions(
             ? { options, correctIndex: known.indexOf(entry.id), optionKeys: known }
             : {}),
           word: suggestionToWordInput(suggestion),
+          ...(question.example ? { example: question.example } : {}),
         },
       ];
     }
@@ -333,6 +381,7 @@ export function playQuestions(
           ? { options: question.options, correctIndex, optionKeys: question.options }
           : {}),
         word: { term: question.term, meanings: accepted.map((text) => ({ text, examples: [] })) },
+        ...(question.example ? { example: question.example } : {}),
       },
     ];
   });

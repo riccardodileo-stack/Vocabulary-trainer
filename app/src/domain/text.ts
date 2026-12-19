@@ -10,6 +10,39 @@ export function capitalizeFirstLetter(text: string): string {
   return text.replace(/\p{L}/u, (letter) => letter.toUpperCase());
 }
 
+/** How words and translations are shown (Settings): only the look changes, never what is saved. */
+export type LetterCase = 'upper' | 'lower';
+
+/** "USA", "TV", "I", "I'm": they keep their capitals even with lowercase initials. */
+function keepsCapital(segment: string, language: LanguageCode | undefined): boolean {
+  const first = segment.trim().split(/\s+/)[0] ?? '';
+  const letters = first.replace(/[^\p{L}]/gu, '');
+  if (letters.length > 1 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()) {
+    return true;
+  }
+  return language === 'en' && /^I(?:$|['’])/.test(first);
+}
+
+/**
+ * A word or translation as shown: initial uppercase or lowercase, for each option of
+ * "mela / pomo". German keeps its capitals with lowercase initials (nouns are always written
+ * with a capital: "Haus"); the language unknown = only the general rules.
+ */
+export function displayCase(text: string, letterCase: LetterCase, language?: LanguageCode): string {
+  return text
+    .split(' / ')
+    .map((segment) => {
+      if (letterCase === 'upper') {
+        return capitalizeFirstLetter(segment);
+      }
+      if (language === 'de' || keepsCapital(segment, language)) {
+        return segment;
+      }
+      return segment.replace(/\p{L}/u, (letter) => letter.toLowerCase());
+    })
+    .join(' / ');
+}
+
 /** "perché" -> "perche": used only to forgive missing accents, never to store text. */
 export function removeAccents(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '');

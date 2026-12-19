@@ -37,7 +37,9 @@ describe('guided tour', () => {
   it('skipping a part goes to the next one, and from the last to the end', () => {
     expect(TOUR_STEPS[nextSectionStep(TOUR_STEPS, 0)].section).toBe('words');
     const lastProfile = TOUR_STEPS.findIndex((step) => step.section === 'profile');
-    expect(TOUR_STEPS[nextSectionStep(TOUR_STEPS, lastProfile)].id).toBe('done');
+    expect(TOUR_STEPS[nextSectionStep(TOUR_STEPS, lastProfile)].id).toBe('settings');
+    const settings = TOUR_STEPS.findIndex((step) => step.section === 'settings');
+    expect(TOUR_STEPS[nextSectionStep(TOUR_STEPS, settings)].id).toBe('done');
     expect(canSkipSection(TOUR_STEPS, 0)).toBe(true);
     expect(canSkipSection(TOUR_STEPS, TOUR_STEPS.length - 1)).toBe(false);
   });

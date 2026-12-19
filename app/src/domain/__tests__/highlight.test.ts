@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { highlightTerms, splitExample } from '../highlight';
+import { exampleForQuestion, highlightTerms, splitExample } from '../highlight';
 
 /** "This is **boring**" style, easier to read in the tests. */
 function marked(text: string, terms: string[], language?: Parameters<typeof highlightTerms>[2]): string {
@@ -46,5 +46,15 @@ describe('splitExample', () => {
   it('splits sentence and translation', () => {
     expect(splitExample('It is boring. — È noioso.')).toEqual({ sentence: 'It is boring.', translation: 'È noioso.' });
     expect(splitExample('Only a sentence')).toEqual({ sentence: 'Only a sentence' });
+  });
+});
+
+describe('exampleForQuestion', () => {
+  it('gives the sentence in the language of the question', () => {
+    const examples = ['I eat an apple — Mangio una mela', 'Apples only'];
+    expect(exampleForQuestion(examples, true)).toBe('I eat an apple');
+    expect(exampleForQuestion(examples, false)).toBe('Mangio una mela');
+    expect(exampleForQuestion(['Apples only'], false)).toBeNull();
+    expect(exampleForQuestion([], true)).toBeNull();
   });
 });

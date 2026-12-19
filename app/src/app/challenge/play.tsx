@@ -17,6 +17,7 @@ import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { ExampleHint } from '@/components/ExampleHint';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -27,6 +28,7 @@ import { TopicWheel } from '@/components/TopicWheel';
 import { WORD_BANK } from '@/content/wordBank';
 import { accountProblem } from '@/domain/account';
 import {
+  EXAMPLE_PENALTY_SECONDS,
   findOwnWord,
   formatRoundTime,
   playQuestions,
@@ -45,12 +47,13 @@ import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { radius, spacing, touchTarget, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 /** How long right / wrong stays on screen before the next word. */
 const FEEDBACK_MS = 700;
 
 /** pick: the option chosen (multiple choice), checked again by the server. */
-type Answer = { correct: boolean; given: string; pick?: string };
+type Answer = { correct: boolean; given: string; pick?: string; example?: true };
 type Loaded = { questions: PlayQuestion[]; settings: ChallengeSettings; topic: TopicId | null };
 type Result = { correct: number; timeMs: number; theirs: { correct: number; timeMs: number } | null };
 
@@ -78,6 +81,9 @@ export default function ChallengeRoundScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<Result | null>(null);
   const [added, setAdded] = useState<string[]>([]);
+  // The "Example" help of the current question: once used, a right answer doesn't move the word's bars
+  const [exampleShown, setExampleShown] = useState(false);
+  const show = useDisplayCase();
   const sent = useRef(false);
 
   useEffect(soundsForScreen, []);
@@ -118,7 +124,14 @@ export default function ChallengeRoundScreen() {
       } catch (error) {
         if (!cancelled) {
           const message = String((error as { message?: unknown })?.message ?? '');
-          setProblem(message.includes('not_your_turn') || message.includes('invalid_round') ? t.challenges.errors.notYourTurn : t.account.problems[accountProblem(error)]);
+          if (message.includes('no_tokens')) refreshChallenges();
+          setProblem(
+            message.includes('no_tokens')
+              ? t.challenges.acceptNoTokens
+              : message.includes('not_your_turn') || message.includes('invalid_round')
+                ? t.challenges.errors.notYourTurn
+                : t.account.problems[accountProblem(error)]
+          );
         }
       }
     })();
@@ -173,17 +186,19 @@ export default function ChallengeRoundScreen() {
     playSound(correct ? 'correct' : 'wrong');
     // The same word in the user's vocabulary moves its bars, like in the normal exercises
     const own = findOwnWord(words, question, ownPair);
-    if (own) {
+    if (own && !(correct && exampleShown)) {
       const store = useWordStore.getState();
       if (loaded?.settings.quiz === 'choice') store.recordChoiceAnswer(own.id, correct);
       else store.recordAnswer(own.id, correct);
     }
     setTimeout(() => {
-      setAnswers((current) => [...current, pick === undefined ? { correct, given } : { correct, given, pick }]);
+      const used = exampleShown ? { example: true as const } : {};
+      setAnswers((current) => [...current, pick === undefined ? { correct, given, ...used } : { correct, given, pick, ...used }]);
       setIndex((current) => current + 1);
       setText('');
       setPicked(null);
       setFlash(null);
+      setExampleShown(false);
       inputRef.current?.focus();
     }, FEEDBACK_MS);
   };
@@ -304,9 +319,9 @@ export default function ChallengeRoundScreen() {
                   <View key={`${item.prompt}-${i}`} style={[styles.wordRow, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                     <ChallengeSymbol name={right ? 'right' : 'wrong'} size={22} color={right ? 'primary' : 'danger'} />
                     <View style={styles.flex}>
-                      <AppText variant="bodyBold">{item.prompt}</AppText>
+                      <AppText variant="bodyBold">{show(item.prompt, loaded.settings.source)}</AppText>
                       <AppText variant="small" color="textMuted">
-                        {item.correctText}
+                        {show(item.correctText, item.answerLanguage)}
                         {!right && answers[i]?.given ? ` · ${t.quiz.yourAnswer} ${answers[i].given}` : ''}
                       </AppText>
                     </View>
@@ -329,7 +344,9 @@ export default function ChallengeRoundScreen() {
     );
   }
 
-  const elapsed = Math.max(0, now - startedAt);
+  // Each example used adds its seconds, as the server does
+  const examplesUsed = answers.filter((item) => item.example).length + (exampleShown ? 1 : 0);
+  const elapsed = Math.max(0, now - startedAt) + examplesUsed * EXAMPLE_PENALTY_SECONDS * 1000;
   const choice = loaded.settings.quiz === 'choice' && question?.options;
 
   return (
@@ -360,11 +377,11 @@ export default function ChallengeRoundScreen() {
         <Appear key={index} from="right" exit={false}>
           <Card style={[styles.promptCard, flash !== null && { borderColor: flash ? colors.primary : colors.danger, borderWidth: 2 }]}>
             <AppText variant="hero" style={styles.centered} accessibilityRole="header">
-              {question.prompt}
+              {show(question.prompt, loaded.settings.source)}
             </AppText>
             {flash === false ? (
               <AppText color="danger" style={styles.centered}>
-                {question.correctText}
+                {show(question.correctText, question.answerLanguage)}
               </AppText>
             ) : null}
             <View style={styles.speak}>
@@ -372,6 +389,19 @@ export default function ChallengeRoundScreen() {
             </View>
           </Card>
         </Appear>
+
+        {question.example ? (
+          <ExampleHint
+            key={`example-${index}`}
+            load={() => question.example ?? null}
+            highlight={question.prompt}
+            language={loaded.settings.source}
+            onUse={() => setExampleShown(true)}
+            disabled={flash !== null}
+            hint={t.challenges.exampleHint}
+            usedNote={t.challenges.exampleUsed}
+          />
+        ) : null}
 
         {choice ? (
           <View style={styles.options}>
@@ -392,7 +422,7 @@ export default function ChallengeRoundScreen() {
                   accessibilityLabel={option}
                   style={({ pressed }) => [styles.option, { backgroundColor: look.bg, borderColor: look.border }, pressed && styles.pressed]}>
                   <AppText variant="bodyBold" color={look.text}>
-                    {option}
+                    {show(option, question.answerLanguage)}
                   </AppText>
                 </Pressable>
               );

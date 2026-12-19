@@ -12,6 +12,9 @@ import {
   parseChallengeRewards,
   timeUntil,
   defaultChallengeSettings,
+  exampleOfWord,
+  questionTerm,
+  roundsToWin,
   findOwnWord,
   formatRoundTime,
   parseChallengeDetail,
@@ -242,5 +245,38 @@ describe('tokens', () => {
     expect(timeUntil('2026-12-01T12:00:30Z', now)).toEqual({ hours: 0, minutes: 1 });
     expect(timeUntil('2026-12-01T11:00:00Z', now)).toEqual({ hours: 0, minutes: 0 });
     expect(timeUntil(null, now)).toBeNull();
+  });
+});
+
+describe('example sentences in a round', () => {
+  it('takes the first saved example without its translation', () => {
+    const word = makeWord('apple', ['mela']);
+    expect(exampleOfWord(word)).toBeUndefined();
+    const withExample = { ...word, meanings: [{ ...word.meanings[0], examples: ['I eat an apple — Mangio una mela'] }] };
+    expect(exampleOfWord(withExample)).toBe('I eat an apple');
+  });
+
+  it('keeps the example through the server and into the question', () => {
+    const stored = parseStoredQuestions([{ term: 'apple', meanings: ['mela'], example: ' I eat an apple ' }, { term: 'dog', meanings: ['cane'], example: 3 }]);
+    expect(stored).toEqual([{ term: 'apple', meanings: ['mela'], example: 'I eat an apple' }, { term: 'dog', meanings: ['cane'] }]);
+    const settings = { ...defaultChallengeSettings('en', 'it'), words: 'dictionaries' as const, source: 'en' as const, target: 'it' as const };
+    const [first, second] = playQuestions(stored, settings, 'it', WORD_BANK);
+    expect(first.example).toBe('I eat an apple');
+    expect(second.example).toBeUndefined();
+  });
+
+  it('finds the studied word of a question', () => {
+    const entry = WORD_BANK.find((item) => item.text.en && item.text.it)!;
+    expect(questionTerm({ bank: entry.id }, WORD_BANK, 'en')).toBe(entry.text.en.split(' / ')[0]);
+    expect(questionTerm({ term: 'colour / color', meanings: ['colore'] }, WORD_BANK, 'en')).toBe('colour');
+  });
+});
+
+describe('number of rounds', () => {
+  it('reads the rounds of a challenge (older ones: 5) and how many win it', () => {
+    expect(parseChallengeSettings({ words: 'bank', quiz: 'choice', source: 'en', count: 8 })?.rounds).toBe(5);
+    expect(parseChallengeSettings({ words: 'bank', quiz: 'choice', source: 'en', count: 8, rounds: 3 })?.rounds).toBe(3);
+    expect(parseChallengeSettings({ words: 'bank', quiz: 'choice', source: 'en', count: 8, rounds: 4 })?.rounds).toBe(5);
+    expect([1, 3, 5, 7].map((rounds) => roundsToWin(rounds as 1 | 3 | 5 | 7))).toEqual([1, 2, 3, 4]);
   });
 });

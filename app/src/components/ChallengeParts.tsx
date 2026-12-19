@@ -63,6 +63,7 @@ export function settingsSummary(t: Translations, settings: ChallengeSettings): s
   }
   parts.push(settings.quiz === 'choice' ? t.challenges.quizChoice : t.challenges.quizWritten);
   parts.push(t.common.words(settings.count));
+  parts.push(t.challenges.bestOf(settings.rounds));
   return parts.join(' · ');
 }
 

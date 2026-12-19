@@ -33,7 +33,8 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="challenges">
         <NativeTabs.Trigger.Label>{t.tabs.challenges}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'trophy', selected: 'trophy.fill' }} md="emoji_events" />
-        <NativeTabs.Trigger.Badge hidden={myTurn === 0}>{String(myTurn)}</NativeTabs.Trigger.Badge>
+        {/* Only with challenges waiting: a hidden badge still showed "0" on some phones */}
+        {myTurn > 0 ? <NativeTabs.Trigger.Badge>{String(myTurn)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="profile">

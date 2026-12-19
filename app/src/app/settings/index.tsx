@@ -9,6 +9,7 @@ import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { DAILY_LEVEL_LABELS } from '@/components/StudySettings';
 import { LANGUAGES } from '@/domain/languages';
+import type { LetterCase } from '@/domain/text';
 import { useT } from '@/i18n';
 import { formatTime } from '@/services/reminders';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -24,6 +25,11 @@ export default function SettingsScreen() {
     { value: 'dark', label: t.settings.themeDark },
   ];
 
+  const letterCaseOptions: { value: LetterCase; label: string; hint: string }[] = [
+    { value: 'upper', label: t.settings.letterCaseUpper, hint: t.settings.letterCaseUpperExample },
+    { value: 'lower', label: t.settings.letterCaseLower, hint: t.settings.letterCaseLowerExample },
+  ];
+
   const level = settings.dailyLevel === 'all' ? t.settings.dailyLevelAll : DAILY_LEVEL_LABELS[settings.dailyLevel];
   const languagesSummary = `${LANGUAGES[settings.studyLanguage].flag} → ${LANGUAGES[settings.nativeLanguage].flag} · ${level}`;
 
@@ -35,6 +41,10 @@ export default function SettingsScreen() {
           value={settings.themePreference}
           onChange={settings.setThemePreference}
         />
+      </Section>
+
+      <Section title={t.settings.letterCase} hint={t.settings.letterCaseHint}>
+        <SegmentedControl options={letterCaseOptions} value={settings.letterCase} onChange={settings.setLetterCase} />
       </Section>
 
       <ListGroup>
@@ -64,6 +74,12 @@ export default function SettingsScreen() {
           }}
         />
       </ListGroup>
+
+      <Section title={t.feedback.sectionTitle}>
+        <ListGroup>
+          <ListRow label={t.feedback.title} onPress={() => router.push('/settings/feedback')} />
+        </ListGroup>
+      </Section>
 
       <Section title={t.settings.privacy} hint={settings.shareStats ? t.settings.shareStatsOn : t.settings.shareStatsOff}>
         <ListGroup>

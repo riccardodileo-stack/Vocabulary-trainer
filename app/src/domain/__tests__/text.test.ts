@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { editDistance, evaluateAnswer, isAnswerAccepted } from '../text';
+import { displayCase, editDistance, evaluateAnswer, isAnswerAccepted } from '../text';
 
 describe('evaluateAnswer', () => {
   const accepted = ['batteria', 'pila'];
@@ -63,5 +63,20 @@ describe('editDistance', () => {
     expect(editDistance('casa', 'case')).toBe(1);
     expect(editDistance('', 'abc')).toBe(3);
     expect(editDistance('kitten', 'sitting')).toBe(3);
+  });
+});
+
+describe('displayCase', () => {
+  it('shows every option with the chosen initial', () => {
+    expect(displayCase('mela / pomo', 'upper', 'it')).toBe('Mela / Pomo');
+    expect(displayCase('Mela / Pomo', 'lower', 'it')).toBe('mela / pomo');
+    expect(displayCase('élan', 'upper', 'fr')).toBe('Élan');
+  });
+
+  it('keeps German, acronyms and the English I', () => {
+    expect(displayCase('Haus', 'lower', 'de')).toBe('Haus');
+    expect(displayCase('TV / Televisore', 'lower', 'it')).toBe('TV / televisore');
+    expect(displayCase("I'm in a bind", 'lower', 'en')).toBe("I'm in a bind");
+    expect(displayCase('Ice', 'lower', 'en')).toBe('ice');
   });
 });

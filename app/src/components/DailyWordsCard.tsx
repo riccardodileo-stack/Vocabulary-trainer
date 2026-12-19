@@ -8,8 +8,9 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { TopicBadges } from './TopicBadge';
 import { useDailyWords, type DailyWordItem, type DailyWords } from '@/hooks/useDailyWords';
 import { useT } from '@/i18n';
-import { useSettingsStore } from '@/store/settingsStore';
+import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { fontSize, radius, spacing, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 import { AppText } from './AppText';
 import { Appear } from './Appear';
@@ -22,17 +23,19 @@ function DailyWordRow({ item, actions }: { item: DailyWordItem; actions: DailyWo
   const t = useT();
   const { colors } = useTheme();
   const { suggestion, state } = item;
+  const show = useDisplayCase();
+  const pair = useActivePair();
 
   return (
     <View style={[styles.row, { borderTopColor: colors.border }]}>
       <View style={styles.rowHeader}>
         <AppText variant="bodyBold" color={state === 'known' ? 'textMuted' : 'text'} style={styles.term}>
-          {suggestion.term}
+          {show(suggestion.term, pair.source)}
         </AppText>
         <Pill label={suggestion.level} />
       </View>
 
-      <AppText color="textMuted">{suggestion.meanings.join(' / ')}</AppText>
+      <AppText color="textMuted">{show(suggestion.meanings.join(' / '), pair.target)}</AppText>
 
       {/* Keyed by the state: after Add / I know it the new buttons fade in */}
       <Appear key={state} exit={false} style={styles.actions}>

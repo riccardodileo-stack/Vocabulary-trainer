@@ -20,6 +20,7 @@ import { fetchFriendWords, type FriendWord } from '@/services/words';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { spacing, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type Params = { id: string; nickname?: string };
 
@@ -39,6 +40,7 @@ export default function FriendWordsSheet() {
   const native = useSettingsStore((state) => state.nativeLanguage);
   const myWords = useWordStore((state) => state.words);
   const addWord = useWordStore((state) => state.addWord);
+  const show = useDisplayCase();
 
   useEffect(() => {
     let cancelled = false;
@@ -140,10 +142,10 @@ export default function FriendWordsSheet() {
           <Card style={styles.row}>
             <View style={styles.texts}>
               <AppText variant="bodyBold">
-                {LANGUAGES[item.source].flag} {item.term}
+                {LANGUAGES[item.source].flag} {show(item.term, item.source)}
               </AppText>
               <AppText color="textMuted" numberOfLines={2}>
-                {item.meanings.map((meaning) => meaning.text).join(', ')}
+                {item.meanings.map((meaning) => show(meaning.text, item.target)).join(', ')}
               </AppText>
             </View>
             {owned ? (

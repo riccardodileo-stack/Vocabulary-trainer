@@ -6,7 +6,8 @@ import { motion, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
 
-type Option<T extends string> = { value: T; label: string };
+/** `hint`: a small second line under the label (e.g. an example). */
+type Option<T extends string> = { value: T; label: string; hint?: string };
 
 type SegmentedControlProps<T extends string> = {
   options: Option<T>[];
@@ -67,6 +68,7 @@ export function SegmentedControl<T extends string>({
               key={option.value}
               accessibilityRole="button"
               accessibilityState={{ selected }}
+              accessibilityLabel={option.hint ? `${option.label}, ${option.hint}` : undefined}
               onPress={() => onChange(option.value)}
               style={[styles.segment, uniformLabels && styles.uniformSegment]}>
               <AppText
@@ -77,6 +79,11 @@ export function SegmentedControl<T extends string>({
                 style={uniformLabels ? styles.uniformLabel : undefined}>
                 {option.label}
               </AppText>
+              {option.hint ? (
+                <AppText variant="small" color="textMuted" numberOfLines={1}>
+                  {option.hint}
+                </AppText>
+              ) : null}
             </Pressable>
           );
         })}
@@ -101,6 +108,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: touchTarget - spacing.xs,
     paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs / 2,
   },
   uniformSegment: {
     minWidth: 0,

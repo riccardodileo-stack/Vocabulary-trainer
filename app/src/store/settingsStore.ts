@@ -8,6 +8,7 @@ import { persist } from 'zustand/middleware';
 import type { DailyLevel } from '@/domain/dailyWords';
 import type { PartOfSpeech } from '@/domain/partOfSpeech';
 import { clampQuizCount, QUIZ_CUSTOM_DEFAULT } from '@/domain/quiz';
+import type { LetterCase } from '@/domain/text';
 import type { TopicId } from '@/domain/topics';
 import { isLanguageCode, studyLanguagesFor, type LanguageCode, type LanguagePair } from '@/domain/languages';
 import type { UiLanguage } from '@/i18n';
@@ -44,7 +45,10 @@ type SettingsState = {
   quizPartsOfSpeech: PartOfSpeech[];
   /** Friends see languages, streak, medals and last learned words (off = only nick and photo). */
   shareStats: boolean;
+  /** Words and translations shown with initial uppercase or lowercase (saved words don't change). */
+  letterCase: LetterCase;
 
+  setLetterCase: (letterCase: LetterCase) => void;
   setShareStats: (share: boolean) => void;
   setQuizTopics: (topics: TopicId[]) => void;
   setQuizPartsOfSpeech: (kinds: PartOfSpeech[]) => void;
@@ -90,7 +94,9 @@ export const useSettingsStore = create<SettingsState>()(
       quizTopics: [],
       quizPartsOfSpeech: [],
       shareStats: true,
+      letterCase: 'upper',
 
+      setLetterCase: (letterCase) => set({ letterCase }),
       setShareStats: (shareStats) => set({ shareStats }),
       setQuizTopics: (quizTopics) => set({ quizTopics }),
       setQuizPartsOfSpeech: (quizPartsOfSpeech) => set({ quizPartsOfSpeech }),

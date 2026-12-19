@@ -40,7 +40,7 @@ export function onboardingWords(
 // ---------------------------------------------------------------------------------------------
 // The guided tour
 
-export type TourSection = 'home' | 'words' | 'train' | 'challenges' | 'profile' | 'end';
+export type TourSection = 'home' | 'words' | 'train' | 'challenges' | 'profile' | 'settings' | 'end';
 
 export type TourStep = {
   id: string;
@@ -68,6 +68,8 @@ export const TOUR_STEPS: TourStep[] = [
   { id: 'profileHero', section: 'profile', route: '/profile', target: 'profile.hero' },
   { id: 'profileMedals', section: 'profile', route: '/profile', target: 'profile.medals' },
   { id: 'profileFriends', section: 'profile', route: '/profile', target: 'profile.friends' },
+  { id: 'settings', section: 'settings', route: '/profile', target: 'profile.settings' },
+  { id: 'feedback', section: 'settings', route: '/profile', target: 'profile.settings' },
   { id: 'done', section: 'end', route: '/' },
 ];
 

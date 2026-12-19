@@ -24,10 +24,12 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { spacing } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 export default function OnboardingWords() {
   const t = useT();
   const pair = useActivePair();
+  const show = useDisplayCase();
   const signedIn = useAccountStore((state) => state.status === 'ready');
   // Chosen once, when the screen opens (adding words must not change the list)
   const [words] = useState(() => {
@@ -101,10 +103,10 @@ export default function OnboardingWords() {
             <Pill label={word.level} />
           </View>
           <AppText variant="hero" style={styles.centered} accessibilityRole="header">
-            {word.term}
+            {show(word.term, pair.source)}
           </AppText>
           <AppText color="textMuted" style={styles.centered}>
-            {word.meanings.join(' / ')}
+            {show(word.meanings.join(' / '), pair.target)}
           </AppText>
           {word.topics && word.topics.length > 0 ? (
             <View style={styles.topics}>

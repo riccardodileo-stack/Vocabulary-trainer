@@ -21,12 +21,13 @@ import { TextField } from '@/components/TextField';
 import { TourTarget } from '@/components/tour/TourTarget';
 import { compareWordsOldestFirst, QUIZ_BLOCK_SIZE } from '@/domain/quiz';
 import { MASTERED_BOX, reviewBox } from '@/domain/review';
-import { capitalizeFirstLetter, normalizeText } from '@/domain/text';
+import { normalizeText } from '@/domain/text';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type SortOrder = 'alphabetical' | 'recent' | 'mistakes';
 
@@ -68,6 +69,7 @@ const MASTERY_SPARKLE = { ios: 'sparkle', android: 'auto_awesome', web: 'auto_aw
 const WordRow = memo(function WordRow({ word, errorsLabel, correctLabel, masteryLabel }: WordRowProps) {
   const t = useT();
   const { colors } = useTheme();
+  const show = useDisplayCase();
   const box = reviewBox(word);
   const mastered = box === MASTERED_BOX;
 
@@ -78,7 +80,7 @@ const WordRow = memo(function WordRow({ word, errorsLabel, correctLabel, mastery
       style={mastered ? [styles.masteredCard, { borderColor: colors.gold }] : undefined}>
       <View style={styles.row}>
         <AppText variant="bodyBold" style={styles.term}>
-          {capitalizeFirstLetter(word.term)}
+          {show(word.term, word.sourceLang)}
         </AppText>
         <SpeakButton text={word.term} language={word.sourceLang} size="sm" />
         {errorsLabel ? <Pill label={errorsLabel} tone="warning" /> : null}
@@ -105,7 +107,7 @@ const WordRow = memo(function WordRow({ word, errorsLabel, correctLabel, mastery
       </View>
       <View style={styles.wordFooter}>
         <AppText color="textMuted" numberOfLines={2} style={styles.translation}>
-          {word.meanings.map((meaning) => capitalizeFirstLetter(meaning.text)).join(' / ')}
+          {word.meanings.map((meaning) => show(meaning.text, word.targetLang)).join(' / ')}
         </AppText>
         {box <= 2 ? (
           <View>

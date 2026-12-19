@@ -100,3 +100,17 @@ export function splitExample(example: string): { sentence: string; translation?:
     ? { sentence: example }
     : { sentence: example.slice(0, separator), translation: example.slice(separator + 3) };
 }
+
+/**
+ * The "Show an example" help of the exercises: a saved example of the word, in the language of
+ * the question (the studied one when the studied word is asked, the translation when the
+ * translation is asked: the other one would contain the answer). null = none saved.
+ */
+export function exampleForQuestion(examples: string[], askStudiedWord: boolean): string | null {
+  for (const example of examples) {
+    const { sentence, translation } = splitExample(example);
+    const text = (askStudiedWord ? sentence : translation)?.trim();
+    if (text) return text;
+  }
+  return null;
+}

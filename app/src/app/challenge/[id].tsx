@@ -20,7 +20,9 @@ import { accountProblem } from '@/domain/account';
 import {
   buildBankRound,
   buildDictionaryRound,
-  CHALLENGE_ROUNDS,
+  canStartChallenge,
+  timeUntil,
+  type StoredQuestion,
   formatRoundTime,
   roundTopic,
   roundWinner,
@@ -30,6 +32,8 @@ import {
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
+import { withExamples } from '@/services/challengeExamples';
+import { useChallengeStore } from '@/store/challengeStore';
 import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
@@ -87,6 +91,9 @@ export default function ChallengeScreen() {
   const [challenge, setChallenge] = useState<ChallengeDetail | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const tokens = useChallengeStore((state) => state.tokens);
+  const unlimited = useChallengeStore((state) => state.unlimited);
+  const nextTokenAt = useChallengeStore((state) => state.nextTokenAt);
 
   const load = useCallback(() => {
     fetchChallenge(id)
@@ -115,7 +122,12 @@ export default function ChallengeScreen() {
   // My turn: play the last round, or (when I played it) make the next one
   const next = !challenge.myTurn ? null : lastRound && !playedLast ? 'play' : 'create';
   const nextN = next === 'play' ? lastRound.n : (lastRound?.n ?? 0) + 1;
-  const answered = challenge.rounds.some((round) => (challenge.challenger ? round.theirs?.finished : round.mine?.finished));
+  // Accepted = the opponent opened round 1 (paying a token): from then on leaving is giving up
+  const answered = challenge.rounds.some((round) => (challenge.challenger ? round.theirs !== null : round.mine !== null));
+  // The opponent opening round 1 for the first time accepts the challenge: it costs a token
+  const accepting = !challenge.challenger && next === 'play' && nextN === 1 && lastRound?.mine === null;
+  const canAccept = canStartChallenge({ tokens, unlimited });
+  const tokenWait = timeUntil(nextTokenAt);
 
   const play = async () => {
     if (next === 'play') {
@@ -126,7 +138,7 @@ export default function ChallengeScreen() {
     try {
       const { settings } = challenge;
       const topic = roundTopic(settings);
-      const questions =
+      const built =
         settings.words === 'bank'
           ? buildBankRound(WORD_BANK, settings, topic, pair.target)
           : buildDictionaryRound(
@@ -135,6 +147,7 @@ export default function ChallengeScreen() {
               settings,
               { source: settings.source, target: settings.target ?? pair.target }
             );
+      const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: settings.source, target: settings.target ?? pair.target });
       await createChallengeRound(challenge.id, nextN, questions, topic);
       router.push({ pathname: '/challenge/play', params: { id: challenge.id, n: String(nextN) } });
     } catch (error) {
@@ -185,7 +198,7 @@ export default function ChallengeScreen() {
               {challenge.myRounds}–{challenge.theirRounds}
             </AppText>
             <AppText variant="caption" color="textMuted">
-              {t.challenges.bestOf(CHALLENGE_ROUNDS)}
+              {t.challenges.bestOf(challenge.settings.rounds)}
             </AppText>
           </View>
           <View style={styles.player}>
@@ -202,7 +215,16 @@ export default function ChallengeScreen() {
 
         {next ? (
           <Appear>
-            <Button label={t.challenges.playRound(nextN)} onPress={play} disabled={busy} />
+            <Button label={t.challenges.playRound(nextN)} onPress={play} disabled={busy || (accepting && !canAccept)} />
+            {accepting ? (
+              <AppText variant="small" color={canAccept ? 'textMuted' : 'danger'} style={styles.centered}>
+                {canAccept
+                  ? unlimited
+                    ? t.challenges.acceptFree
+                    : t.challenges.acceptCost(tokens)
+                  : `${t.challenges.acceptNoTokens} ${tokenWait ? t.challenges.tokenNext(tokenWait.hours, tokenWait.minutes) : ''}`.trim()}
+              </AppText>
+            ) : null}
           </Appear>
         ) : null}
 

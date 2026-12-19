@@ -12,6 +12,7 @@ import { useT } from '@/i18n';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
+import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 const STAR = { ios: 'star.fill', android: 'star_rate', web: 'star_rate' } as const;
 
@@ -19,6 +20,7 @@ export default function LearnedWordsSheet() {
   const t = useT();
   const { colors } = useTheme();
   const pair = useActivePair();
+  const show = useDisplayCase();
   const words = useWordsOfPair(pair);
   const learnedWords = useMemo(() => {
     const collator = new Intl.Collator(pair.source, { sensitivity: 'base' });
@@ -56,8 +58,8 @@ export default function LearnedWordsSheet() {
             <SymbolView name={STAR} size={iconSize.sm} tintColor={colors.gold} />
           </View>
           <View style={styles.word}>
-            <AppText variant="bodyBold">{item.term}</AppText>
-            <AppText variant="small" color="textMuted">{meaningsToText(item)}</AppText>
+            <AppText variant="bodyBold">{show(item.term, item.sourceLang)}</AppText>
+            <AppText variant="small" color="textMuted">{show(meaningsToText(item), item.targetLang)}</AppText>
           </View>
         </Card>
       )}
@@ -89,4 +91,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   word: { flex: 1 },
-});
+});
