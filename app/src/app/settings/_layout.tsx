@@ -25,6 +25,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="backup" options={{ title: t.settings.backup }} />
       <Stack.Screen name="import-list" options={{ title: t.importList.title }} />
       <Stack.Screen name="feedback" options={{ title: t.feedback.title }} />
+      <Stack.Screen name="blocked" options={{ title: t.safety.blockedUsers }} />
     </Stack>
   );
 }

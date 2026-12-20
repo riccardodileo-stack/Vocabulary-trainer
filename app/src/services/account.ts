@@ -57,11 +57,16 @@ export async function deleteOldPhotos(userId: string, keep?: string): Promise<vo
   }
 }
 
-/** Whether a nickname is free. Works before signing in (welcome screen). */
-export async function isNicknameFree(nickname: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('nickname_available', { p_nickname: nickname });
+export type NicknameAvailability = 'free' | 'taken' | 'not_allowed' | 'invalid';
+
+/**
+ * Whether a nickname can be used: free, taken, not_allowed (it contains an offensive word,
+ * refused by the server) or invalid. Works before signing in (welcome screen).
+ */
+export async function nicknameAvailability(nickname: string): Promise<NicknameAvailability> {
+  const { data, error } = await supabase.rpc('nickname_status', { p_nickname: nickname });
   if (error) throw error;
-  return data === true;
+  return data === 'free' || data === 'taken' || data === 'not_allowed' ? data : 'invalid';
 }
 
 /** Signs in as a guest: an account without email, recognised by its hidden id. */
@@ -181,11 +186,25 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
 }
 
-/** Deletes the account on the server (photos, profile, friendships), then signs out on this phone. */
+/** Removes every file of the user in a bucket folder ("<user id>/…"). */
+async function deleteFolder(bucket: string, userId: string): Promise<void> {
+  const { data } = await supabase.storage.from(bucket).list(userId);
+  const files = (data ?? []).map((file) => `${userId}/${file.name}`);
+  if (files.length > 0) {
+    await supabase.storage.from(bucket).remove(files);
+  }
+}
+
+/**
+ * Deletes the account on the server, then signs out on this phone. The files go first (profile
+ * photos and the screenshots sent with feedback), then delete_my_account removes everything
+ * else: profile, words, friendships, streak, challenges; the feedback stays anonymous.
+ */
 export async function deleteAccount(): Promise<void> {
   const { data } = await supabase.auth.getUser();
   if (data.user) {
     await deleteOldPhotos(data.user.id).catch(() => {});
+    await deleteFolder('feedback', data.user.id).catch(() => {});
   }
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;

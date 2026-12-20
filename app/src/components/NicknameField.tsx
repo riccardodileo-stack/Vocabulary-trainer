@@ -7,14 +7,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { NICKNAME_MAX_LENGTH, nicknameProblem, normalizeNickname } from '@/domain/profile';
 import { useT } from '@/i18n';
-import { isNicknameFree } from '@/services/account';
+import { nicknameAvailability } from '@/services/account';
 import { fontWeight, radius, spacing, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
 import { TextField } from './TextField';
 
 /** empty | invalid (shape) | checking | free | taken | offline (couldn't ask the server) */
-export type NicknameStatus = 'empty' | 'invalid' | 'checking' | 'free' | 'taken' | 'offline';
+export type NicknameStatus = 'empty' | 'invalid' | 'checking' | 'free' | 'taken' | 'notAllowed' | 'offline';
 
 const CHECK_DELAY_MS = 500;
 
@@ -52,8 +52,8 @@ export function NicknameField({ value, onChange, onStatus, current }: NicknameFi
     report('checking');
     let cancelled = false;
     const timer = setTimeout(() => {
-      isNicknameFree(value)
-        .then((free) => !cancelled && report(free ? 'free' : 'taken'))
+      nicknameAvailability(value)
+        .then((answer) => !cancelled && report(answer === 'free' ? 'free' : answer === 'not_allowed' ? 'notAllowed' : 'taken'))
         .catch(() => !cancelled && report('offline'));
     }, CHECK_DELAY_MS);
     return () => {
@@ -73,6 +73,8 @@ export function NicknameField({ value, onChange, onStatus, current }: NicknameFi
           ? { text: t.account.nickFree, color: 'primary' as const }
           : status === 'taken'
             ? { text: t.account.nickTaken, color: 'danger' as const }
+            : status === 'notAllowed'
+              ? { text: t.account.nickNotAllowed, color: 'danger' as const }
             : status === 'offline'
               ? { text: t.account.nickOffline, color: 'warning' as const }
               : null;

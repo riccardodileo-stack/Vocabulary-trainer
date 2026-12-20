@@ -47,7 +47,10 @@ type SettingsState = {
   shareStats: boolean;
   /** Words and translations shown with initial uppercase or lowercase (saved words don't change). */
   letterCase: LetterCase;
+  /** The note "your friends now see…" was read (shown once, with the first friend: app/friends.tsx). */
+  privacyNoteSeen: boolean;
 
+  setPrivacyNoteSeen: () => void;
   setLetterCase: (letterCase: LetterCase) => void;
   setShareStats: (share: boolean) => void;
   setQuizTopics: (topics: TopicId[]) => void;
@@ -95,7 +98,9 @@ export const useSettingsStore = create<SettingsState>()(
       quizPartsOfSpeech: [],
       shareStats: true,
       letterCase: 'upper',
+      privacyNoteSeen: false,
 
+      setPrivacyNoteSeen: () => set({ privacyNoteSeen: true }),
       setLetterCase: (letterCase) => set({ letterCase }),
       setShareStats: (shareStats) => set({ shareStats }),
       setQuizTopics: (quizTopics) => set({ quizTopics }),

@@ -87,6 +87,7 @@ export default function SettingsScreen() {
             label={t.settings.shareStats}
             toggle={{ value: settings.shareStats, onChange: settings.setShareStats }}
           />
+          <ListRow label={t.safety.blockedUsers} onPress={() => router.push('/settings/blocked')} />
         </ListGroup>
       </Section>
 
