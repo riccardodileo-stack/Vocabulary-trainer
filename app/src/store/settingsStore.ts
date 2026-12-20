@@ -96,7 +96,8 @@ export const useSettingsStore = create<SettingsState>()(
       quizCustomCount: QUIZ_CUSTOM_DEFAULT,
       quizTopics: [],
       quizPartsOfSpeech: [],
-      shareStats: true,
+      // Off until the user turns it on (privacy by default, GDPR art. 25): asked with the first friend
+      shareStats: false,
       letterCase: 'upper',
       privacyNoteSeen: false,
 
@@ -132,8 +133,15 @@ export const useSettingsStore = create<SettingsState>()(
       name: 'settings',
       // New fields with a default (like dailyLevel) need no migration:
       // persist fills them from the initial state above.
-      version: 1,
+      version: 2,
       storage: persistStorage,
+      // v2: sharing with friends was on by default. Now it starts off and the friends page asks
+      // (again) whether to turn it on.
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Record<string, unknown>;
+        if (version < 2) return { ...state, shareStats: false, privacyNoteSeen: false };
+        return state;
+      },
     }
   )
 );

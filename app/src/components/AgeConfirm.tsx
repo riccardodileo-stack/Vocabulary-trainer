@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import { spacing } from '@/theme';
 
 import { AppText } from './AppText';
+import { LegalLinks } from './LegalLinks';
 
 export function AgeConfirm({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
   const t = useT();
@@ -20,6 +21,7 @@ export function AgeConfirm({ value, onChange }: { value: boolean; onChange: (val
       <AppText variant="small" color="textMuted">
         {t.safety.ageHint}
       </AppText>
+      <LegalLinks />
     </View>
   );
 }

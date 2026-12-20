@@ -3,11 +3,13 @@
 import { router } from 'expo-router';
 
 import { DebugSettings } from '@/components/DebugSettings';
+import { openLegalPage } from '@/components/LegalLinks';
 import { ListGroup, ListRow } from '@/components/ListGroup';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { DAILY_LEVEL_LABELS } from '@/components/StudySettings';
+import { LEGAL_URLS } from '@/content/legal';
 import { LANGUAGES } from '@/domain/languages';
 import type { LetterCase } from '@/domain/text';
 import { useT } from '@/i18n';
@@ -88,6 +90,16 @@ export default function SettingsScreen() {
             toggle={{ value: settings.shareStats, onChange: settings.setShareStats }}
           />
           <ListRow label={t.safety.blockedUsers} onPress={() => router.push('/settings/blocked')} />
+        </ListGroup>
+      </Section>
+
+      <Section title={t.legal.sectionTitle}>
+        <ListGroup>
+          {/* The web pages appear once published (content/legal.ts) */}
+          {LEGAL_URLS.privacy ? <ListRow label={t.legal.privacy} onPress={() => openLegalPage('privacy')} /> : null}
+          {LEGAL_URLS.terms ? <ListRow label={t.legal.terms} onPress={() => openLegalPage('terms')} /> : null}
+          {LEGAL_URLS.deletion ? <ListRow label={t.legal.deletion} onPress={() => openLegalPage('deletion')} /> : null}
+          <ListRow label={t.legal.credits} onPress={() => router.push('/settings/credits')} />
         </ListGroup>
       </Section>
 

@@ -26,6 +26,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="import-list" options={{ title: t.importList.title }} />
       <Stack.Screen name="feedback" options={{ title: t.feedback.title }} />
       <Stack.Screen name="blocked" options={{ title: t.safety.blockedUsers }} />
+      <Stack.Screen name="credits" options={{ title: t.legal.credits }} />
     </Stack>
   );
 }

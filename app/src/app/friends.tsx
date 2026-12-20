@@ -99,6 +99,7 @@ export default function FriendsSheet() {
   const [friendCodeOpen, setFriendCodeOpen] = useState(false);
   const [lists, setLists] = useState<FriendLists>(NO_LISTS);
   const shareStats = useSettingsStore((state) => state.shareStats);
+  const setShareStats = useSettingsStore((state) => state.setShareStats);
   const privacyNoteSeen = useSettingsStore((state) => state.privacyNoteSeen);
   const setPrivacyNoteSeen = useSettingsStore((state) => state.setPrivacyNoteSeen);
   const [loading, setLoading] = useState(true);
@@ -384,26 +385,34 @@ export default function FriendsSheet() {
         </Appear>
       ) : null}
 
-      {/* With the first friend, once: what friends can see and where to change it */}
-      {lists.friends.length > 0 && shareStats && !privacyNoteSeen ? (
+      {/* With the first friend, once: sharing is off by default, so ask whether to turn it on
+          (if it was already turned on in Settings, just say what friends see) */}
+      {lists.friends.length > 0 && !privacyNoteSeen ? (
         <Appear from="down">
           <Card tone="primary" style={styles.privacyNote}>
             <AppText>
-              {lists.friends.length === 1
-                ? t.friends.privacyNoteOne(lists.friends[0].nickname)
-                : t.friends.privacyNoteMany}
+              {shareStats
+                ? lists.friends.length === 1
+                  ? t.friends.privacyNoteOne(lists.friends[0].nickname)
+                  : t.friends.privacyNoteMany
+                : t.friends.shareAsk}
             </AppText>
             <View style={styles.privacyActions}>
-              <Button label={t.friends.privacyNoteOk} size="sm" onPress={setPrivacyNoteSeen} />
-              <Button
-                label={t.friends.privacyNoteSettings}
-                size="sm"
-                tone="secondary"
-                onPress={() => {
-                  setPrivacyNoteSeen();
-                  router.push('/settings');
-                }}
-              />
+              {shareStats ? (
+                <Button label={t.friends.privacyNoteOk} size="sm" onPress={setPrivacyNoteSeen} />
+              ) : (
+                <>
+                  <Button
+                    label={t.friends.shareYes}
+                    size="sm"
+                    onPress={() => {
+                      setShareStats(true);
+                      setPrivacyNoteSeen();
+                    }}
+                  />
+                  <Button label={t.friends.shareNo} size="sm" tone="secondary" onPress={setPrivacyNoteSeen} />
+                </>
+              )}
             </View>
           </Card>
         </Appear>
