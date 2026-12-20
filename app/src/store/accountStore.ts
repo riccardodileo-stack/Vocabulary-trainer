@@ -9,12 +9,19 @@ import { create } from 'zustand';
 
 export type AccountStatus = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
 
+/** A message from the team, shown once (see components/ModerationNotice.tsx). */
+export type AccountNotice = 'photo_removed';
+
 type AccountState = {
   status: AccountStatus;
+  notice: AccountNotice | null;
   setStatus: (status: AccountStatus) => void;
+  setNotice: (notice: AccountNotice | null) => void;
 };
 
 export const useAccountStore = create<AccountState>()((set) => ({
   status: 'loading',
+  notice: null,
   setStatus: (status) => set({ status }),
+  setNotice: (notice) => set({ notice }),
 }));

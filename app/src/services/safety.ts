@@ -22,6 +22,19 @@ export async function unblockUser(userId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** A message from the team for this user, if any (e.g. their photo was removed after a report). */
+export async function fetchNotice(): Promise<'photo_removed' | null> {
+  const { data, error } = await supabase.rpc('my_notice');
+  if (error) throw error;
+  return data === 'photo_removed' ? data : null;
+}
+
+/** The notice has been shown: it won't come back. */
+export async function dismissNotice(): Promise<void> {
+  const { error } = await supabase.rpc('dismiss_notice');
+  if (error) throw error;
+}
+
 export type BlockedUser = { id: string; nickname: string; avatar: string | null; photo_path: string | null };
 
 export async function fetchBlockedUsers(): Promise<BlockedUser[]> {

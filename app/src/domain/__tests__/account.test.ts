@@ -36,6 +36,8 @@ describe('accounts', () => {
   it('explains the server errors', () => {
     expect(accountProblem({ message: 'nickname_taken' })).toBe('nicknameTaken');
     expect(accountProblem({ message: 'nickname_not_allowed' })).toBe('nicknameNotAllowed');
+    expect(accountProblem({ message: 'rate_limited' })).toBe('rateLimited');
+    expect(accountProblem({ message: 'User is banned' })).toBe('suspended');
     expect(accountProblem({ message: 'invalid_nickname' })).toBe('invalidNickname');
     expect(accountProblem({ message: 'Token has expired or is invalid' })).toBe('wrongCode');
     expect(accountProblem({ message: 'For security purposes, you can only request this after 52 seconds.' })).toBe(
