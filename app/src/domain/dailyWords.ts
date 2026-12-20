@@ -1,7 +1,7 @@
 // "Words of the day": new words suggested every day, chosen from a list of
-// multilingual entries (see content/wordBank.ts). Pure functions only: where the
-// entries come from (built-in list today, a server tomorrow) is decided in
-// services/dailyWords.ts.
+// multilingual entries (see content/wordBank.ts). Pure functions only. The words of the day
+// are chosen by the server (services/dailyWords.ts); pickDailySuggestions is still used for
+// the first words of the first run (domain/onboarding.ts).
 
 import type { BankEntry } from '../content/wordBank';
 
@@ -12,6 +12,9 @@ import type { TopicId } from './topics';
 import type { CefrLevel, NewWordInput } from './word';
 
 export const DAILY_WORDS_COUNT = 5;
+
+/** "I already know it" replaces the word with a new one, at most this many times a day. */
+export const DAILY_REPLACEMENTS = 3;
 
 /** Difficulty chosen in the settings; each one maps to CEFR levels. */
 export type DailyLevel = 'all' | 'beginner' | 'intermediate' | 'advanced';
@@ -90,6 +93,8 @@ export type PickOptions = {
   knownIds: ReadonlySet<string>;
   /** Normalized terms already in the user's vocabulary. */
   vocabularyTerms: ReadonlySet<string>;
+  /** Entries already shown today (a replacement must be a different word). */
+  excludeIds?: ReadonlySet<string>;
 };
 
 /**
@@ -134,11 +139,12 @@ export function remainingCount(
  * so reopening the app the same day shows the same words.
  */
 export function pickDailySuggestions(entries: BankEntry[], options: PickOptions): DailySuggestion[] {
-  const { pair, day, level, topics = [], count = DAILY_WORDS_COUNT, knownIds, vocabularyTerms } = options;
+  const { pair, day, level, topics = [], count = DAILY_WORDS_COUNT, knownIds, vocabularyTerms, excludeIds } = options;
   const levels = DAILY_LEVELS[level];
 
   const candidates = entries.filter(
     (entry) =>
+      !excludeIds?.has(entry.id) &&
       levels.includes(entry.level) &&
       inTopics(entry, topics) &&
       !knownIds.has(entry.id) &&
@@ -157,7 +163,8 @@ export function pickDailySuggestions(entries: BankEntry[], options: PickOptions)
   // Two concepts can share a word in some languages (improve / enhance -> "migliorare"):
   // never suggest the same word twice on the same day
   const suggestions: DailySuggestion[] = [];
-  const terms = new Set<string>();
+  const shown = entries.filter((entry) => excludeIds?.has(entry.id) && entry.text[pair.source]);
+  const terms = new Set<string>(shown.map((entry) => normalizeText(suggestionFromEntry(entry, pair).term)));
   for (const entry of candidates) {
     if (suggestions.length >= count) {
       break;
@@ -169,4 +176,40 @@ export function pickDailySuggestions(entries: BankEntry[], options: PickOptions)
     }
   }
   return suggestions;
+}
+
+/** What today's batch needs to know (see store/dailyStore.ts DailyBatch). */
+type BatchInfo = { level: DailyLevel; topics?: readonly TopicId[]; suggestions: readonly unknown[] };
+
+const topicsKey = (topics: readonly TopicId[] | undefined) => [...(topics ?? [])].sort().join(',');
+
+/**
+ * True when level or categories were changed after today's words came out: they apply
+ * tomorrow (the server keeps the batch of the day, see services/dailyWords.ts). An empty batch
+ * is refilled at once by the server, so nothing to wait for.
+ */
+export function settingsFromTomorrow(batch: BatchInfo | undefined, level: DailyLevel, topics: readonly TopicId[]): boolean {
+  return !!batch && batch.suggestions.length > 0 && (batch.level !== level || topicsKey(batch.topics) !== topicsKey(topics));
+}
+
+/**
+ * The entries of these settings that this user must not get (the server chooses among the
+ * others): in the vocabulary (any alternative), marked "I already know it", or written the same
+ * in the two languages. Only the vocabulary-dependent part leaves the phone: a list of ids.
+ */
+export function dailyExcludedIds(
+  entries: BankEntry[],
+  options: Pick<PickOptions, 'pair' | 'level' | 'topics' | 'knownIds' | 'vocabularyTerms'>
+): string[] {
+  const levels = DAILY_LEVELS[options.level];
+  return entries
+    .filter(
+      (entry) =>
+        levels.includes(entry.level) &&
+        inTopics(entry, options.topics ?? []) &&
+        (options.knownIds.has(entry.id) ||
+          isSameInBothLanguages(entry, options.pair) ||
+          splitSlashOptions(entry.text[options.pair.source] ?? '').some((term) => options.vocabularyTerms.has(normalizeText(term))))
+    )
+    .map((entry) => entry.id);
 }

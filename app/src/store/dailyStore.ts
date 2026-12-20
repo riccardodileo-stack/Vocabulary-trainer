@@ -1,5 +1,5 @@
-// Words of the day: today's suggestions (kept so they don't change during the day,
-// even after some are added) and the words the user marked as already known.
+// Words of the day: the last batch received from the server for each pair (shown offline when
+// it is today's, see hooks/useDailyWords.ts) and the words the user marked as already known.
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -17,6 +17,8 @@ export type DailyBatch = {
   /** Categories chosen when the batch was made (missing in batches saved before categories). */
   topics?: TopicId[];
   suggestions: DailySuggestion[];
+  /** Words replaced today after "I already know it" (at most DAILY_REPLACEMENTS, counted by the server). */
+  replaced?: number;
 };
 
 type DailyState = {

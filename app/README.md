@@ -30,7 +30,7 @@ Il README ha due parti:
 
 - **Una sola azione principale al giorno**: in Home il bottone pieno è sempre *Inizia il ripasso*. Tutto il resto è secondario. Chi apre l'app per 2 minuti sa subito cosa fare.
 - **Ripasso spaziato (sistema Leitner)** invece di quiz casuali: l'app chiede le parole quando stai per dimenticarle, non tutte ogni volta.
-- **Parole del giorno = parole nuove**, 5 al giorno, scelte da una lista integrata, anche solo delle **categorie** che vuoi imparare. Il codice è già pronto per prenderle da un server: si cambia **una riga**.
+- **Parole del giorno = parole nuove**, 5 al giorno, scelte dal server da una lista integrata (le stesse per chi ha le stesse impostazioni), anche solo delle **categorie** che vuoi imparare.
 - **Correzione indulgente ma onesta**: articoli ("la batteria", "to run") e accenti mancanti non sono errori; una lettera sbagliata in una parola lunga vale "Quasi!" e mostra come si scrive.
 - **Local-first**: le parole e i progressi vivono sul telefono (AsyncStorage, backup in un file JSON) e funzionano offline; il server ne tiene una **copia sincronizzata** (sezione 8 bis), così seguono l'account su un altro telefono e gli amici possono sfogliarle. Sul server (Supabase) ci sono anche l'account (ospite o mail), il profilo pubblico (nick unico, codice amico, avatar o foto), gli amici, la serie di giorni (attuale, record, salvaserie), un **riepilogo degli studi** che vedono gli amici (lingue, medaglie, categorie preferite, ultime 20 parole imparate: mai tutto il vocabolario, e si può nascondere) e le categorie delle parole.
 - **Accessibile**: tutti i testi hanno contrasto WCAG AA (4.5:1), ogni elemento toccabile è almeno 44 pt, i bottoni-icona hanno un'etichetta per lo screen reader.
@@ -93,7 +93,7 @@ npm test            # test della logica (jest)
 | cambiare o aggiungere un testo                            | `src/i18n/en.ts` **e** `src/i18n/it.ts`                          |
 | aggiungere parole del giorno                              | righe in `src/content/wordBank.ts`, nella sezione della loro categoria |
 | rigenerare le categorie prese da Wiktionary               | `design/topic-model/wiktionary/` (vedi il suo README)            |
-| prendere le parole del giorno da un server                | `dailyWordsSource` in `src/services/dailyWords.ts`               |
+| parole del giorno (scelte dal server)                     | `src/services/dailyWords.ts` + funzioni `daily_words`/`daily_replace` (branch `server`) |
 | cambiare quante parole del giorno al giorno               | `DAILY_WORDS_COUNT` in `src/domain/dailyWords.ts`                |
 | cambiare gli intervalli del ripasso                       | `REVIEW_INTERVAL_DAYS` in `src/domain/review.ts`                 |
 | cambiare quando una risposta è giusta / "quasi"           | `evaluateAnswer` in `src/domain/text.ts`                         |
@@ -156,7 +156,7 @@ npm test            # test della logica (jest)
 
 Perché così:
 - **`domain/` è puro**: date e numeri entrano come parametri (es. `today`), quindi le regole si testano senza telefono e senza orologio. È la parte che cambia più spesso, ed è quella coperta dai test.
-- **`services/` isola il mondo esterno**: se domani le parole del giorno arrivano da un server, o i backup vanno su cloud, cambia solo quel file. Anche il server Supabase si usa solo da qui.
+- **`services/` isola il mondo esterno**: le parole del giorno dal server, i backup, Supabase: se cambia la sorgente, cambia solo quel file. Anche il server Supabase si usa solo da qui.
 - **Gli store sono sottili**: tengono i dati e chiamano il dominio (es. `recordAnswer` usa `statsAfterAnswer`).
 
 ### Dati salvati sul telefono
@@ -166,7 +166,7 @@ Perché così:
 | `words` | `wordStore` | tutte le parole di tutte le coppie + per la sincronizzazione: parole cambiate da mandare (`dirty`), parole cancellate da comunicare (`tombstones`), account e posizione dell'ultima sincronizzazione (`syncedAs`) | 7 |
 | `settings` | `settingsStore` | tema, lingue, livello parole del giorno, suoni, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
 | `activity` | `activityStore` | giorni in cui ti sei allenato (max 2.000; da qui si calcolano serie e salvaserie), giorni dei **salvaserie vinti** con le sfide, record di giorni di fila, quiz perfetti | 2 |
-| `daily` | `dailyStore` | parole del giorno di oggi per coppia (con livello e categorie con cui sono state scelte) + parole segnate "la so già" | 1 |
+| `daily` | `dailyStore` | ultima lista di parole del giorno ricevuta dal server per coppia (giorno, livello, categorie, sostituzioni usate) + parole segnate "la so già" | 1 |
 | `achievements` | `achievementStore` | data in cui è stato raggiunto ogni livello di ogni medaglia | 1 |
 | `onboarding` | `onboardingStore` | se le domande del primo avvio e il tour sono stati fatti (il tour in corso resta in memoria) | 1 |
 | `challenges` | `challengeStore` | copia dal server di vittorie, sconfitte, contatore del salvaserie, data del prossimo salvaserie vinto, quante sfide aspettano te (badge) | 1 |
@@ -240,13 +240,23 @@ Così la stessa lista funziona per qualunque coppia: se studi italiano con lingu
 1. Si tengono le parole del **livello** scelto (Impostazioni: Tutti / A1–A2 / B1–B2 / C1–C2) e, se ne hai scelte, delle **categorie** (almeno una in comune; le parole generali escono solo con *Tutte*).
 2. Si tolgono quelle **già nel vocabolario** (qualsiasi alternativa) e quelle segnate **"La so già"**.
    Si tolgono anche le parole **scritte uguali nelle due lingue** (`isSameInBothLanguages` in `domain/dailyWords.ts`): maiuscole, accenti e articoli a parte, in qualsiasi alternativa (*computer* = *computer*, *médico* = *medico*, *hotel* = *albergo / hotel*). Non c'è niente da imparare: non escono nelle parole del giorno, nelle prime parole del primo avvio, nei contatori delle categorie né nei round delle sfide con la lista integrata (`buildBankRound`, nella coppia lingua studiata → madrelingua di chi crea il round). Se l'utente le aggiunge da sé restano; quelle già salvate prima non vengono toccate. Sono tra 12 e 94 parole su 802 secondo la coppia (es ↔ de 12, en ↔ it 31, it ↔ es 94).
-3. Si mescolano con un generatore casuale **con seme** = `giorno + coppia di lingue (+ categorie)`: lo stesso giorno escono sempre le stesse parole, il giorno dopo altre.
+3. Si mescolano con un ordine fisso per il giorno (sul server: md5 di giorno, coppia, livello, categorie e id): lo stesso giorno, con le stesse impostazioni, l'ordine è lo stesso per tutti; il giorno dopo cambia.
 4. Si prendono le prime 5, saltando i doppioni: in alcune lingue due concetti hanno la stessa parola (*improve* e *enhance* → "migliorare") e non devono uscire insieme.
 
-Il risultato viene **salvato** in `dailyStore` (con giorno e livello): così aggiungendo una parola la lista non cambia sotto le dita. Si ricalcola solo quando cambia il giorno, la coppia di lingue, il livello o le categorie.
+Il risultato viene **salvato** in `dailyStore` (con giorno, livello e categorie): così aggiungendo una parola la lista non cambia sotto le dita.
+
+**Scelte dal server** (`services/dailyWords.ts` → funzioni `daily_words` e `daily_replace` di Supabase, `migrations/20261220230000_daily_words.sql` nel branch `server`):
+- **5 al giorno per coppia di lingue**; il giorno lo decide il server, **ora italiana per tutti** (mezzanotte di Roma): cambiare la data del telefono non dà parole nuove. La lista del giorno di ogni utente è salvata sul server (`daily_batches`).
+- **Stesse parole per chi ha le stesse impostazioni**: l'ordine del giorno dipende solo da giorno, coppia, livello e categorie (md5 di questi + id); ognuno riceve le prime 5 di quell'ordine che non ha già. Le parole da saltare le calcola il telefono (`dailyExcludedIds` in `domain/dailyWords.ts`: già nel dizionario, segnate "La so già", scritte uguali nelle due lingue) e manda solo i loro **id**: il dizionario non esce dal telefono. Chi parte da zero ha esattamente le stesse 5 degli altri.
+- **Cambiare livello o categorie vale da domani**: il server restituisce la lista già fatta oggi; la card, le Impostazioni e la finestra delle categorie lo dicono. Eccezione: una lista vuota (categorie esaurite) si rifà subito con le nuove scelte.
+- **"La so già"** segna la parola e chiede al server di sostituirla con la successiva dell'ordine (stesse impostazioni della lista di oggi, mai una già uscita o sostituita oggi), **al massimo 3 volte al giorno** (contate dal server, `replaced`). Finite le sostituzioni la parola resta solo segnata (con *Annulla*). Sotto la lista: *"La so già" la sostituisce con un'altra parola (ancora N oggi)*.
+- **Senza rete**: si vede l'ultima lista ricevuta se è di oggi (salvata in `dailyStore`), altrimenti *Connettiti a internet per ricevere le parole di oggi* con *Riprova*. Serve un account (anche ospite): il server riconosce l'utente.
+- Il server conosce la lista integrata in una sua copia (`bank_words`, stessi id di `content/wordBank.ts`): **una parola nuova va aggiunta in tutti e due** (il README del server dice come). Gli id che questa versione dell'app non conosce vengono saltati.
+- `pickDailySuggestions` (calcolo sul telefono) resta solo per le prime parole del primo avvio (`domain/onboarding.ts`).
+- Prima ogni cambio di livello ne generava 5 nuove, e tornando al livello di prima ne uscivano ancora altre: la lista salvata era una sola e veniva sovrascritta.
 
 ### Le categorie
-Nella card, accanto al titolo, il tasto **Categorie** (verde con il numero quando ne hai scelte) apre dal basso *Cosa vuoi imparare?* (`app/daily-topics.tsx`, *form sheet*): le 12 categorie, se ne possono scegliere più d'una, *Tutte* = nessun filtro. Accanto a ognuna quante parole nuove restano al tuo livello (`remainingCount`). La scelta è salvata (`dailyTopics` in `settingsStore`); chiudendo, le parole di oggi cambiano subito (quelle già aggiunte restano nel dizionario). Sotto il titolo della card compaiono le categorie scelte (`🍝 Cibo · ✈️ Viaggi`). Se le parole di quelle categorie al tuo livello sono finite, la card lo dice e offre *Cambia categorie*.
+Nella card, accanto al titolo, il tasto **Categorie** (verde con il numero quando ne hai scelte) apre dal basso *Cosa vuoi imparare?* (`app/daily-topics.tsx`, *form sheet*): le 12 categorie, se ne possono scegliere più d'una, *Tutte* = nessun filtro. Accanto a ognuna quante parole nuove restano al tuo livello (`remainingCount`). La scelta è salvata (`dailyTopics` in `settingsStore`) e vale **dalle parole di domani** (vedi sopra). Sotto il titolo della card compaiono le categorie scelte (`🍝 Cibo · ✈️ Viaggi`). Se le parole di quelle categorie al tuo livello sono finite, la card lo dice e offre *Cambia categorie*.
 
 Una parola aggiunta da qui arriva nel dizionario **già con la sua categoria** (quella della lista, sicura), su ogni traduzione; si può cambiare come sempre.
 

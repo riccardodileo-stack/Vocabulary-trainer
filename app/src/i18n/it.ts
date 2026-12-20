@@ -47,7 +47,7 @@ export const it: Translations = {
     title: 'Parole del giorno',
     subtitle: 'Ecco delle nuove parole per te. Aggiungi quelle che vuoi imparare',
     loading: 'Scelgo le parole di oggi…',
-    error: 'Impossibile caricare le parole del giorno.',
+    error: 'Connettiti a internet per ricevere le parole di oggi.',
     exhausted: 'Hai già visto tutte le parole di questo livello. Scegline un altro nelle impostazioni.',
     add: '+ Aggiungi',
     addAccessibility: (term: string) => `Aggiungi ${term} alle mie parole`,
@@ -67,7 +67,11 @@ export const it: Translations = {
     topicsAll: 'Tutte',
     topicsAccessibility: (topic: string, count: number) =>
       count === 1 ? `${topic}, 1 parola nuova` : `${topic}, ${count} parole nuove`,
-    topicsChanged: 'Le parole di oggi cambiano subito; quelle già aggiunte restano nel tuo dizionario.',
+    topicsChanged: 'Le parole di oggi restano queste: le nuove categorie valgono da domani.',
+    fromTomorrow: 'Livello e categorie nuovi valgono da domani: oggi restano queste parole.',
+    replaceHint: (left: number) =>
+      left === 1 ? '"La so già" la sostituisce con un\'altra parola (ancora 1 oggi).' : `"La so già" la sostituisce con un'altra parola (ancora ${left} oggi).`,
+    noReplacements: 'Sostituzioni finite per oggi: "La so già" segna solo la parola.',
     exhaustedTopics: 'Hai già visto tutte le parole di queste categorie al tuo livello. Prova altre categorie o un altro livello.',
     changeTopics: 'Cambia categorie',
   },

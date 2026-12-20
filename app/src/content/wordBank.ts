@@ -12,8 +12,9 @@
 //
 // To add words, append rows here, in the section of their first category (the id is the first
 // English alternative, so it must be unique). Each category should keep at least 10 words for
-// each group of levels (A, B, C): a test checks it. When suggestions come from a server, this file stays
-// as the offline fallback: see services/dailyWords.ts.
+// each group of levels (A, B, C): a test checks it. The words of the day are chosen by the server
+// from a copy of this list (table bank_words, branch `server`): a new word goes in both, with
+// the same id (see the server README, "Parole del giorno").
 
 import type { LanguageCode } from '../domain/languages';
 import type { TopicId } from '../domain/topics';

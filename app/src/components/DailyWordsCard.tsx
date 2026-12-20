@@ -141,6 +141,11 @@ export function DailyWordsCard() {
                 style={[styles.studyTail, { backgroundColor: colors.cardMuted }]}
               />
               <AppText>{allHandled ? t.daily.allHandled : t.daily.subtitle}</AppText>
+              {daily.fromTomorrow ? (
+                <AppText variant="small" color="textMuted">
+                  {t.daily.fromTomorrow}
+                </AppText>
+              ) : null}
             </View>
             <GorichecoPose scene="daily" style={styles.studyMascot} />
           </View>
@@ -149,6 +154,11 @@ export function DailyWordsCard() {
               <DailyWordRow key={item.suggestion.id} item={item} actions={daily} />
             ))}
           </View>
+          {daily.items.some((item) => item.state === 'new') ? (
+            <AppText variant="small" color="textMuted">
+              {daily.replacementsLeft > 0 ? t.daily.replaceHint(daily.replacementsLeft) : t.daily.noReplacements}
+            </AppText>
+          ) : null}
         </>
       ) : null}
 

@@ -6,6 +6,8 @@ import { LANGUAGE_CODES, LANGUAGES, studyLanguagesFor, type LanguageCode } from 
 import { useT } from '@/i18n';
 import { useDailyStore, useKnownIds } from '@/store/dailyStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { AppText } from '@/components/AppText';
+import { useDailySettingsFromTomorrow } from '@/hooks/useDailyWords';
 
 import { Button } from './Button';
 import { OptionList } from './OptionList';
@@ -24,6 +26,7 @@ export function StudySettings() {
   const settings = useSettingsStore();
   const knownIds = useKnownIds(settings.studyLanguage);
   const clearKnown = useDailyStore((state) => state.clearKnown);
+  const fromTomorrow = useDailySettingsFromTomorrow();
 
   const languageOption = (code: LanguageCode) => ({
     value: code,
@@ -58,6 +61,11 @@ export function StudySettings() {
 
       <Section title={t.settings.dailyLevel} hint={t.settings.dailyLevelHint}>
         <SegmentedControl options={dailyLevelOptions} value={settings.dailyLevel} onChange={settings.setDailyLevel} />
+        {fromTomorrow ? (
+          <AppText variant="small" color="textMuted">
+            {t.daily.fromTomorrow}
+          </AppText>
+        ) : null}
         {knownIds.length > 0 ? (
           <Button
             label={t.settings.resetKnown(knownIds.length)}
