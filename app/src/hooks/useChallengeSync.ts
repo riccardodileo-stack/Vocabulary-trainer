@@ -1,7 +1,8 @@
 // Keeps the challenges up to date: how many wait for the user (badge on the Challenges tab),
 // wins and losses (Challenger medal) and the save won with 5 wins, claimed as soon as there
 // is room for it. Runs when the app opens and when it comes back to the foreground; screens
-// call refreshChallenges() after a change. Mounted once in app/_layout.tsx, only with an account.
+// call refreshChallenges() after a change. It also refreshes the friend requests to answer
+// (badge on the profile tab). Mounted once in app/_layout.tsx, only with an account.
 
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
@@ -9,6 +10,7 @@ import { AppState } from 'react-native';
 import { MAX_SAVES, streakStatus } from '@/domain/activity';
 import { canClaimSave, type ChallengeSummary } from '@/domain/challenge';
 import { dayKey } from '@/domain/dates';
+import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { claimChallengeSave, fetchChallengeRewards, fetchChallenges } from '@/services/challenges';
 import { useActivityStore } from '@/store/activityStore';
 import { useChallengeStore } from '@/store/challengeStore';
@@ -52,9 +54,12 @@ export function useChallengeSync(enabled: boolean) {
       return;
     }
     refreshChallenges();
+    // Also the friend requests to answer (badge on the profile tab)
+    refreshFriendCounts();
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'active') {
         refreshChallenges();
+        refreshFriendCounts();
       }
     });
     return () => appState.remove();
