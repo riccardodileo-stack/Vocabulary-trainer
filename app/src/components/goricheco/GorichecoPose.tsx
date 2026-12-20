@@ -10,6 +10,10 @@ const poses = {
   welcome: { yaw: 0.12, expression: 'joy', tail: 0.42 },
   daily: { yaw: -0.28, tilt: -3, expression: 'curious', tail: 0.35, gaze: [-0.24, 0.02] },
   training: { yaw: 0.24, tilt: 2, expression: 'focused', tail: 0.28, gaze: [-0.18, 0.12] },
+  // End screens (components/OutcomeCard.tsx): happy, so-so, down
+  victory: { yaw: 0.08, tilt: 4, expression: 'joy', tail: 0.65 },
+  steady: { yaw: -0.18, tilt: 1, expression: 'curious', tail: 0.35, gaze: [0.1, 0.05] },
+  defeat: { yaw: -0.22, tilt: -6, expression: 'sleepy', tail: 0.08, gaze: [0, -0.25] },
 } satisfies Record<string, Pose>;
 
 export function GorichecoPose({ scene, style }: {
@@ -69,4 +73,4 @@ export function GorichecoPose({ scene, style }: {
       )}
     </View>
   );
-}
+}

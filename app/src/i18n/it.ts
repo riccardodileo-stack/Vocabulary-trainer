@@ -251,6 +251,12 @@ export const it: Translations = {
     allKinds: 'Tutti',
     filterAccessibility: (label: string, count: number) => `${label}, ${count} parole`,
   },
+  outcome: {
+    perfect: 'Perfetto!',
+    great: 'Ottimo!',
+    ok: 'Discreto',
+    review: 'Da ripassare',
+  },
   quiz: {
     progress: (current: number, total: number) => `${current} / ${total}`,
     progressAccessibility: (current: number, total: number) => `Domanda ${current} di ${total}`,

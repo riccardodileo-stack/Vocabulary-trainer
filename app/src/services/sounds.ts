@@ -28,6 +28,10 @@ const SOURCES = {
   correct: require('../../assets/sounds/correct.wav'),
   wrong: require('../../assets/sounds/wrong.wav'),
   finish: require('../../assets/sounds/finish.wav'),
+  // End of a challenge round or match, and of a training (domain/outcome.ts)
+  win: require('../../assets/sounds/win.wav'),
+  perfect: require('../../assets/sounds/perfect.wav'),
+  lose: require('../../assets/sounds/lose.wav'),
 };
 
 export type SoundName = keyof typeof SOURCES;

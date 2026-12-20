@@ -174,6 +174,7 @@ Perché così:
 | `sb-…-auth-token` | supabase-js | la sessione dell'account (si rinnova da sola) | — |
 | `net:…`, `net-index` | `services/netCache.ts` | risposte di Wiktionary, MyMemory e Tatoeba (30 giorni, max 400) | — |
 | `bank-examples` | `services/bankExamples.ts` | le nostre frasi d'esempio della lista integrata già scaricate (30 giorni) | — |
+| `celebrated-challenges` | `services/celebrations.ts` | le sfide finite già festeggiate (suono e coriandoli una volta sola), ultime 200 | — |
 
 All'avvio la splash screen resta visibile finché tutti gli store non sono caricati (`useStoresHydrated`).
 
@@ -541,7 +542,22 @@ File: `src/app/settings/`. Le impostazioni hanno una loro navigazione dentro la 
 
 ## 11. Suoni e promemoria
 
-**Suoni** (`services/sounds.ts`, file in `assets/sounds/`): un suono breve per risposta giusta o "quasi", uno per risposta sbagliata, una piccola fanfara a fine quiz e i tic della ruota delle sfide (sezione 9 bis). Sono toni sintetici generati apposta, quindi senza problemi di licenza. Rispettano l'interruttore silenzioso del telefono, si mescolano con la musica che stai ascoltando e si spengono in Impostazioni. Quando li riattivi senti subito un esempio.
+**Suoni** (`services/sounds.ts`, file in `assets/sounds/`): un suono breve per risposta giusta o "quasi", uno per risposta sbagliata, quelli di fine allenamento e di fine sfida (sotto) e i tic della ruota delle sfide (sezione 9 bis). Sono toni sintetici generati apposta, quindi senza problemi di licenza. Rispettano l'interruttore silenzioso del telefono, si mescolano con la musica che stai ascoltando e si spengono in Impostazioni. Quando li riattivi senti subito un esempio.
+
+**Schermate di fine** (`domain/outcome.ts`, `components/OutcomeCard.tsx`, `components/Confetti.tsx`): la scheda in alto cambia colore, simbolo, Goricheco e suono con il risultato.
+
+| Risultato | Dove | Colore e simbolo | Goricheco | Suono | Coriandoli |
+|---|---|---|---|---|---|
+| **Perfetto** (100%) | fine allenamento | blu, stella | contento | `perfect.wav` (arpeggio lungo) | sì |
+| **Ottimo** (≥ 80%) | fine allenamento | verde scuro, pollice su | contento | `win.wav` (fanfara) | sì |
+| **Discreto** (≥ 50%) | fine allenamento | verdino, spunta | curioso | `finish.wav` | no |
+| **Da ripassare** (< 50%) | fine allenamento | rosso, freccia circolare | assonnato | `lose.wav` (discesa morbida) | no |
+| **Vinto** | round o partita di una sfida | oro, trofeo | contento | `win.wav` | sì |
+| **Perso** | round o partita | rosso, bandiera | assonnato | `lose.wav` | no |
+| **Pari** | round o partita | grigio, uguale | curioso | `finish.wav` | no |
+| **Tocca all'altro** | round non ancora giocato dall'altro | verde app, clessidra | — | `finish.wav` | no |
+
+Allenamenti: quiz scritto, dettato, scelta multipla, *Ascolta e scegli* (*Termina* prima della fine mostra la scheda senza suono). Sfide: il round in `challenge/play.tsx` (il suono parte quando si sa anche il risultato dell'altro); la partita in `challenge/[id].tsx`, finita o vinta per tempo scaduto: suono e coriandoli **solo la prima volta** che la pagina si apre su quel telefono (AsyncStorage `celebrated-challenges`, `services/celebrations.ts`). Colori `outcome…` in `theme/colors.ts`; i coriandoli non compaiono con *Riduci movimento*. I tre suoni nuovi sono toni sintetici come gli altri.
 
 *Ritardo e suoni persi*: caricare un suono e preparare l'audio richiede un attimo. `soundsForScreen()` (nell'effetto di quiz e scelta multipla) carica i suoni e tiene **attiva la sessione audio** finché la schermata è aperta: prima iOS la spegneva dopo ogni suono e il successivo partiva in ritardo o tagliato. Ogni suono si **riavvolge appena finisce**, così `play()` parte subito, e ha **due lettori**: un suono chiesto di nuovo mentre suona ancora (due risposte veloci) usa il secondo invece di perdersi.
 

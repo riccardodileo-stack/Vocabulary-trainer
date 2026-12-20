@@ -16,6 +16,9 @@ import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Confetti } from '@/components/Confetti';
+import { OutcomeCard } from '@/components/OutcomeCard';
+import { celebrates, challengeOutcome, outcomeSound } from '@/domain/outcome';
 import { ChallengeSymbol } from '@/components/ChallengeParts';
 import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { ExampleHint } from '@/components/ExampleHint';
@@ -168,7 +171,6 @@ export default function ChallengeRoundScreen() {
           setAnswers((current) => current.map((answer, i) => ({ ...answer, correct: verdicts[i] ?? answer.correct })));
         }
         useActivityStore.getState().markToday();
-        playSound('finish');
         let theirs: Result['theirs'] = null;
         try {
           const detail = await fetchChallenge(params.id);
@@ -179,6 +181,8 @@ export default function ChallengeRoundScreen() {
         } catch {
           // Offline after sending: the result shows without the other's
         }
+        // The sound says how the round went: won, lost, or just finished (tie, other's turn)
+        playSound(outcomeSound(challengeOutcome(theirs ? roundWinner(mine, theirs) : undefined)));
         setResult({ ...mine, theirs });
         refreshChallenges();
       } catch (error) {
@@ -316,12 +320,15 @@ export default function ChallengeRoundScreen() {
 
   if (result) {
     const winner = result.theirs ? roundWinner(result, result.theirs) : undefined;
+    const outcome = challengeOutcome(winner);
     const missed = questions.filter((item, i) => !answers[i]?.correct);
     return (
       <>
         <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
         <Screen>
-          <Card tone="primary" style={styles.resultCard}>
+          <OutcomeCard
+            outcome={outcome}
+            title={winner === 'me' ? t.challenges.roundWon : winner === 'them' ? t.challenges.roundLost : winner === null ? t.challenges.roundTie : undefined}>
             <AppText variant="display">
               {result.correct} / {questions.length}
             </AppText>
@@ -330,19 +337,15 @@ export default function ChallengeRoundScreen() {
               <AppText color="textMuted">{formatRoundTime(result.timeMs)}</AppText>
             </View>
             {result.theirs ? (
-              <AppText variant="bodyBold" style={styles.centered}>
-                {winner === 'me' ? t.challenges.roundWon : winner === 'them' ? t.challenges.roundLost : t.challenges.roundTie}
-                {'\n'}
-                <AppText color="textMuted">
-                  {t.challenges.theirResult(result.theirs.correct, formatRoundTime(result.theirs.timeMs))}
-                </AppText>
+              <AppText color="textMuted" style={styles.centered}>
+                {t.challenges.theirResult(result.theirs.correct, formatRoundTime(result.theirs.timeMs))}
               </AppText>
             ) : (
               <AppText color="textMuted" style={styles.centered}>
                 {t.challenges.waitTheirTurn}
               </AppText>
             )}
-          </Card>
+          </OutcomeCard>
 
           <Section title={t.challenges.wordsOfRound}>
             <Card style={styles.list}>
@@ -377,6 +380,7 @@ export default function ChallengeRoundScreen() {
           <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
           <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} />
         </Screen>
+        {celebrates(outcome) ? <Confetti /> : null}
       </>
     );
   }
@@ -512,7 +516,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   pressed: { opacity: 0.7 },
-  resultCard: { alignItems: 'center', gap: spacing.xs },
   list: { paddingVertical: 0 },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
 });

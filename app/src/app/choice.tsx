@@ -28,7 +28,10 @@ import { quizOptionsFromParams, type QuizParams } from '@/domain/quiz';
 import { reviewBox } from '@/domain/review';
 import { TopicBadge } from '@/components/TopicBadge';
 import { ExampleHint } from '@/components/ExampleHint';
+import { Confetti } from '@/components/Confetti';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { OutcomeCard } from '@/components/OutcomeCard';
+import { celebrates, outcomeSound, trainingOutcome } from '@/domain/outcome';
 import { bankKind } from '@/domain/bankKind';
 import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
 import { CHOICE_MAX_BOX, meaningsToText, type Word } from '@/domain/word';
@@ -129,7 +132,7 @@ export default function ChoiceScreen() {
     }
     if (isLast) {
       recordQuizFinished(questions.length, mistakes.length);
-      playSound('finish');
+      playSound(outcomeSound(trainingOutcome(questions.length - mistakes.length, questions.length)));
     }
     setIndex((current) => current + 1);
     setPicked(null);
@@ -265,12 +268,13 @@ export default function ChoiceScreen() {
   if (finished || !question) {
     const correctCount = questions.length - mistakes.length;
     const mistakeIds = mistakes.map(({ question: wrong }) => wrong.word.id);
+    const outcome = trainingOutcome(correctCount, questions.length);
 
     return (
       <>
         <Stack.Screen options={{ title: t.quiz.resultTitle, headerRight: () => null }} />
         <Screen>
-          <Card tone="primary" style={styles.centeredCard}>
+          <OutcomeCard outcome={outcome} title={t.outcome[outcome as 'perfect' | 'great' | 'ok' | 'review']}>
             <AppText variant="display">
               {correctCount} / {questions.length}
             </AppText>
@@ -278,7 +282,7 @@ export default function ChoiceScreen() {
             <View style={styles.fullWidth}>
               <ProgressBar progress={correctCount / questions.length} />
             </View>
-          </Card>
+          </OutcomeCard>
 
           <Section title={t.quiz.mistakes}>
             {mistakes.length === 0 ? (
@@ -310,6 +314,7 @@ export default function ChoiceScreen() {
           <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
           <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onEdit={editWord} />
         </Screen>
+        {celebrates(outcome) ? <Confetti /> : null}
       </>
     );
   }

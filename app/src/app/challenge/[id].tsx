@@ -4,13 +4,18 @@
 // (domain/challenge.ts makes the questions here on the phone). Also: decline, withdraw or give up.
 
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Confetti } from '@/components/Confetti';
+import { OutcomeCard } from '@/components/OutcomeCard';
+import { celebrates, challengeOutcome, outcomeSound } from '@/domain/outcome';
+import { firstCelebration } from '@/services/celebrations';
+import { playSound, soundsForScreen } from '@/services/sounds';
 import { ChallengeSymbol, PlayerAvatar, settingsSummary, statusLine } from '@/components/ChallengeParts';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -81,6 +86,11 @@ function RoundRow({ round, nickname }: { round: ChallengeRound; nickname: string
   );
 }
 
+/** Finished with a result: played to the end, or ended by the other's time running out. */
+function hasEnded(challenge: Pick<ChallengeDetail, 'status' | 'winner'>): boolean {
+  return challenge.status === 'finished' || (challenge.status === 'expired' && challenge.winner !== null);
+}
+
 export default function ChallengeScreen() {
   const t = useT();
   const { colors } = useTheme();
@@ -97,16 +107,26 @@ export default function ChallengeScreen() {
   const unlimited = useChallengeStore((state) => state.unlimited);
   const nextTokenAt = useChallengeStore((state) => state.nextTokenAt);
 
+  const [celebrate, setCelebrate] = useState(false);
   const load = useCallback(() => {
     fetchChallenge(id)
       .then((detail) => {
         setChallenge(detail);
         setProblem(null);
+        // The end of the match: sound and confetti only the first time it is seen on this phone
+        if (hasEnded(detail)) {
+          firstCelebration(detail.id).then((first) => {
+            if (!first) return;
+            playSound(outcomeSound(challengeOutcome(detail.winner)));
+            setCelebrate(true);
+          });
+        }
       })
       .catch((error) => setProblem(t.account.problems[accountProblem(error)]));
   }, [id, t]);
 
   useFocusEffect(load);
+  useEffect(soundsForScreen, []);
 
   if (!challenge) {
     return (
@@ -184,6 +204,8 @@ export default function ChallengeScreen() {
   };
 
   const me = { id: userId ?? 'me', nickname, avatar: avatar.kind === 'preset' ? avatar.id : null, photoPath };
+  const ended = hasEnded(challenge);
+  const outcome = challengeOutcome(challenge.winner);
   const summaryLine = statusLine(t, { ...challenge, next: challenge.myTurn ? 'play' : challenge.status === 'active' ? 'wait' : null, round: challenge.rounds.length });
 
   return (
@@ -191,6 +213,7 @@ export default function ChallengeScreen() {
       <Stack.Screen options={{ title: t.challenges.versus(challenge.opponent.nickname), headerLargeTitle: false }} />
 
       <Screen>
+        {ended ? <OutcomeCard outcome={outcome} title={summaryLine} /> : null}
         <Card style={styles.scoreCard}>
           <View style={styles.player}>
             <PlayerAvatar player={me} size={56} />
@@ -214,9 +237,11 @@ export default function ChallengeScreen() {
           </View>
         </Card>
 
-        <AppText variant="bodyBold" color={challenge.myTurn ? 'primaryStrong' : 'textMuted'} style={styles.centered}>
-          {summaryLine}
-        </AppText>
+        {ended ? null : (
+          <AppText variant="bodyBold" color={challenge.myTurn ? 'primaryStrong' : 'textMuted'} style={styles.centered}>
+            {summaryLine}
+          </AppText>
+        )}
 
         {next ? (
           <Appear>
@@ -256,6 +281,7 @@ export default function ChallengeScreen() {
           <Button label={t.challenges.rematch} tone="secondary" onPress={() => router.push({ pathname: '/challenge/new', params: { friendId: challenge.opponent.id } })} />
         )}
       </Screen>
+      {celebrate && ended && celebrates(outcome) ? <Confetti /> : null}
       <LoadingOverlay visible={busy} label={t.challenges.preparingRound} />
     </>
   );

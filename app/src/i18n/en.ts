@@ -250,6 +250,12 @@ export const en = {
     allKinds: 'All',
     filterAccessibility: (label: string, count: number) => `${label}, ${count} words`,
   },
+  outcome: {
+    perfect: 'Perfect!',
+    great: 'Great!',
+    ok: 'Not bad',
+    review: 'Needs review',
+  },
   quiz: {
     progress: (current: number, total: number) => `${current} / ${total}`,
     progressAccessibility: (current: number, total: number) => `Question ${current} of ${total}`,

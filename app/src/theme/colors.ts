@@ -46,6 +46,14 @@ export const palette = {
     warning: '#945400',
     warningSoft: 'rgba(255, 149, 0, 0.13)',
 
+    /** End of a training (components/OutcomeCard.tsx): 100% blue, ≥80% dark green, ≥50% light green, less: danger. */
+    outcomePerfect: '#1f5fbf',
+    outcomePerfectSoft: 'rgba(31, 95, 191, 0.12)',
+    outcomeGreat: '#11633a',
+    outcomeGreatSoft: 'rgba(17, 99, 58, 0.14)',
+    outcomeOk: '#4b9a2c',
+    outcomeOkSoft: 'rgba(120, 200, 80, 0.16)',
+
     /** Medal tiers: ring, dots and glow (decoration only, not for text). */
     bronze: '#c27a3a',
     bronzeSoft: 'rgba(205, 127, 50, 0.16)',
@@ -95,6 +103,13 @@ export const palette = {
     warning: '#ffb340',
     warningSoft: 'rgba(255, 159, 10, 0.16)',
 
+    outcomePerfect: '#7fb2ff',
+    outcomePerfectSoft: 'rgba(127, 178, 255, 0.16)',
+    outcomeGreat: '#2fbf71',
+    outcomeGreatSoft: 'rgba(47, 191, 113, 0.18)',
+    outcomeOk: '#b5e88f',
+    outcomeOkSoft: 'rgba(181, 232, 143, 0.14)',
+
     bronze: '#e09a5a',
     bronzeSoft: 'rgba(224, 154, 90, 0.16)',
     silver: '#c3ccd5',
@@ -124,4 +139,4 @@ export const topicTints = {
   sport: { light: '#3E631D', dark: '#BCE989' },
   culture: { light: '#8E3589', dark: '#E9ACE6' },
   feelings: { light: '#A73F43', dark: '#FFAAA7' },
-} as const;
+} as const;
