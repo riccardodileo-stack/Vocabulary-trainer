@@ -82,6 +82,10 @@ Le sfide scadute vengono chiuse da `challenge_expire` ogni volta che uno dei due
 
 **Segreti da impostare una volta** (*Project Settings → Edge Functions → Secrets*, oppure `npx supabase secrets set NOME=valore`): `SMTP_USER` (l'indirizzo che manda, `echowordkeeper@gmail.com`), `SMTP_PASS` (una **password per le app** di quell'account Google: *Account Google → Sicurezza → Password per le app*; mai nel codice né in chat), `FEEDBACK_TO` (facoltativo: dove arrivano, di serie `SMTP_USER`). Senza segreti la funzione risponde `not_configured` e i feedback si leggono solo dalla tabella. Con la password normale dell'account Gmail rifiuta (`534 Application-specific password required`, nei log della funzione) e la funzione risponde `mail_failed`: serve la verifica in due passaggi attiva e una password per le app (16 lettere).
 
+### `apri`
+
+`functions/apri/index.ts`: il **link per i tester**, `https://siwureexhbcmfznposll.supabase.co/functions/v1/apri`. Risponde con un reindirizzamento (302) all'indirizzo `exp://u.expo.dev/<projectId>?runtime-version=exposdk%3A58.0.0&channel-name=tester`: il telefono chiede di aprirlo in Expo Go e parte l'ultima versione pubblicata sul canale `tester`. Serve perché l'indirizzo `exp://` non è cliccabile in chat, mail e documenti e Safari non lo apre se incollato; questo invece è un link normale. È **pubblico** (pubblicato senza controllo del JWT, `--no-verify-jwt`): non contiene nulla di riservato e Expo Go chiede comunque di far parte dell'organizzazione. Se cambia la versione dell'SDK (`runtimeVersion` in `app.json`) o il canale, va aggiornata la costante qui.
+
 ### Login
 
 - **Ospiti**: *anonymous sign-ins* attivi (online e in `config.toml`). Un ospite che si registra con la mail resta lo stesso utente (stesso id).
@@ -138,12 +142,13 @@ deno test supabase/functions/classify-meaning/classify.test.ts
 
 ## Pubblicare sul progetto online
 
-Stato attuale (19/12/2026): tutte le migrations applicate (fino a `20261219170000_challenge_accept_token.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta; provate online con due utenti di prova, poi cancellati), ospiti attivi, `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `feedback-mail` pubblicata (v1, 19/12/2026; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
+Stato attuale (19/12/2026): tutte le migrations applicate (fino a `20261219170000_challenge_accept_token.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta; provate online con due utenti di prova, poi cancellati), ospiti attivi, `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `feedback-mail` pubblicata (v1, 19/12/2026; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
 
 ```powershell
 npx supabase db push                                  # applica le nuove migrations al database online
 npx supabase functions deploy classify-meaning        # senza Docker: aggiungi --use-api
 npx supabase functions deploy feedback-mail
+npx supabase functions deploy apri --no-verify-jwt
 ```
 `seed.sql` online **non** viene caricato.
 
