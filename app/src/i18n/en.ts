@@ -605,6 +605,8 @@ export const en = {
   contentReport: {
     button: 'Report a problem',
     title: 'Report a problem',
+    whichWord: 'Which word?',
+    otherWord: '← Choose another word',
     yourAnswer: (answer: string) => `Your answer: ${answer}`,
     ownHint: 'You added this word yourself: you can correct it directly.',
     edit: 'Correct the word',

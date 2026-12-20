@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { WORD_BANK } from '../../content/wordBank';
-import { bankEntryOfWord, reasonsFor, type ContentItem } from '../contentReport';
+import { bankEntryOfWord, orderForReport, reasonsFor, type ContentItem } from '../contentReport';
 
 describe('bankEntryOfWord', () => {
   it('finds the built-in entry of a word added from the daily words', () => {
@@ -22,5 +22,18 @@ describe('reasonsFor', () => {
     expect(reasonsFor(item)).toEqual(['translation', 'spelling']);
     expect(reasonsFor({ ...item, given: 'abitazione', example: 'A big house.' })).toEqual(['translation', 'my_answer', 'example', 'spelling']);
     expect(reasonsFor({ ...item, given: '  ' })).toEqual(['translation', 'spelling']);
+  });
+});
+
+describe('orderForReport', () => {
+  it('puts the wrong answers first, keeping the order of the round', () => {
+    const base = { sourceLang: 'en' as const, targetLang: 'it' as const, translation: '', origin: 'bank' as const };
+    const items = [
+      { ...base, term: 'a' },
+      { ...base, term: 'b', given: 'x' },
+      { ...base, term: 'c' },
+      { ...base, term: 'd', given: 'y' },
+    ];
+    expect(orderForReport(items).map((item) => item.term)).toEqual(['b', 'd', 'a', 'c']);
   });
 });

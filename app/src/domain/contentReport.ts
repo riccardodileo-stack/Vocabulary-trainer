@@ -24,7 +24,14 @@ export type ContentItem = {
   /** 'bank' = built-in list, 'challenge' = a word of a challenge round, 'own' = written by the user. */
   origin: 'bank' | 'challenge' | 'own';
   bankId?: string;
+  /** The word in the user's dictionary (own words: "Correct the word" opens it). */
+  wordId?: string;
 };
+
+/** The words of a round to choose from: the wrong ones first, then in the order they were asked. */
+export function orderForReport(items: ContentItem[]): ContentItem[] {
+  return [...items.filter((item) => !!item.given?.trim()), ...items.filter((item) => !item.given?.trim())];
+}
 
 /**
  * The built-in list entry a dictionary word comes from (added from the daily words or the

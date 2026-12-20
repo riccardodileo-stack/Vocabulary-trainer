@@ -606,6 +606,8 @@ export const it: Translations = {
   contentReport: {
     button: 'Segnala un problema',
     title: 'Segnala un problema',
+    whichWord: 'Per quale parola?',
+    otherWord: '← Scegli un’altra parola',
     yourAnswer: (answer: string) => `La tua risposta: ${answer}`,
     ownHint: "Questa parola l'hai inserita tu: puoi correggerla direttamente.",
     edit: 'Correggi la parola',

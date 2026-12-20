@@ -84,7 +84,7 @@ export default function ChallengeRoundScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<Result | null>(null);
   const [added, setAdded] = useState<string[]>([]);
-  const [reportItem, setReportItem] = useState<ContentItem | null>(null);
+  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
   // The "Example" help of the current question: once used, a right answer doesn't move the word's bars
   const [exampleShown, setExampleShown] = useState(false);
   const show = useDisplayCase();
@@ -162,7 +162,11 @@ export default function ChallengeRoundScreen() {
     sent.current = true;
     (async () => {
       try {
-        const mine = await finishChallengeRound(params.id, n, answers);
+        const { verdicts, ...mine } = await finishChallengeRound(params.id, n, answers, pair.target);
+        // The server's verdicts are the ones that count (it checks the written answers itself)
+        if (verdicts) {
+          setAnswers((current) => current.map((answer, i) => ({ ...answer, correct: verdicts[i] ?? answer.correct })));
+        }
         useActivityStore.getState().markToday();
         playSound('finish');
         let theirs: Result['theirs'] = null;
@@ -182,7 +186,7 @@ export default function ChallengeRoundScreen() {
         setProblem(t.account.problems[accountProblem(error)]);
       }
     })();
-  }, [done, loaded, answers, params.id, n, t]);
+  }, [done, loaded, answers, params.id, n, t, pair.target]);
 
   const answer = (given: string, correct: boolean, pick?: string) => {
     if (!question || flash !== null) return;
@@ -220,25 +224,28 @@ export default function ChallengeRoundScreen() {
     answer(question.options[choice], choice === question.correctIndex, question.optionKeys?.[choice]);
   };
 
-  /** "Report a problem" on a word of the round: always to the team (no answer changes here). */
-  const openReport = (item: PlayQuestion, given: string | undefined, right: boolean) => {
+  /** "Report a problem" at the end of the round: any word of it, the wrong ones first (to the team). */
+  const openRoundReport = () => {
     if (!loaded) return;
     const source = loaded.settings.source;
-    const target = item.answerLanguage;
-    const entry =
-      loaded.settings.words === 'dictionaries'
-        ? undefined
-        : bankEntryOfWord({ sourceLang: source, targetLang: target, term: item.word.term, meanings: item.word.meanings }, WORD_BANK);
-    setReportItem({
-      sourceLang: source,
-      targetLang: target,
-      term: item.prompt,
-      translation: item.correctText,
-      given: right ? undefined : given,
-      example: item.example,
-      origin: 'challenge',
-      bankId: entry?.id,
-    });
+    setReportItems(
+      questions.map((item, i): ContentItem => {
+        const entry =
+          loaded.settings.words === 'dictionaries'
+            ? undefined
+            : bankEntryOfWord({ sourceLang: source, targetLang: item.answerLanguage, term: item.word.term, meanings: item.word.meanings }, WORD_BANK);
+        return {
+          sourceLang: source,
+          targetLang: item.answerLanguage,
+          term: item.prompt,
+          translation: item.correctText,
+          given: answers[i]?.correct ? undefined : answers[i]?.given?.trim() || undefined,
+          example: item.example,
+          origin: 'challenge',
+          bankId: entry?.id,
+        };
+      })
+    );
   };
 
   const addToVocabulary = (item: PlayQuestion) => {
@@ -351,13 +358,6 @@ export default function ChallengeRoundScreen() {
                         {show(item.correctText, item.answerLanguage)}
                         {!right && answers[i]?.given ? ` · ${t.quiz.yourAnswer} ${answers[i].given}` : ''}
                       </AppText>
-                      <AppText
-                        variant="small"
-                        color="primary"
-                        accessibilityRole="button"
-                        onPress={() => openReport(item, answers[i]?.given, !!right)}>
-                        {t.contentReport.button}
-                      </AppText>
                     </View>
                     {canAdd ? <Button label={t.challenges.addWord} size="sm" tone="secondary" onPress={() => addToVocabulary(item)} /> : null}
                     {added.includes(item.prompt) ? <AppText variant="small" color="primary">{t.challenges.added}</AppText> : null}
@@ -373,7 +373,8 @@ export default function ChallengeRoundScreen() {
           </Section>
 
           <Button label={t.challenges.backToChallenge} onPress={() => router.back()} />
-          <ContentReportSheet item={reportItem} onClose={() => setReportItem(null)} />
+          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} />
         </Screen>
       </>
     );

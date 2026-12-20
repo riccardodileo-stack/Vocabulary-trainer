@@ -87,7 +87,7 @@ export default function ChoiceScreen() {
   const [mistakes, setMistakes] = useState<Mistake[]>([]);
   // The word's stats before the answer ("my answer was right" undoes a wrong one)
   const statsBefore = useRef<Word['stats'] | null>(null);
-  const [reportItem, setReportItem] = useState<ContentItem | null>(null);
+  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const question = questions[index] as ChoiceQuestion | undefined;
@@ -153,7 +153,23 @@ export default function ChoiceScreen() {
     }
   };
 
-  /** "Report a problem": own words are corrected, words of the built-in list reported. */
+  /** What "Report a problem" shows for a question: own words are corrected, the others reported. */
+  const reportItemFor = (asked: ChoiceQuestion, answer?: string): ContentItem => {
+    const entry = bankEntryOfWord(asked.word, WORD_BANK);
+    return {
+      sourceLang: asked.word.sourceLang,
+      targetLang: asked.word.targetLang,
+      term: asked.word.term,
+      translation: meaningsToText(asked.word),
+      given: answer?.trim() || undefined,
+      example: asked.word.meanings.flatMap((meaning) => meaning.examples)[0],
+      origin: entry ? 'bank' : 'own',
+      bankId: entry?.id,
+      wordId: asked.word.id,
+    };
+  };
+
+  /** Right after an answer: about this word only. */
   const openReport = () => {
     if (!question) return;
     // A right answer moves on by itself: not while the sheet is open
@@ -161,18 +177,17 @@ export default function ChoiceScreen() {
       clearTimeout(timer.current);
       timer.current = null;
     }
-    const entry = bankEntryOfWord(question.word, WORD_BANK);
     const wrong = picked !== null && picked !== question.correctIndex;
-    setReportItem({
-      sourceLang: question.word.sourceLang,
-      targetLang: question.word.targetLang,
-      term: question.word.term,
-      translation: meaningsToText(question.word),
-      given: wrong && picked !== null ? question.options[picked] : undefined,
-      example: question.word.meanings.flatMap((meaning) => meaning.examples)[0],
-      origin: entry ? 'bank' : 'own',
-      bankId: entry?.id,
-    });
+    setReportItems([reportItemFor(question, wrong && picked !== null ? question.options[picked] : undefined)]);
+  };
+
+  /** End of the round: any word of the round, the wrong ones first. */
+  const openRoundReport = () =>
+    setReportItems(questions.map((asked) => reportItemFor(asked, mistakes.find((mistake) => mistake.question === asked)?.given)));
+
+  const editWord = (item: ContentItem) => {
+    setReportItems(null);
+    if (item.wordId) router.push({ pathname: '/edit-word/[id]', params: { id: item.wordId } });
   };
 
   /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
@@ -285,6 +300,8 @@ export default function ChoiceScreen() {
           ) : null}
           <Button label={t.quiz.again} tone={mistakes.length > 0 ? 'secondary' : 'primary'} onPress={() => startRound(options)} />
           <Button label={t.quiz.done} tone="secondary" onPress={close} />
+          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onEdit={editWord} />
         </Screen>
       </>
     );
@@ -434,15 +451,7 @@ export default function ChoiceScreen() {
           </Appear>
         ) : null}
 
-        <ContentReportSheet
-          item={reportItem}
-          onClose={() => setReportItem(null)}
-          onAcceptAnswer={acceptAnswer}
-          onEdit={() => {
-            setReportItem(null);
-            if (question) router.push({ pathname: '/edit-word/[id]', params: { id: question.word.id } });
-          }}
-        />
+        <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onAcceptAnswer={acceptAnswer} onEdit={editWord} />
       </Screen>
     </>
   );

@@ -114,7 +114,7 @@ export default function QuizScreen() {
   // The answer given to the current question and the word's stats before it ("my answer was right")
   const [given, setGiven] = useState('');
   const statsBefore = useRef<Word['stats'] | null>(null);
-  const [reportItem, setReportItem] = useState<ContentItem | null>(null);
+  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
   const [roundBlockId, setRoundBlockId] = useState(blockId);
   const roundRecorded = useRef(false);
 
@@ -153,20 +153,32 @@ export default function QuizScreen() {
     }
   };
 
-  /** "Report a problem": own words are corrected, words of the built-in list reported. */
-  const openReport = () => {
-    const entry = bankEntryOfWord(question.word, WORD_BANK);
-    const shownExamples = question.word.meanings.flatMap((meaning) => meaning.examples);
-    setReportItem({
-      sourceLang: question.word.sourceLang,
-      targetLang: question.word.targetLang,
-      term: question.word.term,
-      translation: meaningsToText(question.word),
-      given: verdict === 'wrong' ? given.trim() : undefined,
-      example: shownExamples[0],
+  /** What "Report a problem" shows for a question: own words are corrected, the others reported. */
+  const reportItemFor = (asked: QuizQuestion, answer?: string): ContentItem => {
+    const entry = bankEntryOfWord(asked.word, WORD_BANK);
+    return {
+      sourceLang: asked.word.sourceLang,
+      targetLang: asked.word.targetLang,
+      term: asked.word.term,
+      translation: meaningsToText(asked.word),
+      given: answer?.trim() || undefined,
+      example: asked.word.meanings.flatMap((meaning) => meaning.examples)[0],
       origin: entry ? 'bank' : 'own',
       bankId: entry?.id,
-    });
+      wordId: asked.word.id,
+    };
+  };
+
+  /** Right after an answer: about this word only. */
+  const openReport = () => setReportItems([reportItemFor(question, verdict === 'wrong' ? given : undefined)]);
+
+  /** End of the round: any word of the round, the wrong ones first. */
+  const openRoundReport = () =>
+    setReportItems(questions.map((asked) => reportItemFor(asked, mistakes.find((mistake) => mistake.question === asked)?.given)));
+
+  const editWord = (item: ContentItem) => {
+    setReportItems(null);
+    if (item.wordId) router.push({ pathname: '/edit-word/[id]', params: { id: item.wordId } });
   };
 
   /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
@@ -307,6 +319,8 @@ export default function QuizScreen() {
             onPress={() => startRound(options, blockId)}
           />
           <Button label={t.quiz.done} tone="secondary" onPress={close} />
+          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onEdit={editWord} />
         </Screen>
       </>
     );
@@ -465,15 +479,7 @@ export default function QuizScreen() {
           )}
         </View>
 
-        <ContentReportSheet
-          item={reportItem}
-          onClose={() => setReportItem(null)}
-          onAcceptAnswer={acceptAnswer}
-          onEdit={() => {
-            setReportItem(null);
-            router.push({ pathname: '/edit-word/[id]', params: { id: question.word.id } });
-          }}
-        />
+        <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onAcceptAnswer={acceptAnswer} onEdit={editWord} />
       </Screen>
     </>
   );
