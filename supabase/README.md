@@ -31,10 +31,22 @@ Vive tutto in questa cartella e nel branch `server`: non tocca l'app.
 - **`user_blocks`** (`migrations/20261220150000_safety.sql`): chi ha bloccato chi (`blocker`, `blocked`, `created_at`). Chi blocca smette di essere amico dell'altro, le sfide in corso tra i due vengono annullate (`cancelled`) e i due non si trovano più nella ricerca per nick né possono mandarsi richieste (a chi è bloccato la richiesta risponde `not_found`, come se il codice non esistesse). Il bloccato non viene avvisato.
 - **`reports`** (stesso file): le segnalazioni (`reporter`, `reported`, `reported_nickname` al momento della segnalazione, `reason` tra `nickname`/`photo`/`dictionary`/`behaviour`/`other`, `details` max 1.000 caratteri, `status` `open`/`closed`, `created_at`, `mailed_at`). Arrivano anche per mail (`feedback-mail`). Si gestiscono da *Table Editor → reports*: si toglie il contenuto (nick, foto) o si cancella l'utente da *Authentication → Users*, poi `status = closed`. Le regole degli store chiedono di agire entro 24 ore.
 - **`blocked_words`** (stesso file): le parole offensive (IT, EN, ES, FR, DE) vietate nei nick. Un nick è rifiutato se una parola di almeno 5 lettere compare dentro il nick (anche scritta con 0→o, 1→i, 3→e, 4→a, 5→s, 7→t) o se una parola corta è un pezzo intero del nick (separato da `_`, `.` o numeri). Le parole con `whole_only = true` (es. `penis`, `figa`) contano solo intere, perché stanno dentro parole normali (`penisola`, `figaro`). Per aggiungerne una: *Table Editor → blocked_words*. Un trigger su `profiles` rifiuta i nick vietati con `nickname_not_allowed`.
+- **`rate_events`** (`migrations/20261220170000_limits_moderation.sql`): i contatori dei limiti per utente (`hit_rate_limit`, che oltre il limite risponde `rate_limited`): 30 richieste di amicizia al giorno (per codice o nick), 300 ricerche per nick all'ora (l'app cerca a ogni lettera: circa 60 nick), 5 cambi di nick e 10 foto profilo al giorno. Gli eventi più vecchi di 2 giorni si cancellano da soli.
+- **`moderation_strikes`** e **`user_notices`** (stesso file): gli avvisi dati dal team (per ora per le foto) e il messaggio che l'app mostra una volta all'utente (`my_notice`, `dismiss_notice`). Gli utenti sospesi (`auth.users.banned_until`) non compaiono nella ricerca per nick.
 - **Eliminare l'account** (`delete_my_account`, `migrations/20261220120000_account_deletion.sql`): cancella l'utente e, a cascata, profilo, parole, amicizie, serie, statistiche, gettoni e sfide. I feedback restano ma anonimi (via nick e screenshot). Prima della chiamata l'app cancella i file dell'utente nei bucket `avatars` e `feedback` (può elencare e cancellare solo la propria cartella).
 - **Nick nella dashboard**: il trigger `profiles_nickname_to_account` copia il nick in `auth.users.raw_user_meta_data.display_name`, così in *Authentication → Users* si vede accanto alla mail (aggiornato quando il nick cambia).
 
 I codici amico non si possono sfogliare (solo cercare esatti). I nick sì, ma solo per inizio (`search_profiles`, almeno 3 caratteri, massimo 10 risultati), che dà nick, avatar e foto, mai id o codice. Ognuno vede il proprio profilo completo e quelli di amici e richieste; tutte le scritture passano dalle funzioni qui sotto (`security definer`), che controllano le regole.
+
+### Moderazione (dal team, nell'SQL Editor)
+
+Quando una segnalazione su una **foto** è fondata:
+
+```sql
+select public.admin_remove_photo('<id utente>', '<id segnalazione o null>');
+```
+
+Toglie la foto dal profilo, registra un avviso, chiude la segnalazione e fa comparire all'utente *La tua foto è stata tolta*. Al **secondo** avviso per foto l'account viene **sospeso** (non può più accedere, non compare nelle ricerche, le sue sfide in corso vengono annullate). La risposta dice quale file cancellare a mano in *Storage → avatars* (il database non può cancellare i file). Per ridare l'account: `select public.admin_unsuspend('<id utente>');`. Nick offensivi: cambiarlo da *Table Editor → profiles*; casi gravi: sospendere da *Authentication → Users → Ban user*. Solo il team (ruolo `postgres` / `service_role`) può usare queste funzioni.
 
 ### Funzioni per account, amici e serie (`migrations/20261116190000_profiles_friends.sql` e successive)
 
@@ -150,7 +162,7 @@ deno test supabase/functions/classify-meaning/classify.test.ts
 
 ## Pubblicare sul progetto online
 
-Stato attuale (20/12/2026): tutte le migrations applicate (fino a `20261220150000_safety.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta, cancellazione completa dell'account, blocco e segnalazione degli utenti, filtro dei nick offensivi; provate online con due utenti di prova, poi cancellati), ospiti attivi, `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `feedback-mail` pubblicata (v5, 20/12/2026, anche per le segnalazioni; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
+Stato attuale (20/12/2026): tutte le migrations applicate (fino a `20261220170000_limits_moderation.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta, cancellazione completa dell'account, blocco e segnalazione degli utenti, filtro dei nick offensivi, limiti contro l'abuso e sospensione per le foto; provate online con due utenti di prova, poi cancellati), ospiti attivi (al massimo 10 nuovi all'ora per indirizzo IP), `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `feedback-mail` pubblicata (v5, 20/12/2026, anche per le segnalazioni; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
 
 ```powershell
 npx supabase db push                                  # applica le nuove migrations al database online
@@ -173,23 +185,24 @@ Invoke-RestMethod -Method Post -Uri https://siwureexhbcmfznposll.supabase.co/fun
 ```
 Risponde `source: dictionary` (dalla tabella). Se il modello non risponde, `message` dice perché (chiave sbagliata, modello sconosciuto…).
 
-## Sicurezza (revisione del 01/12/2026)
+## Sicurezza (revisione del 01/12/2026, aggiornata il 20/12/2026)
 
 Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 
-- **Tabelle**: RLS attiva su tutte; le uniche regole permettono di **leggere** (il proprio profilo e quello di amici e richieste, le amicizie proprie, la propria serie e quella degli amici che non la nascondono, `meaning_topics` a tutti). Nessuno scrive direttamente: tutte le scritture passano dalle funzioni `security definer` con `search_path = ''`, che controllano chi chiama (`auth.uid()`). Le funzioni interne (`challenge_award`, `challenge_expire`, `challenge_refill`, `challenge_refund`, `new_friend_code`, `valid_photo_path`) non sono chiamabili da fuori; senza login solo `nickname_available`.
+- **Tabelle**: RLS attiva su tutte; le uniche regole permettono di **leggere** (il proprio profilo e quello di amici e richieste, le amicizie proprie, la propria serie e quella degli amici che non la nascondono, `meaning_topics` a tutti). Nessuno scrive direttamente: tutte le scritture passano dalle funzioni `security definer` con `search_path = ''`, che controllano chi chiama (`auth.uid()`). Le funzioni interne (`challenge_award`, `challenge_expire`, `challenge_refill`, `challenge_refund`, `new_friend_code`, `valid_photo_path`) non sono chiamabili da fuori, così come `hit_rate_limit`, `is_suspended` e le funzioni `admin_*`; senza login solo `nickname_available` e `nickname_status`. Controllato online il 20/12/2026: RLS attiva su tutte le 14 tabelle, nessuna funzione `security definer` senza `search_path`.
 - **Foto**: bucket `avatars` con lettura pubblica (si trova solo conoscendo il percorso), scrittura solo nella propria cartella, max 1 MB, solo JPEG/PNG/WebP.
 - **Sfide**: le risposte a scelta multipla le controlla il server (`pick`, migrazione `20261201150000_security.sql`), le scritte restano giudicate dall'app; un round più veloce di 0,5 s a domanda viene rifiutato (`too_fast`).
 - **Richieste di amicizia**: max 50 mandate in attesa per utente e max 100 ricevute in attesa per utente (contro i flood da tanti account ospite).
-- **Login**: codice di 6 cifre valido 15 minuti, limiti di Supabase per IP (30 ospiti/ora, 30 mail/ora, 30 verifiche); password non usate (minimo 8 caratteri e riautenticazione per cambiarla, nel caso).
+- **Limiti per utente** (`rate_events`): vedi sopra. **Moderazione**: segnalazioni, blocchi, nick vietati, foto tolte con sospensione al secondo avviso (sezione *Moderazione*).
+- **Login**: codice di 6 cifre valido 15 minuti, limiti di Supabase per IP (10 ospiti/ora, 30 mail/ora per tutto il progetto, 30 verifiche); password non usate (minimo 8 caratteri e riautenticazione per cambiarla, nel caso).
 - **Segreti**: nel repo e nella sua storia ci sono solo la chiave `anon` (pubblica) e segnaposto; il token personale sta solo in `supabase/.temp` (ignorato da git).
 
 **Da fare prima della pubblicazione**
 1. Togliere `set_challenge_unlimited` e la colonna `unlimited` (debug) e la sezione Debug dell'app.
-2. Attivare il **CAPTCHA** (hCaptcha o Turnstile) per ospiti e mail: serve anche un pezzo nell'app.
+2. Attivare il **CAPTCHA** (Turnstile) per tutti gli accessi: serve anche un pezzo nell'app. Rimandato: come farlo è nel documento "cose da fare prima del lancio".
 3. Correggere sul server anche le risposte scritte (portando lì il controllo tollerante e le traduzioni della lista integrata), prima delle sfide con sconosciuti.
 4. Servizio di posta con un dominio vostro al posto di Gmail; impostare `site_url` (ora `localhost`) sul dominio.
-5. Moderazione: segnalazione di nick o foto offensivi (oggi nick e foto si vedono cercando il nick).
+5. Controllo automatico delle foto (Sightengine o OpenAI moderation): rimandato, per ora le foto si tolgono dopo una segnalazione.
 6. Quando un account viene cancellato, la foto la cancella l'app prima di chiamare `delete_my_account`: se l'app si chiude a metà la foto resta nel bucket. Si può aggiungere una pulizia periodica.
 
 ## Regole
