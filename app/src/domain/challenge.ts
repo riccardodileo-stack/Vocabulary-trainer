@@ -14,7 +14,7 @@
 import type { BankEntry } from '../content/wordBank';
 
 import { pickDistractors, type AnswerCandidate } from './choiceQuiz';
-import { DAILY_LEVELS, inTopics, suggestionFromEntry, suggestionToWordInput, type DailyLevel } from './dailyWords';
+import { DAILY_LEVELS, inTopics, isSameInBothLanguages, suggestionFromEntry, suggestionToWordInput, type DailyLevel } from './dailyWords';
 import { isLanguageCode, type LanguageCode } from './languages';
 import { shuffle } from './quiz';
 import { splitExample } from './highlight';
@@ -177,13 +177,16 @@ export function buildBankRound(
   topic: TopicId | null,
   answerLanguage: LanguageCode
 ): BankQuestion[] {
-  let pool = bankPool(bank, settings, topic);
+  // Words written the same in the two languages are never asked (nothing to learn)
+  const pair = { source: settings.source, target: answerLanguage };
+  const learnable = (entries: BankEntry[]) => entries.filter((entry) => !isSameInBothLanguages(entry, pair));
+  let pool = learnable(bankPool(bank, settings, topic));
   // A topic with too few words at this level: the whole level, then the whole list
   if (pool.length < settings.count) {
-    pool = bankPool(bank, { ...settings, topics: [] }, null);
+    pool = learnable(bankPool(bank, { ...settings, topics: [] }, null));
   }
   if (pool.length < settings.count) {
-    pool = bank.filter((entry) => entry.text[settings.source]);
+    pool = learnable(bank.filter((entry) => entry.text[settings.source]));
   }
   const chosen = shuffle(pool).slice(0, settings.count);
   if (settings.quiz === 'written') {

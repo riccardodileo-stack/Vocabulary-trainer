@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AgeConfirm } from '@/components/AgeConfirm';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { NicknameField, type NicknameStatus } from '@/components/NicknameField';
@@ -28,6 +29,7 @@ export default function WelcomeGuestScreen() {
   // A photo already on the phone (profile from before accounts) is offered again
   const [photo, setPhoto] = useState<string | null>(local.avatar.kind === 'photo' ? local.avatar.uri : null);
   const [nicknameStatus, setNicknameStatus] = useState<NicknameStatus>('empty');
+  const [oldEnough, setOldEnough] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,8 +60,9 @@ export default function WelcomeGuestScreen() {
       </Section>
 
       <View style={styles.footer}>
+        <AgeConfirm value={oldEnough} onChange={setOldEnough} />
         {error ? <AppText color="danger">{error}</AppText> : null}
-        <Button label={t.welcome.start} onPress={start} disabled={busy || nicknameStatus !== 'free'} />
+        <Button label={t.welcome.start} onPress={start} disabled={busy || !oldEnough || nicknameStatus !== 'free'} />
         <AppText variant="small" color="textMuted">
           {t.welcome.guestHint}
         </AppText>

@@ -17,6 +17,7 @@ import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { ExampleHint } from '@/components/ExampleHint';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
@@ -26,6 +27,7 @@ import { TextField, type TextFieldRef } from '@/components/TextField';
 import { TopicBadge, TopicIcon } from '@/components/TopicBadge';
 import { TopicWheel } from '@/components/TopicWheel';
 import { WORD_BANK } from '@/content/wordBank';
+import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
 import { accountProblem } from '@/domain/account';
 import {
   EXAMPLE_PENALTY_SECONDS,
@@ -38,6 +40,7 @@ import {
   type PlayQuestion,
 } from '@/domain/challenge';
 import { evaluateAnswer } from '@/domain/text';
+import { isKnownWord } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
@@ -81,6 +84,7 @@ export default function ChallengeRoundScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<Result | null>(null);
   const [added, setAdded] = useState<string[]>([]);
+  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
   // The "Example" help of the current question: once used, a right answer doesn't move the word's bars
   const [exampleShown, setExampleShown] = useState(false);
   const show = useDisplayCase();
@@ -158,7 +162,11 @@ export default function ChallengeRoundScreen() {
     sent.current = true;
     (async () => {
       try {
-        const mine = await finishChallengeRound(params.id, n, answers);
+        const { verdicts, ...mine } = await finishChallengeRound(params.id, n, answers, pair.target);
+        // The server's verdicts are the ones that count (it checks the written answers itself)
+        if (verdicts) {
+          setAnswers((current) => current.map((answer, i) => ({ ...answer, correct: verdicts[i] ?? answer.correct })));
+        }
         useActivityStore.getState().markToday();
         playSound('finish');
         let theirs: Result['theirs'] = null;
@@ -178,7 +186,7 @@ export default function ChallengeRoundScreen() {
         setProblem(t.account.problems[accountProblem(error)]);
       }
     })();
-  }, [done, loaded, answers, params.id, n, t]);
+  }, [done, loaded, answers, params.id, n, t, pair.target]);
 
   const answer = (given: string, correct: boolean, pick?: string) => {
     if (!question || flash !== null) return;
@@ -205,13 +213,39 @@ export default function ChallengeRoundScreen() {
 
   const submitText = () => {
     if (!question || !text.trim()) return;
-    answer(text.trim(), evaluateAnswer(text, question.accepted, question.answerLanguage) !== 'wrong');
+    const language = question.answerLanguage;
+    const isRealWord = language ? (word: string) => isKnownWord(word, language) : undefined;
+    answer(text.trim(), evaluateAnswer(text, question.accepted, language, isRealWord) !== 'wrong');
   };
 
   const pick = (choice: number) => {
     if (!question?.options || picked !== null) return;
     setPicked(choice);
     answer(question.options[choice], choice === question.correctIndex, question.optionKeys?.[choice]);
+  };
+
+  /** "Report a problem" at the end of the round: any word of it, the wrong ones first (to the team). */
+  const openRoundReport = () => {
+    if (!loaded) return;
+    const source = loaded.settings.source;
+    setReportItems(
+      questions.map((item, i): ContentItem => {
+        const entry =
+          loaded.settings.words === 'dictionaries'
+            ? undefined
+            : bankEntryOfWord({ sourceLang: source, targetLang: item.answerLanguage, term: item.word.term, meanings: item.word.meanings }, WORD_BANK);
+        return {
+          sourceLang: source,
+          targetLang: item.answerLanguage,
+          term: item.prompt,
+          translation: item.correctText,
+          given: answers[i]?.correct ? undefined : answers[i]?.given?.trim() || undefined,
+          example: item.example,
+          origin: 'challenge',
+          bankId: entry?.id,
+        };
+      })
+    );
   };
 
   const addToVocabulary = (item: PlayQuestion) => {
@@ -339,6 +373,8 @@ export default function ChallengeRoundScreen() {
           </Section>
 
           <Button label={t.challenges.backToChallenge} onPress={() => router.back()} />
+          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} />
         </Screen>
       </>
     );

@@ -32,6 +32,7 @@ import {
 import { LANGUAGES } from '@/domain/languages';
 import { TopicBadge } from '@/components/TopicBadge';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
+import { useBlockUser } from '@/hooks/useBlockUser';
 import { useT, useUiLanguage } from '@/i18n';
 import { photoUrl, removeFriend } from '@/services/account';
 import { fetchFriendProfile } from '@/services/profileStats';
@@ -78,6 +79,8 @@ export default function FriendProfileSheet() {
 
   const today = dayKey();
   const lastDays = profile ? daysSinceTraining(profile.streak, today) : undefined;
+
+  const block = useBlockUser();
 
   const confirmRemove = useCallback(() => {
     Alert.alert(t.friends.removeConfirm(nickname), undefined, [
@@ -242,8 +245,26 @@ export default function FriendProfileSheet() {
           onPress={() => router.push({ pathname: '/challenge/new', params: { friendId: profile.id } })}
         />
       ) : null}
-      {profile ? <Button label={t.friendProfile.remove} tone="danger" onPress={confirmRemove} /> : null}
       <Button label={t.medalSheet.close} tone="secondary" onPress={() => router.back()} />
+      {profile ? <Button label={t.friendProfile.remove} tone="danger" onPress={confirmRemove} /> : null}
+      {profile ? (
+        <View style={styles.safetyRow}>
+          <View style={styles.safetyButton}>
+            <Button
+              label={t.safety.report}
+              tone="danger"
+              onPress={() => router.push({ pathname: '/report/[id]', params: { id: profile.id, nickname } })}
+            />
+          </View>
+          <View style={styles.safetyButton}>
+            <Button
+              label={t.safety.block}
+              tone="danger"
+              onPress={() => block(profile.id, nickname, () => router.back())}
+            />
+          </View>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -317,6 +338,8 @@ function FriendMatches({ profile }: { profile: FriendProfile }) {
 }
 
 const styles = StyleSheet.create({
+  safetyRow: { flexDirection: 'row', gap: spacing.sm },
+  safetyButton: { flex: 1 },
   totals: {
     flexDirection: 'row',
     gap: spacing.sm,

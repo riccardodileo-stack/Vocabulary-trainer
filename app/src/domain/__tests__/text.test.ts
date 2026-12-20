@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { displayCase, editDistance, evaluateAnswer, isAnswerAccepted } from '../text';
+import { areNeighbourKeys, displayCase, editDistance, evaluateAnswer, isAnswerAccepted } from '../text';
 
 describe('evaluateAnswer', () => {
   const accepted = ['batteria', 'pila'];
@@ -36,14 +36,54 @@ describe('evaluateAnswer', () => {
   });
 
   it('marks one wrong letter in a long word as "almost"', () => {
-    expect(evaluateAnswer('batterai', accepted)).toBe('wrong'); // two edits
     expect(evaluateAnswer('baterria', accepted)).toBe('wrong'); // two edits
+    expect(evaluateAnswer('batetira', accepted)).toBe('wrong'); // two edits
     expect(evaluateAnswer('bateria', accepted)).toBe('almost'); // one missing letter
+    expect(evaluateAnswer('batterai', accepted)).toBe('almost'); // two letters swapped
     expect(evaluateAnswer('environmant', ['environment'])).toBe('almost');
+    expect(evaluateAnswer('enviromnent', ['environment'])).toBe('almost');
   });
 
-  it('is strict with short words, where one letter makes another word', () => {
-    expect(evaluateAnswer('cosa', ['casa'])).toBe('wrong');
+  it('forgives two typos in long phrases', () => {
+    expect(evaluateAnswer('frae la spsea', ['fare la spesa'])).toBe('almost');
+    expect(evaluateAnswer('fare la spesa', ['fare la spesa'])).toBe('correct');
+    expect(evaluateAnswer('fare le spese', ['fare la spesa'])).toBe('almost');
+    expect(evaluateAnswer('dare la spina', ['fare la spesa'])).toBe('wrong');
+  });
+
+  it('forgives a missing or extra space or hyphen', () => {
+    expect(evaluateAnswer('icecream', ['ice cream'])).toBe('almost');
+    expect(evaluateAnswer('ice-cream', ['ice cream'])).toBe('almost');
+  });
+
+  it('forgives only slips of the finger in short words', () => {
+    expect(evaluateAnswer('csne', ['cane'])).toBe('almost'); // s is next to a
+    expect(evaluateAnswer('canr', ['cane'])).toBe('almost'); // r is next to e
+    expect(evaluateAnswer('cnae', ['cane'])).toBe('almost'); // two letters swapped
+    expect(evaluateAnswer('caane', ['cane'])).toBe('almost'); // a letter typed twice
+    expect(evaluateAnswer('gato', ['gatto'])).toBe('almost'); // a double letter missed
+    expect(evaluateAnswer('canre', ['cane'])).toBe('almost'); // an extra key next to the right one
+    expect(evaluateAnswer('cosa', ['casa'])).toBe('wrong'); // o is far from a
+    expect(evaluateAnswer('ane', ['cane'])).toBe('wrong');
+    expect(evaluateAnswer('cna', ['can'])).toBe('wrong'); // three letters: no tolerance
+  });
+
+  it('is strict when the typo spells another real word', () => {
+    const italian = (word: string) => ['nano', 'mano', 'tavolo', 'tavola'].includes(word);
+    expect(evaluateAnswer('nano', ['mano'], 'it', italian)).toBe('wrong'); // n is next to m
+    expect(evaluateAnswer('nano', ['mano'], 'it')).toBe('almost'); // without the check
+    expect(evaluateAnswer('tavolo', ['tavola'], 'it', italian)).toBe('wrong');
+    expect(evaluateAnswer('tavolk', ['tavola'], 'it', italian)).toBe('almost');
+  });
+
+  it('knows the neighbouring keys of QWERTY, QWERTZ and AZERTY', () => {
+    expect(areNeighbourKeys('a', 's')).toBe(true);
+    expect(areNeighbourKeys('a', 'q')).toBe(true);
+    expect(areNeighbourKeys('g', 'b')).toBe(true);
+    expect(areNeighbourKeys('t', 'z')).toBe(true); // QWERTZ
+    expect(areNeighbourKeys('a', 'z')).toBe(true);
+    expect(areNeighbourKeys('a', 'o')).toBe(false);
+    expect(areNeighbourKeys('m', 'q')).toBe(false);
   });
 
   it('accepts typographic apostrophes', () => {

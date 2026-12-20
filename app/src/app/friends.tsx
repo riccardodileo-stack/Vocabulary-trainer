@@ -28,6 +28,7 @@ import {
 } from '@/domain/account';
 import { isValidFriendCode, normalizeFriendCode } from '@/domain/profile';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
+import { useBlockUser } from '@/hooks/useBlockUser';
 import { useT } from '@/i18n';
 import {
   fetchFriends,
@@ -39,6 +40,7 @@ import {
   sendFriendRequestByNick,
 } from '@/services/account';
 import { useProfileStore } from '@/store/profileStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { fontSize, fontWeight, iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 import { ProfileSheetHero } from '@/components/ProfileVisuals';
 
@@ -96,6 +98,10 @@ export default function FriendsSheet() {
   const friendsCount = useProfileStore((state) => state.friendsCount);
   const [friendCodeOpen, setFriendCodeOpen] = useState(false);
   const [lists, setLists] = useState<FriendLists>(NO_LISTS);
+  const shareStats = useSettingsStore((state) => state.shareStats);
+  const setShareStats = useSettingsStore((state) => state.setShareStats);
+  const privacyNoteSeen = useSettingsStore((state) => state.privacyNoteSeen);
+  const setPrivacyNoteSeen = useSettingsStore((state) => state.setPrivacyNoteSeen);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   // What's typed in the add field: a nickname (or its beginning) or a friend code
@@ -104,6 +110,8 @@ export default function FriendsSheet() {
   const [searchRound, setSearchRound] = useState(0);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ text: string; good: boolean } | null>(null);
+
+  const block = useBlockUser();
 
   const load = useCallback(async () => {
     try {
@@ -357,12 +365,56 @@ export default function FriendsSheet() {
                     label={t.friends.decline}
                     tone="secondary"
                     size="sm"
-                    onPress={act(() => respondFriendRequest(entry.id, false))}
+                    onPress={() =>
+                      // Declining also offers to block or report (strangers can find you by nick)
+                      Alert.alert(t.safety.requestOptions(entry.nickname), undefined, [
+                        { text: t.safety.decline, onPress: act(() => respondFriendRequest(entry.id, false)) },
+                        { text: t.safety.declineBlock, style: 'destructive', onPress: () => block(entry.id, entry.nickname, load) },
+                        {
+                          text: t.safety.report,
+                          onPress: () => router.push({ pathname: '/report/[id]', params: { id: entry.id, nickname: entry.nickname } }),
+                        },
+                        { text: t.common.cancel, style: 'cancel' },
+                      ])
+                    }
                   />
                 </FriendRow>
               ))}
             </Card>
           </Section>
+        </Appear>
+      ) : null}
+
+      {/* With the first friend, once: sharing is off by default, so ask whether to turn it on
+          (if it was already turned on in Settings, just say what friends see) */}
+      {lists.friends.length > 0 && !privacyNoteSeen ? (
+        <Appear from="down">
+          <Card tone="primary" style={styles.privacyNote}>
+            <AppText>
+              {shareStats
+                ? lists.friends.length === 1
+                  ? t.friends.privacyNoteOne(lists.friends[0].nickname)
+                  : t.friends.privacyNoteMany
+                : t.friends.shareAsk}
+            </AppText>
+            <View style={styles.privacyActions}>
+              {shareStats ? (
+                <Button label={t.friends.privacyNoteOk} size="sm" onPress={setPrivacyNoteSeen} />
+              ) : (
+                <>
+                  <Button
+                    label={t.friends.shareYes}
+                    size="sm"
+                    onPress={() => {
+                      setShareStats(true);
+                      setPrivacyNoteSeen();
+                    }}
+                  />
+                  <Button label={t.friends.shareNo} size="sm" tone="secondary" onPress={setPrivacyNoteSeen} />
+                </>
+              )}
+            </View>
+          </Card>
         </Appear>
       ) : null}
 
@@ -398,6 +450,8 @@ export default function FriendsSheet() {
 }
 
 const styles = StyleSheet.create({
+  privacyNote: { gap: spacing.md },
+  privacyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   container: {
     padding: spacing.lg,
     paddingTop: spacing.xl,

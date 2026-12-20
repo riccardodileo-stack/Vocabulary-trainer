@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { HeaderButton } from '@/components/HeaderButton';
+import { ModerationNotice } from '@/components/ModerationNotice';
 import { TourOverlay } from '@/components/tour/TourOverlay';
 import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
@@ -96,6 +97,7 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       <GestureHandlerRootView style={{ flex: 1 }}>
       <AchievementTracker />
+      <ModerationNotice />
       {/* Back button: just the arrow (otherwise iOS writes the name of the previous route, e.g. "(tabs)") */}
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
         <Stack.Protected guard={!setupDone}>
@@ -195,6 +197,26 @@ export default function RootLayout() {
               presentation: 'formSheet',
               sheetGrabberVisible: true,
               sheetAllowedDetents: [0.75, 1],
+              sheetCornerRadius: 28,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="edit-word/[id]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [1],
+              sheetCornerRadius: 28,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="report/[id]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [1],
               sheetCornerRadius: 28,
               headerShown: false,
             }}

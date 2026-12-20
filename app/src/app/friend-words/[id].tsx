@@ -91,9 +91,19 @@ export default function FriendWordsSheet() {
 
   const header = (
     <View style={styles.header}>
-      <AppText variant="title" accessibilityRole="header" numberOfLines={1}>
-        {t.friendWords.title(params.nickname ?? '')}
-      </AppText>
+      <View style={styles.titleRow}>
+        <AppText variant="title" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+          {t.friendWords.title(params.nickname ?? '')}
+        </AppText>
+        <Button
+          label={t.safety.report}
+          tone="secondary"
+          size="sm"
+          onPress={() =>
+            router.push({ pathname: '/report/[id]', params: { id: params.id, nickname: params.nickname ?? '', reason: 'dictionary' } })
+          }
+        />
+      </View>
       {words ? (
         <>
           <AppText color="textMuted">{t.friendWords.count(words.length)}</AppText>
@@ -170,6 +180,8 @@ export default function FriendWordsSheet() {
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
   header: { gap: spacing.md, marginBottom: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { flex: 1 },
   loading: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
   message: { gap: spacing.md, alignItems: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

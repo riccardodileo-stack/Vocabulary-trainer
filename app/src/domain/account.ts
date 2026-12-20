@@ -90,11 +90,14 @@ export function isFriendRequestResult(value: unknown): value is FriendRequestRes
 export type AccountProblem =
   | 'offline'
   | 'nicknameTaken'
+  | 'nicknameNotAllowed'
   | 'invalidNickname'
   | 'photo'
   | 'invalidEmail'
   | 'wrongCode'
   | 'tooManyAttempts'
+  | 'rateLimited'
+  | 'suspended'
   | 'notSignedIn'
   | 'unknown';
 
@@ -102,6 +105,9 @@ export type AccountProblem =
 export function accountProblem(error: unknown): AccountProblem {
   const text = errorText(error).toLowerCase();
   if (text.includes('nickname_taken')) return 'nicknameTaken';
+  if (text.includes('nickname_not_allowed')) return 'nicknameNotAllowed';
+  if (text.includes('rate_limited')) return 'rateLimited';
+  if (text.includes('banned')) return 'suspended';
   if (text.includes('invalid_nickname')) return 'invalidNickname';
   if (text.includes('invalid_photo') || text.includes('payload too large') || text.includes('mime type')) return 'photo';
   if (text.includes('not_signed_in') || text.includes('no_profile')) return 'notSignedIn';

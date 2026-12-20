@@ -20,6 +20,7 @@ import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { HeaderButton } from '@/components/HeaderButton';
 import { HighlightedText } from '@/components/HighlightedText';
 import { Pill } from '@/components/Pill';
@@ -41,7 +42,10 @@ import {
   type QuizQuestion,
 } from '@/domain/quiz';
 import { evaluateAnswer, type AnswerVerdict } from '@/domain/text';
-import { meaningsToText } from '@/domain/word';
+import { isKnownWord } from '@/domain/topicClassifier';
+import { meaningsToText, type Word } from '@/domain/word';
+import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
+import { WORD_BANK } from '@/content/wordBank';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { useT } from '@/i18n';
 import { playSound, soundsForScreen } from '@/services/sounds';
@@ -107,6 +111,10 @@ export default function QuizScreen() {
   // "Show an example" used on this question: a right answer then doesn't move the word forward
   const [exampleUsed, setExampleUsed] = useState(false);
   const [mistakes, setMistakes] = useState<Mistake[]>([]);
+  // The answer given to the current question and the word's stats before it ("my answer was right")
+  const [given, setGiven] = useState('');
+  const statsBefore = useRef<Word['stats'] | null>(null);
+  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
   const [roundBlockId, setRoundBlockId] = useState(blockId);
   const roundRecorded = useRef(false);
 
@@ -126,7 +134,12 @@ export default function QuizScreen() {
   }, [toRead, index, pair.source]);
 
   const submit = (given: string) => {
-    const result = given.trim() ? evaluateAnswer(given, question.accepted, question.answerLanguage) : 'wrong';
+    const language = question.answerLanguage;
+    setGiven(given);
+    statsBefore.current = question.word.stats;
+    const result = given.trim()
+      ? evaluateAnswer(given, question.accepted, language, language ? (word) => isKnownWord(word, language) : undefined)
+      : 'wrong';
     if (dictation || (exampleUsed && result !== 'wrong')) {
       // Practice (or helped by the example): a training day, the word's box doesn't change
       useActivityStore.getState().markToday();
@@ -138,6 +151,51 @@ export default function QuizScreen() {
     if (result === 'wrong') {
       setMistakes((current) => [...current, { question, given }]);
     }
+  };
+
+  /** What "Report a problem" shows for a question: own words are corrected, the others reported. */
+  const reportItemFor = (asked: QuizQuestion, answer?: string): ContentItem => {
+    const entry = bankEntryOfWord(asked.word, WORD_BANK);
+    return {
+      sourceLang: asked.word.sourceLang,
+      targetLang: asked.word.targetLang,
+      term: asked.word.term,
+      translation: meaningsToText(asked.word),
+      given: answer?.trim() || undefined,
+      example: asked.word.meanings.flatMap((meaning) => meaning.examples)[0],
+      origin: entry ? 'bank' : 'own',
+      bankId: entry?.id,
+      wordId: asked.word.id,
+    };
+  };
+
+  /** Right after an answer: about this word only. */
+  const openReport = () => setReportItems([reportItemFor(question, verdict === 'wrong' ? given : undefined)]);
+
+  /** End of the round: any word of the round, the wrong ones first. */
+  const openRoundReport = () =>
+    setReportItems(questions.map((asked) => reportItemFor(asked, mistakes.find((mistake) => mistake.question === asked)?.given)));
+
+  const editWord = (item: ContentItem) => {
+    setReportItems(null);
+    if (item.wordId) router.push({ pathname: '/edit-word/[id]', params: { id: item.wordId } });
+  };
+
+  /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
+  const acceptAnswer = () => {
+    const { words, updateWord } = useWordStore.getState();
+    const word = words.find((current) => current.id === question.word.id);
+    if (!word || verdict !== 'wrong' || !given.trim()) return;
+    if (!dictation && !exampleUsed && statsBefore.current) {
+      // The wrong answer is undone: stats as before, then a right answer
+      updateWord(word.id, { stats: statsBefore.current });
+      recordAnswer(word.id, true);
+    }
+    if (question.answerLanguage === word.targetLang && !word.meanings.some((meaning) => meaning.text === given.trim())) {
+      updateWord(word.id, { meanings: [...useWordStore.getState().words.find((w) => w.id === word.id)!.meanings, { text: given.trim(), examples: [] }] });
+    }
+    setVerdict('correct');
+    setMistakes((current) => current.filter((mistake) => mistake.question !== question));
   };
 
   const check = () => {
@@ -261,6 +319,8 @@ export default function QuizScreen() {
             onPress={() => startRound(options, blockId)}
           />
           <Button label={t.quiz.done} tone="secondary" onPress={close} />
+          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onEdit={editWord} />
         </Screen>
       </>
     );
@@ -412,9 +472,14 @@ export default function QuizScreen() {
               <Button label={t.quiz.skip} tone="secondary" onPress={() => submit('')} />
             </>
           ) : (
-            <Button label={isLast ? t.quiz.finish : t.quiz.next} onPress={next} />
+            <>
+              <Button label={isLast ? t.quiz.finish : t.quiz.next} onPress={next} />
+              <Button label={t.contentReport.button} size="sm" tone="secondary" onPress={openReport} />
+            </>
           )}
         </View>
+
+        <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onAcceptAnswer={acceptAnswer} onEdit={editWord} />
       </Screen>
     </>
   );

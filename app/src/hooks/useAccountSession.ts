@@ -13,6 +13,7 @@ import { useEffect } from 'react';
 
 import { groupFriends } from '@/domain/account';
 import { createProfile, fetchFriends, fetchMyProfile, uploadProfilePhoto } from '@/services/account';
+import { fetchNotice } from '@/services/safety';
 import { supabase } from '@/services/supabase';
 import { useAccountStore } from '@/store/accountStore';
 import { useChallengeStore } from '@/store/challengeStore';
@@ -77,6 +78,10 @@ async function onSession(session: Session | null) {
       useProfileStore.getState().applyServerProfile(profile, account);
       setStatus('ready');
       refreshFriendCounts();
+      // E.g. "your photo was removed" after a report: shown by ModerationNotice
+      fetchNotice()
+        .then((notice) => useAccountStore.getState().setNotice(notice))
+        .catch(() => undefined);
     } else {
       setStatus('needsProfile');
     }

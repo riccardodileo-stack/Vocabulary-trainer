@@ -16,6 +16,7 @@ import {
   type ChallengeSummary,
   type StoredQuestion,
 } from '@/domain/challenge';
+import type { LanguageCode } from '@/domain/languages';
 import { isTopicId, type TopicId } from '@/domain/topics';
 
 import { supabase } from './supabase';
@@ -76,12 +77,36 @@ export async function startChallengeRound(
 export async function finishChallengeRound(
   id: string,
   n: number,
-  answers: { correct: boolean; given?: string; pick?: string }[]
-): Promise<{ correct: number; timeMs: number }> {
-  const { data, error } = await supabase.rpc('finish_challenge_round', { p_challenge: id, p_n: n, p_answers: answers });
-  if (error) throw error;
-  const result = (data ?? {}) as { correct?: number; time_ms?: number };
-  return { correct: result.correct ?? 0, timeMs: result.time_ms ?? 0 };
+  answers: { correct: boolean; given?: string; pick?: string; example?: boolean }[],
+  native: LanguageCode
+): Promise<{ correct: number; timeMs: number; verdicts: boolean[] | null }> {
+  // Through the Edge Function finish-round: it checks the written answers itself (the app's
+  // verdict is not sent), then saves the round. Its verdicts are the ones that count.
+  const { data, error } = await supabase.functions.invoke('finish-round', {
+    body: {
+      challenge: id,
+      n,
+      native,
+      answers: answers.map(({ given, pick, example }) => ({ given, pick, example })),
+    },
+  });
+  if (error) {
+    let code = 'unavailable';
+    try {
+      const body = (await (error as { context?: Response }).context?.json()) as { error?: string } | undefined;
+      code = body?.error ?? code;
+    } catch {
+      // No answer from the server (offline)
+      code = 'network request failed';
+    }
+    throw new Error(code);
+  }
+  const result = (data ?? {}) as { correct?: number; time_ms?: number; answers?: { correct?: boolean }[] };
+  return {
+    correct: result.correct ?? 0,
+    timeMs: result.time_ms ?? 0,
+    verdicts: Array.isArray(result.answers) ? result.answers.map((answer) => answer?.correct === true) : null,
+  };
 }
 
 /** Withdraws (before the opponent played) or gives up a challenge. */

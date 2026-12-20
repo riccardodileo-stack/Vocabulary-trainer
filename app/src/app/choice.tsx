@@ -15,6 +15,7 @@ import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { HeaderButton } from '@/components/HeaderButton';
 import { Pill } from '@/components/Pill';
 import { ProgressBar } from '@/components/ProgressBar';
@@ -27,7 +28,8 @@ import { quizOptionsFromParams, type QuizParams } from '@/domain/quiz';
 import { reviewBox } from '@/domain/review';
 import { TopicBadge } from '@/components/TopicBadge';
 import { ExampleHint } from '@/components/ExampleHint';
-import { CHOICE_MAX_BOX, meaningsToText } from '@/domain/word';
+import { CHOICE_MAX_BOX, meaningsToText, type Word } from '@/domain/word';
+import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
 import { useT } from '@/i18n';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { speak } from '@/services/speech';
@@ -83,6 +85,9 @@ export default function ChoiceScreen() {
   // "Show an example" used on this question: a right answer then doesn't move the word forward
   const [exampleUsed, setExampleUsed] = useState(false);
   const [mistakes, setMistakes] = useState<Mistake[]>([]);
+  // The word's stats before the answer ("my answer was right" undoes a wrong one)
+  const statsBefore = useRef<Word['stats'] | null>(null);
+  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const question = questions[index] as ChoiceQuestion | undefined;
@@ -136,6 +141,7 @@ export default function ChoiceScreen() {
       setBoxBefore(null);
     } else {
       const current = words.find((word) => word.id === question.word.id) ?? question.word;
+      statsBefore.current = current.stats;
       setBoxBefore({ box: reviewBox(current), half: current.stats.halfStep === true });
       recordChoiceAnswer(question.word.id, correct);
     }
@@ -145,6 +151,63 @@ export default function ChoiceScreen() {
     } else {
       setMistakes((current) => [...current, { question, given: question.options[choice] }]);
     }
+  };
+
+  /** What "Report a problem" shows for a question: own words are corrected, the others reported. */
+  const reportItemFor = (asked: ChoiceQuestion, answer?: string): ContentItem => {
+    const entry = bankEntryOfWord(asked.word, WORD_BANK);
+    return {
+      sourceLang: asked.word.sourceLang,
+      targetLang: asked.word.targetLang,
+      term: asked.word.term,
+      translation: meaningsToText(asked.word),
+      given: answer?.trim() || undefined,
+      example: asked.word.meanings.flatMap((meaning) => meaning.examples)[0],
+      origin: entry ? 'bank' : 'own',
+      bankId: entry?.id,
+      wordId: asked.word.id,
+    };
+  };
+
+  /** Right after an answer: about this word only. */
+  const openReport = () => {
+    if (!question) return;
+    // A right answer moves on by itself: not while the sheet is open
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    const wrong = picked !== null && picked !== question.correctIndex;
+    setReportItems([reportItemFor(question, wrong && picked !== null ? question.options[picked] : undefined)]);
+  };
+
+  /** End of the round: any word of the round, the wrong ones first. */
+  const openRoundReport = () =>
+    setReportItems(questions.map((asked) => reportItemFor(asked, mistakes.find((mistake) => mistake.question === asked)?.given)));
+
+  const editWord = (item: ContentItem) => {
+    setReportItems(null);
+    if (item.wordId) router.push({ pathname: '/edit-word/[id]', params: { id: item.wordId } });
+  };
+
+  /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
+  const acceptAnswer = () => {
+    if (!question || picked === null || picked === question.correctIndex) return;
+    const given = question.options[picked];
+    const { words: all, updateWord } = useWordStore.getState();
+    const word = all.find((current) => current.id === question.word.id);
+    if (!word) return;
+    if (statsBefore.current && !listening) {
+      updateWord(word.id, { stats: statsBefore.current });
+      recordChoiceAnswer(word.id, true);
+      statsBefore.current = null;
+    }
+    if (answerLanguage === word.targetLang && !word.meanings.some((meaning) => meaning.text === given)) {
+      updateWord(word.id, { meanings: [...word.meanings, { text: given, examples: [] }] });
+    }
+    setPicked(question.correctIndex);
+    setBoxBefore(null);
+    setMistakes((current) => current.filter((mistake) => mistake.question !== question));
   };
 
   const startRound = (roundOptions: ChoiceOptions) => {
@@ -237,6 +300,8 @@ export default function ChoiceScreen() {
           ) : null}
           <Button label={t.quiz.again} tone={mistakes.length > 0 ? 'secondary' : 'primary'} onPress={() => startRound(options)} />
           <Button label={t.quiz.done} tone="secondary" onPress={close} />
+          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onEdit={editWord} />
         </Screen>
       </>
     );
@@ -382,8 +447,11 @@ export default function ChoiceScreen() {
             </View>
             {/* A right answer moves on by itself; the button is for those who want to go faster or stop and read */}
             <Button label={isLast ? t.quiz.finish : t.quiz.next} onPress={next} tone={wasRight ? 'secondary' : 'primary'} />
+            <Button label={t.contentReport.button} size="sm" tone="secondary" onPress={openReport} />
           </Appear>
         ) : null}
+
+        <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onAcceptAnswer={acceptAnswer} onEdit={editWord} />
       </Screen>
     </>
   );

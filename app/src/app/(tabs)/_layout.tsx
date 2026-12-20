@@ -5,6 +5,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useT } from '@/i18n';
 import { useChallengeStore } from '@/store/challengeStore';
+import { useProfileStore } from '@/store/profileStore';
 import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
@@ -12,6 +13,8 @@ export default function TabsLayout() {
   const { colors } = useTheme();
   // Challenges waiting for the user: a badge on their tab
   const myTurn = useChallengeStore((state) => state.myTurn);
+  // Friend requests to answer: a badge on the profile tab
+  const requests = useProfileStore((state) => state.incomingRequests);
 
   return (
     <NativeTabs tintColor={colors.primary}>
@@ -40,6 +43,7 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Label>{t.tabs.profile}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} md="person" />
+        {requests > 0 ? <NativeTabs.Trigger.Badge>{String(requests)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
     </NativeTabs>
   );

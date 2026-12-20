@@ -47,7 +47,10 @@ type SettingsState = {
   shareStats: boolean;
   /** Words and translations shown with initial uppercase or lowercase (saved words don't change). */
   letterCase: LetterCase;
+  /** The note "your friends now see…" was read (shown once, with the first friend: app/friends.tsx). */
+  privacyNoteSeen: boolean;
 
+  setPrivacyNoteSeen: () => void;
   setLetterCase: (letterCase: LetterCase) => void;
   setShareStats: (share: boolean) => void;
   setQuizTopics: (topics: TopicId[]) => void;
@@ -93,9 +96,12 @@ export const useSettingsStore = create<SettingsState>()(
       quizCustomCount: QUIZ_CUSTOM_DEFAULT,
       quizTopics: [],
       quizPartsOfSpeech: [],
-      shareStats: true,
+      // Off until the user turns it on (privacy by default, GDPR art. 25): asked with the first friend
+      shareStats: false,
       letterCase: 'upper',
+      privacyNoteSeen: false,
 
+      setPrivacyNoteSeen: () => set({ privacyNoteSeen: true }),
       setLetterCase: (letterCase) => set({ letterCase }),
       setShareStats: (shareStats) => set({ shareStats }),
       setQuizTopics: (quizTopics) => set({ quizTopics }),
@@ -127,8 +133,15 @@ export const useSettingsStore = create<SettingsState>()(
       name: 'settings',
       // New fields with a default (like dailyLevel) need no migration:
       // persist fills them from the initial state above.
-      version: 1,
+      version: 2,
       storage: persistStorage,
+      // v2: sharing with friends was on by default. Now it starts off and the friends page asks
+      // (again) whether to turn it on.
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Record<string, unknown>;
+        if (version < 2) return { ...state, shareStats: false, privacyNoteSeen: false };
+        return state;
+      },
     }
   )
 );

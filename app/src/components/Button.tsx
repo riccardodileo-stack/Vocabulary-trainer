@@ -12,8 +12,9 @@ type ButtonProps = {
    * primary:   the main action of the screen (one per screen if possible)
    * secondary: other actions
    * danger:    destructive actions (delete)
+   * warning:   something to tell us about (Report a problem)
    */
-  tone?: 'primary' | 'secondary' | 'danger';
+  tone?: 'primary' | 'secondary' | 'danger' | 'warning';
   /** 'md' fills the width; 'sm' is compact, sized to its label (for actions inside rows). */
   size?: 'md' | 'sm';
   disabled?: boolean;
@@ -30,6 +31,7 @@ export function Button({ label, onPress, tone = 'primary', size = 'md', disabled
     primary: { backgroundColor: colors.primary, color: 'onPrimary' as const },
     secondary: { backgroundColor: colors.primarySoft, color: 'primaryStrong' as const },
     danger: { backgroundColor: colors.dangerSoft, color: 'danger' as const },
+    warning: { backgroundColor: colors.warningSoft, color: 'warning' as const },
   }[tone];
 
   return (
