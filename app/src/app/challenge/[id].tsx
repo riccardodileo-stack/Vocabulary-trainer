@@ -33,6 +33,7 @@ import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
 import { withExamples } from '@/services/challengeExamples';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { useChallengeStore } from '@/store/challengeStore';
 import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
@@ -251,6 +252,7 @@ export default function ChallengeScreen() {
           <Button label={t.challenges.rematch} tone="secondary" onPress={() => router.push({ pathname: '/challenge/new', params: { friendId: challenge.opponent.id } })} />
         )}
       </Screen>
+      <LoadingOverlay visible={busy} label={t.challenges.preparingRound} />
     </>
   );
 }

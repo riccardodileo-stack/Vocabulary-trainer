@@ -13,7 +13,7 @@
 //         and has to be written; it is practice, so the words' boxes don't change.
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -31,6 +31,8 @@ import { Section } from '@/components/Section';
 import { TextField, type TextFieldRef } from '@/components/TextField';
 import { splitExample } from '@/domain/highlight';
 import { ExampleHint } from '@/components/ExampleHint';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
 import { loadExample } from '@/services/exampleHint';
 import { TopicBadge } from '@/components/TopicBadge';
 import {
@@ -105,6 +107,10 @@ export default function QuizScreen() {
   // The questions are chosen once per round, so stats updates don't reshuffle them
   const build = (roundOptions: QuizOptions) => (dictation ? buildDictation(words, roundOptions) : buildQuiz(words, roundOptions));
   const [questions, setQuestions] = useState(() => build(options));
+  // Our example sentences of the built-in words of the round: asked for once at the start and
+  // waited for 3 s at most (services/bankExamples.ts), then the round starts anyway
+  const bankIds = useMemo(() => (dictation ? [] : bankIdsOfWords(questions.map((item) => item.word))), [questions, dictation]);
+  const examplesReady = useBankExamplesReady(bankIds, [options.direction === 'forward' ? pair.source : pair.target]);
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
@@ -337,6 +343,7 @@ export default function QuizScreen() {
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
       />
+      <LoadingOverlay visible={!examplesReady} label={t.exampleHint.preparing} />
 
       <Screen
         automaticallyAdjustKeyboardInsets={false}

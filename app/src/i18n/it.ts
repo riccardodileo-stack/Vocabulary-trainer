@@ -276,6 +276,8 @@ export const it: Translations = {
     done: 'Fine',
   },
   challenges: {
+    preparing: 'Preparo la sfida…',
+    preparingRound: 'Preparo il round…',
     showExample: 'Mostra un esempio',
     roundCount: 'Numero di round',
     roundCountHint: (rounds: number, toWin: number) => (rounds === 1 ? 'Un solo round: chi lo vince vince la sfida.' : `Al meglio dei ${rounds}: vince chi arriva per primo a ${toWin} round.`),
@@ -573,6 +575,7 @@ export const it: Translations = {
     none: 'Nessun esempio trovato per questa parola.',
     training: 'Se lo usi, una risposta giusta non fa avanzare la parola.',
     trainingUsed: 'Esempio usato: una risposta giusta non fa avanzare la parola.',
+    preparing: 'Preparo le frasi d’esempio…',
   },
   legal: {
     sectionTitle: 'Informazioni',

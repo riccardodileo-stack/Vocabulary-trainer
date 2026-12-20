@@ -8,7 +8,7 @@
 // Like the quiz it lives in the root stack, above the tabs, so closing it goes back to Train.
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -28,6 +28,8 @@ import { quizOptionsFromParams, type QuizParams } from '@/domain/quiz';
 import { reviewBox } from '@/domain/review';
 import { TopicBadge } from '@/components/TopicBadge';
 import { ExampleHint } from '@/components/ExampleHint';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
 import { CHOICE_MAX_BOX, meaningsToText, type Word } from '@/domain/word';
 import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
 import { useT } from '@/i18n';
@@ -77,6 +79,10 @@ export default function ChoiceScreen() {
     );
 
   const [questions, setQuestions] = useState(() => build(options));
+  // Our example sentences of the built-in words of the round: asked for once at the start and
+  // waited for 3 s at most (services/bankExamples.ts), then the round starts anyway
+  const bankIds = useMemo(() => (bankIdsOfWords(questions.map((item) => item.word))), [questions]);
+  const examplesReady = useBankExamplesReady(bankIds, [options.direction === 'forward' ? pair.source : pair.target]);
   const [index, setIndex] = useState(0);
   /** Index of the answer tapped, or null while the question is open. */
   const [picked, setPicked] = useState<number | null>(null);
@@ -329,6 +335,7 @@ export default function ChoiceScreen() {
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
       />
+      <LoadingOverlay visible={!examplesReady} label={t.exampleHint.preparing} />
 
       <Screen>
         <ProgressBar

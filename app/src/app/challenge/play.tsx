@@ -271,7 +271,8 @@ export default function ChallengeRoundScreen() {
     return (
       <>
         <Stack.Screen options={{ title, headerLargeTitle: false }} />
-        <Screen>
+        {/* The wheel page doesn't scroll: everything stays still while it spins */}
+        <Screen scrollEnabled={false} bounces={false}>
           <AppText variant="title" style={styles.centered} accessibilityRole="header">
             {t.challenges.drawTitle}
           </AppText>

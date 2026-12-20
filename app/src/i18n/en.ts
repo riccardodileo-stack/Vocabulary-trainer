@@ -275,6 +275,8 @@ export const en = {
     done: 'Done',
   },
   challenges: {
+    preparing: 'Getting the challenge ready…',
+    preparingRound: 'Getting the round ready…',
     showExample: 'Show an example',
     roundCount: 'Number of rounds',
     roundCountHint: (rounds: number, toWin: number) => (rounds === 1 ? 'One round only: whoever wins it wins the challenge.' : `Best of ${rounds}: the first to win ${toWin} rounds wins.`),
@@ -572,6 +574,7 @@ export const en = {
     none: 'No example found for this word.',
     training: "If you use it, a right answer doesn't move the word forward.",
     trainingUsed: "Example used: a right answer doesn't move the word forward.",
+    preparing: 'Getting the example sentences ready…',
   },
   legal: {
     sectionTitle: 'About',

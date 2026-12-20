@@ -48,6 +48,7 @@ import { fetchFriends } from '@/services/account';
 import { createChallenge } from '@/services/challenges';
 import { fetchFriendProfile } from '@/services/profileStats';
 import { withExamples } from '@/services/challengeExamples';
+import { LoadingOverlay } from '@/components/LoadingOverlay';
 import { useChallengeStore } from '@/store/challengeStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
@@ -298,6 +299,7 @@ export default function NewChallengeScreen() {
           disabled={!friend || sending || !canStart}
         />
       </Screen>
+      <LoadingOverlay visible={sending} label={t.challenges.preparing} />
     </>
   );
 }
