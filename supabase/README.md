@@ -108,6 +108,31 @@ Le sfide scadute vengono chiuse da `challenge_expire` ogni volta che uno dei due
 
 `functions/apri/index.ts`: il **link per i tester**, `https://siwureexhbcmfznposll.supabase.co/functions/v1/apri`. Risponde con un reindirizzamento (302) all'indirizzo `exp://u.expo.dev/<projectId>?runtime-version=exposdk%3A58.0.0&channel-name=tester`: il telefono chiede di aprirlo in Expo Go e parte l'ultima versione pubblicata sul canale `tester`. Serve perché l'indirizzo `exp://` non è cliccabile in chat, mail e documenti e Safari non lo apre se incollato; questo invece è un link normale. È **pubblico** (pubblicato senza controllo del JWT, `--no-verify-jwt`): non contiene nulla di riservato e Expo Go chiede comunque di far parte dell'organizzazione. Se cambia la versione dell'SDK (`runtimeVersion` in `app.json`) o il canale, va aggiornata la costante qui.
 
+### `finish-round` (risposte scritte delle sfide controllate qui)
+
+`functions/finish-round/index.ts`: l'app chiude un round chiamando questa funzione con `{ challenge, n, native, answers: [{ given, pick, example }] }`. La funzione legge le domande salvate sul server e giudica le **risposte scritte** con lo stesso controllo tollerante dell'app (accenti, articoli, errori di battitura, parole vere), poi salva il round con `finish_challenge_round_as` (solo service role; la scelta multipla la controlla il database come prima). Risponde `{ ok, correct, time_ms, answers }`: i verdetti del server sono quelli che contano. Prima il telefono diceva se una risposta scritta era giusta e un'app modificata poteva barare.
+
+Il controllo usa **copie** di file dell'app in `functions/_shared/app/` (`text.ts`, `wordBank.ts`, `topicModel.ts`, più `knownWords.ts` e `types.ts`). **Se nell'app cambiano `src/domain/text.ts`, `src/content/wordBank.ts` o `src/content/topicModel.ts`, vanno ricopiati qui** (cambiando solo gli `import` con `./types.ts`) e la funzione va ripubblicata (`npx supabase functions deploy finish-round`).
+
+**Da fare dopo l'aggiornamento dei tester**: la vecchia `finish_challenge_round` (dove il verdetto delle risposte scritte lo dava l'app) funziona ancora, per le versioni vecchie dell'app. Quando tutti hanno la versione nuova va spenta con una nuova migration:
+
+```sql
+create or replace function public.finish_challenge_round(p_challenge uuid, p_n integer, p_answers jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  raise exception 'app_update_required';
+end;
+$$;
+```
+
+### `cleanup` (pulizia ogni notte)
+
+`functions/cleanup/index.ts`, chiamata alle 03:17 UTC da `pg_cron` (`migrations/20261220210000_cleanup.sql`) con il segreto `CLEANUP_SECRET` (in *Edge Functions → Secrets* e in *Vault* come `cleanup_secret`: stesso valore, generato a caso, mai scritto da nessuna parte). È pubblica ma senza segreto risponde 401. Fa due cose:
+1. `cleanup_guests()`: elimina gli **account ospite inattivi da più di un mese** (ultimo accesso o ultimo rinnovo della sessione, cioè ogni apertura dell'app) con tutti i loro dati; i feedback restano anonimi.
+2. `orphan_files()`: cancella da Storage i file a cui non punta più nessuno, più vecchi di un giorno: foto profilo sostituite, tolte dal team o di account eliminati (`avatars`), screenshot di feedback anonimizzati (`feedback`).
+
+Risultato nei log della funzione (`cleanup: N guests, M files`) e in `net._http_response`. Per cambiare l'orario: `select cron.alter_job((select jobid from cron.job where jobname = 'nightly-cleanup'), schedule := '…');`.
+
 ### Login
 
 - **Ospiti**: *anonymous sign-ins* attivi (online e in `config.toml`). Un ospite che si registra con la mail resta lo stesso utente (stesso id).
@@ -164,13 +189,15 @@ deno test supabase/functions/classify-meaning/classify.test.ts
 
 ## Pubblicare sul progetto online
 
-Stato attuale (20/12/2026): tutte le migrations applicate (fino a `20261220190000_content_reports.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta, cancellazione completa dell'account, blocco e segnalazione degli utenti, filtro dei nick offensivi, limiti contro l'abuso e sospensione per le foto, segnalazione dei contenuti sbagliati; provate online con due utenti di prova, poi cancellati), ospiti attivi (al massimo 10 nuovi all'ora per indirizzo IP), `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `feedback-mail` pubblicata (v6, 20/12/2026, anche per le segnalazioni di utenti e contenuti; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
+Stato attuale (20/12/2026): tutte le migrations applicate (fino a `20261220210000_cleanup.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta, cancellazione completa dell'account, blocco e segnalazione degli utenti, filtro dei nick offensivi, limiti contro l'abuso e sospensione per le foto, segnalazione dei contenuti sbagliati, risposte scritte delle sfide controllate sul server, pulizia notturna; provate online con due utenti di prova, poi cancellati), ospiti attivi (al massimo 10 nuovi all'ora per indirizzo IP), `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `finish-round` e `cleanup` pubblicate (v1, 20/12/2026; `cleanup` pubblica, con il suo segreto), `feedback-mail` pubblicata (v6, 20/12/2026, anche per le segnalazioni di utenti e contenuti; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
 
 ```powershell
 npx supabase db push                                  # applica le nuove migrations al database online
 npx supabase functions deploy classify-meaning        # senza Docker: aggiungi --use-api
 npx supabase functions deploy feedback-mail
 npx supabase functions deploy apri --no-verify-jwt
+npx supabase functions deploy finish-round
+npx supabase functions deploy cleanup --no-verify-jwt
 ```
 `seed.sql` online **non** viene caricato.
 
@@ -193,7 +220,7 @@ Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 
 - **Tabelle**: RLS attiva su tutte; le uniche regole permettono di **leggere** (il proprio profilo e quello di amici e richieste, le amicizie proprie, la propria serie e quella degli amici che non la nascondono, `meaning_topics` a tutti). Nessuno scrive direttamente: tutte le scritture passano dalle funzioni `security definer` con `search_path = ''`, che controllano chi chiama (`auth.uid()`). Le funzioni interne (`challenge_award`, `challenge_expire`, `challenge_refill`, `challenge_refund`, `new_friend_code`, `valid_photo_path`) non sono chiamabili da fuori, così come `hit_rate_limit`, `is_suspended` e le funzioni `admin_*`; senza login solo `nickname_available` e `nickname_status`. Controllato online il 20/12/2026: RLS attiva su tutte le 14 tabelle, nessuna funzione `security definer` senza `search_path`.
 - **Foto**: bucket `avatars` con lettura pubblica (si trova solo conoscendo il percorso), scrittura solo nella propria cartella, max 1 MB, solo JPEG/PNG/WebP.
-- **Sfide**: le risposte a scelta multipla le controlla il server (`pick`, migrazione `20261201150000_security.sql`), le scritte restano giudicate dall'app; un round più veloce di 0,5 s a domanda viene rifiutato (`too_fast`).
+- **Sfide**: le risposte a scelta multipla le controlla il database (`pick`), le scritte la funzione `finish-round` con il controllo dell'app; un round più veloce di 0,5 s a domanda viene rifiutato (`too_fast`).
 - **Richieste di amicizia**: max 50 mandate in attesa per utente e max 100 ricevute in attesa per utente (contro i flood da tanti account ospite).
 - **Limiti per utente** (`rate_events`): vedi sopra. **Moderazione**: segnalazioni, blocchi, nick vietati, foto tolte con sospensione al secondo avviso (sezione *Moderazione*).
 - **Login**: codice di 6 cifre valido 15 minuti, limiti di Supabase per IP (10 ospiti/ora, 30 mail/ora per tutto il progetto, 30 verifiche); password non usate (minimo 8 caratteri e riautenticazione per cambiarla, nel caso).
@@ -202,10 +229,10 @@ Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 **Da fare prima della pubblicazione**
 1. Togliere `set_challenge_unlimited` e la colonna `unlimited` (debug) e la sezione Debug dell'app.
 2. Attivare il **CAPTCHA** (Turnstile) per tutti gli accessi: serve anche un pezzo nell'app. Rimandato: come farlo è nel documento "cose da fare prima del lancio".
-3. Correggere sul server anche le risposte scritte (portando lì il controllo tollerante e le traduzioni della lista integrata), prima delle sfide con sconosciuti.
+3. Fatto il 20/12/2026 (`finish-round`): resta da spegnere la vecchia `finish_challenge_round` quando tutti i tester hanno aggiornato l'app (vedi sopra).
 4. Servizio di posta con un dominio vostro al posto di Gmail; impostare `site_url` (ora `localhost`) sul dominio.
 5. Controllo automatico delle foto (Sightengine o OpenAI moderation): rimandato, per ora le foto si tolgono dopo una segnalazione.
-6. Quando un account viene cancellato, la foto la cancella l'app prima di chiamare `delete_my_account`: se l'app si chiude a metà la foto resta nel bucket. Si può aggiungere una pulizia periodica.
+6. Fatto il 20/12/2026: le foto rimaste nel bucket le cancella la pulizia notturna (`cleanup`).
 
 ## Regole
 
