@@ -12,7 +12,6 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ChallengeSymbol, PlayerAvatar, settingsSummary, statusLine, TokenRow } from '@/components/ChallengeParts';
 import { Pill } from '@/components/Pill';
-import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { TourTarget } from '@/components/tour/TourTarget';
@@ -20,7 +19,7 @@ import { canStartChallenge, MAX_TOKENS, timeUntil, WINS_PER_SAVE, type Challenge
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT, useUiLanguage } from '@/i18n';
 import { useChallengeStore } from '@/store/challengeStore';
-import { spacing } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 function ChallengeRow({ challenge }: { challenge: ChallengeSummary }) {
   const t = useT();
@@ -55,6 +54,7 @@ const HISTORY_LIMIT = 10;
 
 export default function ChallengesScreen() {
   const t = useT();
+  const { colors } = useTheme();
   const language = useUiLanguage();
   const { wins, losses, saveCounter, nextSaveAt, tokens, nextTokenAt, unlimited } = useChallengeStore();
   const [list, setList] = useState<ChallengeSummary[] | null>(null);
@@ -86,24 +86,61 @@ export default function ChallengesScreen() {
 
       <Screen tab="/challenges">
         <TourTarget id="challenges.rewards" style={styles.tourGroup}>
-        <Card style={styles.rewards}>
-          <View style={styles.rewardsRow}>
-            <AppText variant="bodyBold" style={styles.flex}>
-              {t.challenges.record(wins, losses)}
-            </AppText>
-            <View style={styles.saves}>
-              <ChallengeSymbol name="save" color={saveCounter >= WINS_PER_SAVE ? 'primaryStrong' : 'textMuted'} />
-              <AppText variant="small" color="textMuted">
-                {saveCounter}/{WINS_PER_SAVE}
+        <Card style={styles.recordCard}>
+          <View
+            accessible
+            accessibilityLabel={t.challenges.record(wins, losses)}
+            style={[styles.scoreboard, { backgroundColor: colors.homeReviewSurface }]}>
+            <View
+              pointerEvents="none"
+              style={[styles.scoreboardRing, { borderColor: colors.homeReviewStroke }]}
+            />
+
+            <View style={[styles.scoreTile, { backgroundColor: colors.homeReviewFill }]}>
+              <ChallengeSymbol name="trophy" size={26} color="homeReviewTint" />
+              <AppText variant="display" color="homeReviewTint">{wins}</AppText>
+              <AppText variant="caption" color="homeReviewText" style={styles.scoreLabel}>
+                {t.challenges.winsLabel}
+              </AppText>
+            </View>
+
+            <View style={[styles.scoreTile, { borderColor: colors.homeReviewStroke }]}>
+              <ChallengeSymbol name="wrong" size={26} color="homeReviewMuted" />
+              <AppText variant="display" color="homeReviewText">{losses}</AppText>
+              <AppText variant="caption" color="homeReviewMuted" style={styles.scoreLabel}>
+                {t.challenges.lossesLabel}
               </AppText>
             </View>
           </View>
-          <ProgressBar progress={saveCounter / WINS_PER_SAVE} size="sm" accessibilityLabel={t.challenges.saveProgress(saveCounter)} />
-          <AppText variant="small" color="textMuted">
-            {waitSave && saveCounter >= WINS_PER_SAVE
-              ? t.challenges.saveWaiting(new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long' }).format(waitSave))
-              : t.challenges.saveHint}
-          </AppText>
+
+          <View style={styles.rewardDetails}>
+            <View style={styles.rewardsRow}>
+              <View style={[styles.saveBadge, { backgroundColor: colors.primarySoft }]}>
+                <ChallengeSymbol name="save" color="primaryStrong" />
+              </View>
+              <AppText variant="bodyBold" style={styles.flex}>{t.challenges.nextSaveLabel}</AppText>
+              <AppText variant="bodyBold" color="primaryStrong">{saveCounter}/{WINS_PER_SAVE}</AppText>
+            </View>
+
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={t.challenges.saveProgress(saveCounter)}
+              style={styles.saveSteps}>
+              {Array.from({ length: WINS_PER_SAVE }, (_, index) => (
+                <View
+                  key={index}
+                  style={[styles.saveStep, { backgroundColor: index < saveCounter ? colors.accent : colors.track }]}
+                />
+              ))}
+            </View>
+
+            <AppText variant="small" color="textMuted">
+              {waitSave && saveCounter >= WINS_PER_SAVE
+                ? t.challenges.saveWaiting(new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long' }).format(waitSave))
+                : t.challenges.saveHint}
+            </AppText>
+          </View>
         </Card>
 
         <Card style={styles.rewards} accessible accessibilityLabel={`${t.challenges.tokensAccessibility(tokens, MAX_TOKENS)}. ${t.challenges.tokensHint}`}>
@@ -196,5 +233,38 @@ const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   disabled: { opacity: 0.6 },
-  saves: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  recordCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  scoreboard: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    padding: spacing.md,
+    overflow: 'hidden',
+  },
+  scoreboardRing: {
+    position: 'absolute',
+    width: 248,
+    height: 248,
+    borderRadius: radius.pill,
+    borderWidth: 18,
+    top: -144,
+    right: -40,
+    opacity: 0.45,
+  },
+  scoreTile: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.md,
+    gap: spacing.xs,
+  },
+  scoreLabel: { textTransform: 'uppercase', letterSpacing: 0.8, textAlign: 'center' },
+  rewardDetails: { padding: spacing.lg, gap: spacing.sm },
+  saveBadge: { padding: spacing.sm, borderRadius: radius.sm },
+  saveSteps: { flexDirection: 'row', gap: spacing.xs },
+  saveStep: { flex: 1, height: 6, borderRadius: radius.pill },
 });
