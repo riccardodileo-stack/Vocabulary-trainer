@@ -3,6 +3,7 @@
 //   POST /functions/v1/feedback-mail   (with the user's session)
 //   { "id": "<id given by submit_feedback>" }   a feedback
 //   { "report": "<id given by report_user>" }   a report (nickname, photo, dictionary, behaviour)
+//   { "content": "<id given by report_content>" } wrong content in a quiz (translation, example…)
 //   → { "ok": true } | { "ok": false, "error": "..." }
 //
 // The app calls it right after submit_feedback. The feedback is already saved: if the mail
@@ -81,6 +82,40 @@ Deno.serve(async (req) => {
       return reply({ ok: false, error: 'mail_failed' }, 502);
     }
     await supabase.from('reports').update({ mailed_at: new Date().toISOString() }).eq('id', report.id);
+    return reply({ ok: true });
+  }
+
+  // Wrong content in a quiz: the team fixes the built-in list (or the data of the challenges)
+  if (typeof body?.content === 'string') {
+    const { data: item } = await supabase.from('content_reports').select('*').eq('id', body.content).maybeSingle();
+    if (!item || item.reporter !== auth.user.id) return reply({ ok: false, error: 'not_found' }, 404);
+    if (item.mailed_at) return reply({ ok: true, already: true });
+    if (!user || !pass) return reply({ ok: false, error: 'not_configured' }, 503);
+    const reasons: Record<string, string> = {
+      translation: 'Traduzione sbagliata',
+      my_answer: 'La mia risposta era giusta',
+      example: "Frase d'esempio sbagliata",
+      spelling: 'Errore di scrittura',
+    };
+    const origins: Record<string, string> = { bank: 'lista integrata', challenge: 'sfida' };
+    const reason = reasons[item.reason] ?? item.reason;
+    const html = `
+      <p><b>${escapeHtml(reason)}</b> · ${escapeHtml(origins[item.origin] ?? item.origin)}${item.bank_id ? ` (id <code>${escapeHtml(item.bank_id)}</code>)` : ''}</p>
+      <p>${escapeHtml(item.source_lang)} → ${escapeHtml(item.target_lang)}: <b>${escapeHtml(item.term)}</b>${item.translation ? ` → ${escapeHtml(item.translation)}` : ''}</p>
+      ${block('Risposta data', item.given)}
+      ${block('Esempio mostrato', item.example)}
+      ${block('Dettagli', item.details)}
+      <p style="color:#888;font-size:12px;margin-top:24px">
+        Le parole della lista integrata sono in app/src/content/wordBank.ts. Gestire in Table Editor → content_reports
+        (status open → fixed o rejected).<br>${item.created_at} · id ${item.id}
+      </p>`;
+    try {
+      await send(`Contenuto: ${reason} — ${item.term} (${item.source_lang}→${item.target_lang})`, html);
+    } catch (error) {
+      console.error('send content mail', error);
+      return reply({ ok: false, error: 'mail_failed' }, 502);
+    }
+    await supabase.from('content_reports').update({ mailed_at: new Date().toISOString() }).eq('id', item.id);
     return reply({ ok: true });
   }
 
