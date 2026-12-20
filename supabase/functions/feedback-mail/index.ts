@@ -1,7 +1,8 @@
-// feedback-mail: mails a new feedback to the team, once.
+// feedback-mail: mails a new feedback, or a new report about a user, to the team, once.
 //
 //   POST /functions/v1/feedback-mail   (with the user's session)
-//   { "id": "<id given by submit_feedback>" }
+//   { "id": "<id given by submit_feedback>" }   a feedback
+//   { "report": "<id given by report_user>" }   a report (nickname, photo, dictionary, behaviour)
 //   → { "ok": true } | { "ok": false, "error": "..." }
 //
 // The app calls it right after submit_feedback. The feedback is already saved: if the mail
@@ -48,13 +49,46 @@ Deno.serve(async (req) => {
   if (!auth?.user) return reply({ ok: false, error: 'not_signed_in' }, 401);
 
   const body = await req.json().catch(() => null);
+
+  const user = Deno.env.get('SMTP_USER');
+  const pass = Deno.env.get('SMTP_PASS');
+  const send = async (subject: string, html: string) => {
+    const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
+    await transport.sendMail({ from: `Echo feedback <${user}>`, to: Deno.env.get('FEEDBACK_TO') || user, subject, html });
+  };
+
+  // A report: the team must look at it soon (the stores ask for an answer within a day)
+  if (typeof body?.report === 'string') {
+    const { data: report } = await supabase.from('reports').select('*').eq('id', body.report).maybeSingle();
+    if (!report || report.reporter !== auth.user.id) return reply({ ok: false, error: 'not_found' }, 404);
+    if (report.mailed_at) return reply({ ok: true, already: true });
+    if (!user || !pass) return reply({ ok: false, error: 'not_configured' }, 503);
+    const { data: by } = await supabase.from('profiles').select('nickname').eq('id', report.reporter).maybeSingle();
+    const reasons: Record<string, string> = { nickname: 'Nick', photo: 'Foto', dictionary: 'Dizionario', behaviour: 'Comportamento', other: 'Altro' };
+    const html = `
+      <p><b>Segnalazione: ${escapeHtml(reasons[report.reason] ?? report.reason)}</b></p>
+      <p>Segnalato: <b>@${escapeHtml(report.reported_nickname ?? '?')}</b> (id ${report.reported})<br>
+      Da: @${escapeHtml(by?.nickname ?? '?')}</p>
+      ${block('Dettagli', report.details)}
+      <p style="color:#888;font-size:12px;margin-top:24px">
+        Da gestire in Table Editor → reports (status open → closed). Per rimuovere un contenuto: cambiare il nick,
+        togliere la foto o eliminare l'utente da Authentication → Users.<br>${report.created_at} · id ${report.id}
+      </p>`;
+    try {
+      await send(`Segnalazione: @${report.reported_nickname ?? '?'} (${reasons[report.reason] ?? report.reason})`, html);
+    } catch (error) {
+      console.error('send report mail', error);
+      return reply({ ok: false, error: 'mail_failed' }, 502);
+    }
+    await supabase.from('reports').update({ mailed_at: new Date().toISOString() }).eq('id', report.id);
+    return reply({ ok: true });
+  }
+
   const id = typeof body?.id === 'string' ? body.id : '';
   const { data: row } = await supabase.from('feedback').select('*').eq('id', id).maybeSingle();
   if (!row || row.user_id !== auth.user.id) return reply({ ok: false, error: 'not_found' }, 404);
   if (row.mailed_at) return reply({ ok: true, already: true });
 
-  const user = Deno.env.get('SMTP_USER');
-  const pass = Deno.env.get('SMTP_PASS');
   if (!user || !pass) return reply({ ok: false, error: 'not_configured' }, 503);
 
   let screenshot = '';
@@ -77,13 +111,7 @@ Deno.serve(async (req) => {
     </p>`;
 
   try {
-    const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
-    await transport.sendMail({
-      from: `Echo feedback <${user}>`,
-      to: Deno.env.get('FEEDBACK_TO') || user,
-      subject: `Feedback ${stars} da ${who}`,
-      html,
-    });
+    await send(`Feedback ${stars} da ${who}`, html);
   } catch (error) {
     console.error('send feedback mail', error);
     return reply({ ok: false, error: 'mail_failed' }, 502);
