@@ -236,6 +236,19 @@ type PieceResult = {
 
 const NO_SCORES = TOPIC_IDS.map(() => 0);
 
+/**
+ * True if the word is among the most used words of the language (the model's lexicon and its
+ * list of known words). Used to tell a typo from another real word ("nano" for "mano").
+ */
+export function isKnownWord(text: string, language: LanguageCode): boolean {
+  const folded = foldForModel(text.trim().toLowerCase());
+  if (folded.length < 2) {
+    return false;
+  }
+  const { lexicon, known } = loadModel();
+  return lexicon.has(`${language}:${folded}`) || known.has(fnv1a(`K:${language}:${folded}`) & 0xffffff);
+}
+
 /** Topics of one word or phrase: lexicon first, the student network for unknown words. */
 function pieceResult(text: string, language: LanguageCode): PieceResult {
   const folded = foldForModel(stripLeadingWord(text.trim().toLowerCase(), language));

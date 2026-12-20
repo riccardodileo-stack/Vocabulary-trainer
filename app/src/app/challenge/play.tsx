@@ -38,6 +38,7 @@ import {
   type PlayQuestion,
 } from '@/domain/challenge';
 import { evaluateAnswer } from '@/domain/text';
+import { isKnownWord } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
@@ -205,7 +206,9 @@ export default function ChallengeRoundScreen() {
 
   const submitText = () => {
     if (!question || !text.trim()) return;
-    answer(text.trim(), evaluateAnswer(text, question.accepted, question.answerLanguage) !== 'wrong');
+    const language = question.answerLanguage;
+    const isRealWord = language ? (word: string) => isKnownWord(word, language) : undefined;
+    answer(text.trim(), evaluateAnswer(text, question.accepted, language, isRealWord) !== 'wrong');
   };
 
   const pick = (choice: number) => {

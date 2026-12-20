@@ -41,6 +41,7 @@ import {
   type QuizQuestion,
 } from '@/domain/quiz';
 import { evaluateAnswer, type AnswerVerdict } from '@/domain/text';
+import { isKnownWord } from '@/domain/topicClassifier';
 import { meaningsToText } from '@/domain/word';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { useT } from '@/i18n';
@@ -126,7 +127,10 @@ export default function QuizScreen() {
   }, [toRead, index, pair.source]);
 
   const submit = (given: string) => {
-    const result = given.trim() ? evaluateAnswer(given, question.accepted, question.answerLanguage) : 'wrong';
+    const language = question.answerLanguage;
+    const result = given.trim()
+      ? evaluateAnswer(given, question.accepted, language, language ? (word) => isKnownWord(word, language) : undefined)
+      : 'wrong';
     if (dictation || (exampleUsed && result !== 'wrong')) {
       // Practice (or helped by the example): a training day, the word's box doesn't change
       useActivityStore.getState().markToday();

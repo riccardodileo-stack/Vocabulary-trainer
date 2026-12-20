@@ -357,10 +357,15 @@ File: `src/domain/text.ts` → `evaluateAnswer(risposta, accettate, lingua)` res
 4. Per ogni risposta:
    - uguale a una accettata → **correct**
    - uguale togliendo gli accenti ("citta" per "città") → **almost**
-   - parola di **almeno 6 lettere** con **una sola** lettera diversa, mancante o in più ("bateria") → **almost**
+   - uguale togliendo spazi e trattini ("icecream", "ice-cream" per "ice cream") → **almost**
+   - con un **errore di battitura** (`isForgivenTypo`, la lunghezza che conta è quella della risposta giusta) → **almost**:
+     - **12 caratteri o più** (parole lunghe, espressioni): fino a **2** errori ("frae la spsea");
+     - **6–11**: **un** errore qualsiasi: lettera sbagliata, mancante, in più, o due lettere scambiate ("bateria", "batterai");
+     - **4–5**: solo un **errore di dito** (`isKeySlip`): un tasto **vicino** a quello giusto ("csne", "canr"), due lettere scambiate ("cnae"), una lettera ripetuta o una doppia mancata ("caane", "gato"), un tasto vicino in più ("canre"). I tasti vicini sono quelli delle tastiere QWERTY, QWERTZ e AZERTY insieme (`areNeighbourKeys`), perché la tastiera dipende dal telefono e non dalla lingua della risposta;
+     - **3 lettere o meno**: nessuna tolleranza.
    - altrimenti → **wrong**
 
-   Sotto le 6 lettere si è severi: "casa"/"cosa" sono parole diverse.
+   Un errore non è mai perdonato (tranne il caso dei 2 errori nelle espressioni lunghe) se scrive **un'altra parola vera** della lingua della risposta: "nano" per "mano", "tavolo" per "tavola". Le parole vere sono le ~15.000 più usate per lingua del modello delle categorie (`isKnownWord` in `domain/topicClassifier.ts`), passate a `evaluateAnswer` dal quiz e dalle sfide. "casa"/"cosa" resta sbagliato anche perché *o* è lontana da *a*.
 5. "Almost" **conta come giusta** per le statistiche, ma il quiz mostra *"Quasi! Attenzione a come si scrive: …"*.
 
 ## 6. Serie di giorni 🔥
