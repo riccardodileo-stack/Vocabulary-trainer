@@ -7,7 +7,7 @@ import type { BankEntry } from '../content/wordBank';
 
 import type { DayKey } from './dates';
 import type { LanguagePair } from './languages';
-import { normalizeText, splitSlashOptions } from './text';
+import { normalizeText, removeAccents, splitSlashOptions, stripLeadingWord } from './text';
 import type { TopicId } from './topics';
 import type { CefrLevel, NewWordInput } from './word';
 
@@ -92,6 +92,19 @@ export type PickOptions = {
   vocabularyTerms: ReadonlySet<string>;
 };
 
+/**
+ * True when the word is written the same in the two languages (case, accents and articles
+ * aside), in any of its alternatives: "computer" = "computer", "médico" = "medico",
+ * "hotel" = "albergo / hotel". There is nothing to learn: these are never suggested (daily
+ * words, first words, categories, challenges). A word the user adds by hand is kept.
+ */
+export function isSameInBothLanguages(entry: BankEntry, { source, target }: LanguagePair): boolean {
+  const forms = (language: LanguagePair['source']) =>
+    splitSlashOptions(entry.text[language] ?? '').map((text) => removeAccents(stripLeadingWord(normalizeText(text), language)));
+  const native = new Set(forms(target));
+  return forms(source).some((form) => form !== '' && native.has(form));
+}
+
 /** No category chosen: every word. Otherwise words of at least one of the chosen categories. */
 export function inTopics(entry: BankEntry, topics: readonly TopicId[]): boolean {
   return topics.length === 0 || entry.topics.some((topic) => topics.includes(topic));
@@ -111,6 +124,7 @@ export function remainingCount(
       levels.includes(entry.level) &&
       inTopics(entry, options.topics ?? []) &&
       !options.knownIds.has(entry.id) &&
+      !isSameInBothLanguages(entry, options.pair) &&
       !splitSlashOptions(entry.text[options.pair.source]).some((term) => options.vocabularyTerms.has(normalizeText(term)))
   ).length;
 }
@@ -128,6 +142,7 @@ export function pickDailySuggestions(entries: BankEntry[], options: PickOptions)
       levels.includes(entry.level) &&
       inTopics(entry, topics) &&
       !knownIds.has(entry.id) &&
+      !isSameInBothLanguages(entry, pair) &&
       !splitSlashOptions(entry.text[pair.source]).some((term) => vocabularyTerms.has(normalizeText(term)))
   );
 

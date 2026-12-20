@@ -237,6 +237,7 @@ Così la stessa lista funziona per qualunque coppia: se studi italiano con lingu
 ### Come vengono scelte
 1. Si tengono le parole del **livello** scelto (Impostazioni: Tutti / A1–A2 / B1–B2 / C1–C2) e, se ne hai scelte, delle **categorie** (almeno una in comune; le parole generali escono solo con *Tutte*).
 2. Si tolgono quelle **già nel vocabolario** (qualsiasi alternativa) e quelle segnate **"La so già"**.
+   Si tolgono anche le parole **scritte uguali nelle due lingue** (`isSameInBothLanguages` in `domain/dailyWords.ts`): maiuscole, accenti e articoli a parte, in qualsiasi alternativa (*computer* = *computer*, *médico* = *medico*, *hotel* = *albergo / hotel*). Non c'è niente da imparare: non escono nelle parole del giorno, nelle prime parole del primo avvio, nei contatori delle categorie né nei round delle sfide con la lista integrata (`buildBankRound`, nella coppia lingua studiata → madrelingua di chi crea il round). Se l'utente le aggiunge da sé restano; quelle già salvate prima non vengono toccate. Sono tra 12 e 94 parole su 802 secondo la coppia (es ↔ de 12, en ↔ it 31, it ↔ es 94).
 3. Si mescolano con un generatore casuale **con seme** = `giorno + coppia di lingue (+ categorie)`: lo stesso giorno escono sempre le stesse parole, il giorno dopo altre.
 4. Si prendono le prime 5, saltando i doppioni: in alcune lingue due concetti hanno la stessa parola (*improve* e *enhance* → "migliorare") e non devono uscire insieme.
 
@@ -296,6 +297,13 @@ Ogni risposta aggiorna subito le statistiche della parola e segna oggi come gior
 ### Mostra un esempio
 
 Nel quiz scritto e nella scelta multipla (non nel dettato né in *Ascolta e scegli*: la frase darebbe la risposta) sotto la domanda c'è *Mostra un esempio* (`components/ExampleHint.tsx`, `services/exampleHint.ts`). La frase è nella lingua della domanda: nella lingua studiata quando si chiede la parola studiata, nella traduzione quando si chiede al contrario (l'altra conterrebbe la risposta), con la parola della domanda evidenziata. Viene dagli esempi salvati nella parola (`exampleForQuestion` in `domain/highlight.ts`), altrimenti da Tatoeba; se non c'è nulla compare *Nessun esempio trovato* e non costa niente. Il prezzo, scritto in piccolo accanto al tasto: con l'esempio usato una risposta giusta **non fa avanzare la parola** (conta comunque come giorno di allenamento); una sbagliata la fa scendere come sempre. Nelle sfide costa anche 3 secondi (sezione 9 bis).
+
+### Segnala un problema
+
+Dopo ogni risposta (quiz scritto, dettato, scelta multipla, *Ascolta e scegli*) c'è il tasto **Segnala un problema**; nelle sfide è nel riepilogo del round, sotto ogni parola. Apre una finestra (`components/ContentReportSheet.tsx`, logica in `domain/contentReport.ts`):
+- **Parola scritta dall'utente** (non trovata nella lista integrata con la stessa traduzione, `bankEntryOfWord`): *Correggi la parola* apre la modifica sopra il quiz (`app/edit-word/[id].tsx`, il quiz resta dov'era) e, dopo una risposta sbagliata, *La mia risposta era giusta*. Niente arriva al team.
+- **Parola della lista integrata** (aggiunta dalle parole del giorno o dal primo avvio) **o di una sfida**: si sceglie il motivo (*Traduzione sbagliata*, *La mia risposta era giusta* solo se c'era una risposta, *Frase d'esempio sbagliata* solo se c'era un esempio, *Errore di scrittura*), si possono aggiungere dettagli e la segnalazione va al team (`reportContent` in `services/safety.ts` → tabella `content_reports` e mail). Al massimo 30 al giorno.
+- ***La mia risposta era giusta*** negli allenamenti conta subito come giusta: le statistiche della parola tornano a prima della risposta e si registra una risposta giusta (non con l'esempio usato né nel dettato, che non spostano la parola), la parola esce dagli errori del quiz e, se la risposta era una traduzione, si aggiunge alle traduzioni della parola. Nelle sfide no: si manda solo la segnalazione.
 
 ### Altri esercizi
 

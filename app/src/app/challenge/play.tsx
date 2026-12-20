@@ -17,6 +17,7 @@ import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { ExampleHint } from '@/components/ExampleHint';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
@@ -26,6 +27,7 @@ import { TextField, type TextFieldRef } from '@/components/TextField';
 import { TopicBadge, TopicIcon } from '@/components/TopicBadge';
 import { TopicWheel } from '@/components/TopicWheel';
 import { WORD_BANK } from '@/content/wordBank';
+import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
 import { accountProblem } from '@/domain/account';
 import {
   EXAMPLE_PENALTY_SECONDS,
@@ -82,6 +84,7 @@ export default function ChallengeRoundScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<Result | null>(null);
   const [added, setAdded] = useState<string[]>([]);
+  const [reportItem, setReportItem] = useState<ContentItem | null>(null);
   // The "Example" help of the current question: once used, a right answer doesn't move the word's bars
   const [exampleShown, setExampleShown] = useState(false);
   const show = useDisplayCase();
@@ -217,6 +220,27 @@ export default function ChallengeRoundScreen() {
     answer(question.options[choice], choice === question.correctIndex, question.optionKeys?.[choice]);
   };
 
+  /** "Report a problem" on a word of the round: always to the team (no answer changes here). */
+  const openReport = (item: PlayQuestion, given: string | undefined, right: boolean) => {
+    if (!loaded) return;
+    const source = loaded.settings.source;
+    const target = item.answerLanguage;
+    const entry =
+      loaded.settings.words === 'dictionaries'
+        ? undefined
+        : bankEntryOfWord({ sourceLang: source, targetLang: target, term: item.word.term, meanings: item.word.meanings }, WORD_BANK);
+    setReportItem({
+      sourceLang: source,
+      targetLang: target,
+      term: item.prompt,
+      translation: item.correctText,
+      given: right ? undefined : given,
+      example: item.example,
+      origin: 'challenge',
+      bankId: entry?.id,
+    });
+  };
+
   const addToVocabulary = (item: PlayQuestion) => {
     useWordStore.getState().addWord(ownPair, item.word);
     setAdded((current) => [...current, item.prompt]);
@@ -327,6 +351,13 @@ export default function ChallengeRoundScreen() {
                         {show(item.correctText, item.answerLanguage)}
                         {!right && answers[i]?.given ? ` · ${t.quiz.yourAnswer} ${answers[i].given}` : ''}
                       </AppText>
+                      <AppText
+                        variant="small"
+                        color="primary"
+                        accessibilityRole="button"
+                        onPress={() => openReport(item, answers[i]?.given, !!right)}>
+                        {t.contentReport.button}
+                      </AppText>
                     </View>
                     {canAdd ? <Button label={t.challenges.addWord} size="sm" tone="secondary" onPress={() => addToVocabulary(item)} /> : null}
                     {added.includes(item.prompt) ? <AppText variant="small" color="primary">{t.challenges.added}</AppText> : null}
@@ -342,6 +373,7 @@ export default function ChallengeRoundScreen() {
           </Section>
 
           <Button label={t.challenges.backToChallenge} onPress={() => router.back()} />
+          <ContentReportSheet item={reportItem} onClose={() => setReportItem(null)} />
         </Screen>
       </>
     );

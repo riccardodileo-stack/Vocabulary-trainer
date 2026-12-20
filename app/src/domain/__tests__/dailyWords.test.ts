@@ -1,7 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { WORD_BANK } from '../../content/wordBank';
-import { DAILY_LEVELS, pickDailySuggestions, remainingCount, suggestionFromEntry, suggestionToWordInput } from '../dailyWords';
+import {
+  DAILY_LEVELS,
+  isSameInBothLanguages,
+  pickDailySuggestions,
+  remainingCount,
+  suggestionFromEntry,
+  suggestionToWordInput,
+} from '../dailyWords';
 import { LANGUAGE_CODES } from '../languages';
 import { normalizeText, splitSlashOptions } from '../text';
 import { isTopicId, TOPIC_IDS } from '../topics';
@@ -122,6 +129,31 @@ describe('pickDailySuggestions', () => {
   it('returns fewer words when the level is exhausted', () => {
     const allIds = new Set(WORD_BANK.map((entry) => entry.id));
     expect(pick({ knownIds: allIds })).toEqual([]);
+  });
+});
+
+describe('words written the same in both languages', () => {
+  const entry = (text: Record<string, string>) => ({ id: 'x', level: 'A1' as const, topics: [], text: { en: '', it: '', es: '', fr: '', de: '', ...text } });
+
+  it('recognises identical words, case, accents and alternatives aside', () => {
+    expect(isSameInBothLanguages(entry({ en: 'computer', it: 'computer' }), { source: 'en', target: 'it' })).toBe(true);
+    expect(isSameInBothLanguages(entry({ de: 'Computer', it: 'computer' }), { source: 'de', target: 'it' })).toBe(true);
+    expect(isSameInBothLanguages(entry({ es: 'médico', it: 'medico' }), { source: 'es', target: 'it' })).toBe(true);
+    expect(isSameInBothLanguages(entry({ en: 'hotel', it: 'albergo / hotel' }), { source: 'en', target: 'it' })).toBe(true);
+    expect(isSameInBothLanguages(entry({ en: 'house', it: 'casa' }), { source: 'en', target: 'it' })).toBe(false);
+    expect(isSameInBothLanguages(entry({ en: 'telephone', it: 'telefono' }), { source: 'en', target: 'it' })).toBe(false);
+  });
+
+  it('never suggests them, for any pair', () => {
+    for (const source of LANGUAGE_CODES) {
+      for (const target of LANGUAGE_CODES) {
+        if (source === target) continue;
+        const pair = { source, target };
+        const all = pickDailySuggestions(WORD_BANK, { pair, day: '2026-12-20', level: 'all', count: 1000, knownIds: new Set(), vocabularyTerms: new Set() });
+        expect(all.length).toBeGreaterThan(600);
+        expect(all.some((suggestion) => isSameInBothLanguages(WORD_BANK.find((e) => e.id === suggestion.id)!, pair))).toBe(false);
+      }
+    }
   });
 });
 

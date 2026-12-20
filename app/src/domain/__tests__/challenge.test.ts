@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { WORD_BANK } from '../../content/wordBank';
 import { MAX_SAVES, streakStatus } from '../activity';
+import { isSameInBothLanguages } from '../dailyWords';
 import {
   answerLanguageFor,
   buildBankRound,
@@ -35,6 +36,14 @@ import { makeWord } from './helpers';
 const settings = defaultChallengeSettings('en', 'it');
 
 describe('rounds from the built-in list', () => {
+  it('never asks words written the same in both languages', () => {
+    for (let i = 0; i < 20; i++) {
+      const round = buildBankRound(WORD_BANK, { ...settings, level: 'all', quiz: 'written', count: 10 }, 'tech', 'it');
+      const words = round.map((question) => WORD_BANK.find((entry) => entry.id === question.bank)!);
+      expect(words.some((entry) => isSameInBothLanguages(entry, { source: 'en', target: 'it' }))).toBe(false);
+    }
+  });
+
   it('asks the chosen number of words, written: ids only', () => {
     const round = buildBankRound(WORD_BANK, { ...settings, quiz: 'written', count: 8 }, null, 'it');
     expect(round).toHaveLength(8);

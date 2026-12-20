@@ -202,6 +202,16 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="edit-word/[id]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [1],
+              sheetCornerRadius: 28,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
             name="report/[id]"
             options={{
               presentation: 'formSheet',

@@ -245,28 +245,26 @@ export default function FriendProfileSheet() {
           onPress={() => router.push({ pathname: '/challenge/new', params: { friendId: profile.id } })}
         />
       ) : null}
+      <Button label={t.medalSheet.close} tone="secondary" onPress={() => router.back()} />
       {profile ? <Button label={t.friendProfile.remove} tone="danger" onPress={confirmRemove} /> : null}
       {profile ? (
         <View style={styles.safetyRow}>
           <View style={styles.safetyButton}>
             <Button
               label={t.safety.report}
-              tone="secondary"
-              size="sm"
+              tone="danger"
               onPress={() => router.push({ pathname: '/report/[id]', params: { id: profile.id, nickname } })}
             />
           </View>
           <View style={styles.safetyButton}>
             <Button
               label={t.safety.block}
-              tone="secondary"
-              size="sm"
+              tone="danger"
               onPress={() => block(profile.id, nickname, () => router.back())}
             />
           </View>
         </View>
       ) : null}
-      <Button label={t.medalSheet.close} tone="secondary" onPress={() => router.back()} />
     </ScrollView>
   );
 }
