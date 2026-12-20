@@ -20,6 +20,7 @@ import { accountProblem } from '@/domain/account';
 import {
   buildBankRound,
   buildDictionaryRound,
+  usedWordsOf,
   canStartChallenge,
   timeUntil,
   type StoredQuestion,
@@ -139,14 +140,17 @@ export default function ChallengeScreen() {
     try {
       const { settings } = challenge;
       const topic = roundTopic(settings);
+      // The words of the earlier rounds are not asked again
+      const used = usedWordsOf(challenge.rounds, WORD_BANK, settings.source);
       const built =
         settings.words === 'bank'
-          ? buildBankRound(WORD_BANK, settings, topic, pair.target)
+          ? buildBankRound(WORD_BANK, settings, topic, pair.target, used)
           : buildDictionaryRound(
               useWordStore.getState().words.filter((word) => word.sourceLang === settings.source && word.targetLang === settings.target),
               WORD_BANK,
               settings,
-              { source: settings.source, target: settings.target ?? pair.target }
+              { source: settings.source, target: settings.target ?? pair.target },
+              used
             );
       const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: settings.source, target: settings.target ?? pair.target });
       await createChallengeRound(challenge.id, nextN, questions, topic);

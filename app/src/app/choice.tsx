@@ -29,6 +29,7 @@ import { reviewBox } from '@/domain/review';
 import { TopicBadge } from '@/components/TopicBadge';
 import { ExampleHint } from '@/components/ExampleHint';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
+import { bankKind } from '@/domain/bankKind';
 import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
 import { CHOICE_MAX_BOX, meaningsToText, type Word } from '@/domain/word';
 import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
@@ -75,7 +76,7 @@ export default function ChoiceScreen() {
     buildChoiceQuiz(
       words,
       roundOptions,
-      WORD_BANK.map((entry) => ({ text: entry.text[answerLanguage], topics: entry.topics }))
+      WORD_BANK.map((entry) => ({ text: entry.text[answerLanguage], topics: entry.topics, kind: bankKind(entry) }))
     );
 
   const [questions, setQuestions] = useState(() => build(options));

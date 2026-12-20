@@ -111,6 +111,13 @@ export function pickDistractors(
     }
     result.push(candidate);
   }
+  // At least one wrong answer of the same kind as the right one (a verb among verbs…), when
+  // there is one: it takes the place of the last other one
+  const sameKind = (candidate: AnswerCandidate) => !!correct.kind && candidate.kind === correct.kind;
+  if (correct.kind && result.length > 0 && !result.some(sameKind)) {
+    const spare = rest.find((candidate) => sameKind(candidate) && !result.includes(candidate));
+    if (spare) result[result.length - 1] = spare;
+  }
   return result.map((candidate) => candidate.text);
 }
 

@@ -13,9 +13,11 @@
 
 import type { BankEntry } from '../content/wordBank';
 
+import { bankKind } from './bankKind';
 import { pickDistractors, type AnswerCandidate } from './choiceQuiz';
 import { DAILY_LEVELS, inTopics, isSameInBothLanguages, suggestionFromEntry, suggestionToWordInput, type DailyLevel } from './dailyWords';
 import { isLanguageCode, type LanguageCode } from './languages';
+import type { PartOfSpeech } from './partOfSpeech';
 import { shuffle } from './quiz';
 import { splitExample } from './highlight';
 import { normalizeText, splitSlashOptions } from './text';
@@ -167,23 +169,57 @@ export function bankPool(bank: BankEntry[], settings: ChallengeSettings, topic: 
   return bank.filter((entry) => levels.includes(entry.level) && inTopics(entry, topics) && entry.text[settings.source]);
 }
 
+/** The words already asked in the earlier rounds of a challenge (none is asked twice). */
+export type UsedWords = { bank: Set<string>; terms: Set<string> };
+
+export const NO_USED_WORDS: UsedWords = { bank: new Set(), terms: new Set() };
+
+/**
+ * The words of the rounds already created (their questions are known to whoever creates the
+ * next one, who has played them all): the ids of the built-in list and the asked terms.
+ */
+export function usedWordsOf(rounds: Pick<ChallengeRound, 'questions'>[], bank: BankEntry[], source: LanguageCode): UsedWords {
+  const byId = new Map(bank.map((entry) => [entry.id, entry]));
+  const used: UsedWords = { bank: new Set(), terms: new Set() };
+  for (const question of rounds.flatMap((round) => round.questions ?? [])) {
+    if (isBankQuestion(question)) {
+      used.bank.add(question.bank);
+      const text = byId.get(question.bank)?.text[source];
+      if (text) used.terms.add(normalizeText(first(text)));
+    } else {
+      used.terms.add(normalizeText(first(question.term)));
+    }
+  }
+  return used;
+}
+
+function isUsedEntry(entry: BankEntry, used: UsedWords, source: LanguageCode): boolean {
+  return used.bank.has(entry.id) || used.terms.has(normalizeText(first(entry.text[source] ?? '')));
+}
+
 /**
  * Questions of a round from the built-in list. `answerLanguage` (the creator's native
- * language) is used only to choose wrong answers that look like the right one.
+ * language) is used only to choose wrong answers that look like the right one. The words of the
+ * earlier rounds (`used`) are not asked again; only if the whole list runs out.
  */
 export function buildBankRound(
   bank: BankEntry[],
   settings: ChallengeSettings,
   topic: TopicId | null,
-  answerLanguage: LanguageCode
+  answerLanguage: LanguageCode,
+  used: UsedWords = NO_USED_WORDS
 ): BankQuestion[] {
   // Words written the same in the two languages are never asked (nothing to learn)
   const pair = { source: settings.source, target: answerLanguage };
   const learnable = (entries: BankEntry[]) => entries.filter((entry) => !isSameInBothLanguages(entry, pair));
-  let pool = learnable(bankPool(bank, settings, topic));
-  // A topic with too few words at this level: the whole level, then the whole list
+  const fresh = (entries: BankEntry[]) => learnable(entries).filter((entry) => !isUsedEntry(entry, used, settings.source));
+  let pool = fresh(bankPool(bank, settings, topic));
+  // A topic with too few new words at this level: the whole level, then the whole list
   if (pool.length < settings.count) {
-    pool = learnable(bankPool(bank, { ...settings, topics: [] }, null));
+    pool = fresh(bankPool(bank, { ...settings, topics: [] }, null));
+  }
+  if (pool.length < settings.count) {
+    pool = fresh(bank.filter((entry) => entry.text[settings.source]));
   }
   if (pool.length < settings.count) {
     pool = learnable(bank.filter((entry) => entry.text[settings.source]));
@@ -194,12 +230,12 @@ export function buildBankRound(
   }
 
   const candidatesOf = (entries: BankEntry[]) =>
-    entries.map((entry) => ({ text: first(entry.text[answerLanguage]), topics: entry.topics, id: entry.id }));
+    entries.map((entry) => ({ text: first(entry.text[answerLanguage]), topics: entry.topics, kind: bankKind(entry), id: entry.id }));
   const all = candidatesOf(pool.length >= OPTIONS ? pool : bank);
   return chosen.map((entry) => {
     const correct = first(entry.text[answerLanguage]);
     const wrong = pickDistractors(
-      { text: correct, topics: entry.topics },
+      { text: correct, topics: entry.topics, kind: bankKind(entry) },
       splitSlashOptions(entry.text[answerLanguage]),
       all.filter((candidate) => candidate.id !== entry.id),
       OPTIONS - 1
@@ -210,31 +246,43 @@ export function buildBankRound(
 }
 
 /**
- * Questions of a round from the creator's vocabulary (the words of the challenge's pair). With
- * too few words the round is completed with the built-in list, in the same pair.
+ * Questions of a round from the creator's vocabulary (the words of the challenge's pair), without
+ * the words of the earlier rounds (`used`). With too few new words the round is completed with
+ * the built-in list, in the same pair (also without words already asked, while there are any).
  */
 export function buildDictionaryRound(
   words: Word[],
   bank: BankEntry[],
   settings: ChallengeSettings,
-  pair: { source: LanguageCode; target: LanguageCode }
+  pair: { source: LanguageCode; target: LanguageCode },
+  used: UsedWords = NO_USED_WORDS
 ): WordQuestion[] {
-  const own = shuffle(words.filter((word) => word.meanings.length > 0))
+  const own = shuffle(words.filter((word) => word.meanings.length > 0 && !used.terms.has(normalizeText(first(word.term)))))
     .slice(0, settings.count)
     .map((word) => {
       const example = exampleOfWord(word);
-      return { term: word.term, meanings: word.meanings.map((meaning) => meaning.text), topics: word.topics, ...(example ? { example } : {}) };
+      return {
+        term: word.term,
+        meanings: word.meanings.map((meaning) => meaning.text),
+        topics: word.topics,
+        kind: word.partOfSpeech,
+        ...(example ? { example } : {}),
+      };
     });
   const taken = new Set(own.map((item) => normalizeText(first(item.term))));
-  const filling = shuffle(bank.filter((entry) => entry.text[pair.source] && entry.text[pair.target]))
-    .filter((entry) => !taken.has(normalizeText(first(entry.text[pair.source]))))
+  const usable = shuffle(bank.filter((entry) => entry.text[pair.source] && entry.text[pair.target])).filter(
+    (entry) => !taken.has(normalizeText(first(entry.text[pair.source])))
+  );
+  const notUsed = usable.filter((entry) => !isUsedEntry(entry, used, pair.source));
+  const filling = [...notUsed, ...usable.filter((entry) => isUsedEntry(entry, used, pair.source))]
     .slice(0, settings.count - own.length)
     .map((entry) => ({
       term: first(entry.text[pair.source]),
       meanings: splitSlashOptions(entry.text[pair.target]),
       topics: entry.topics,
+      kind: bankKind(entry),
     }));
-  const items: { term: string; meanings: string[]; topics: TopicId[]; example?: string }[] = [...own, ...filling];
+  const items: { term: string; meanings: string[]; topics: TopicId[]; kind?: PartOfSpeech; example?: string }[] = [...own, ...filling];
   if (settings.quiz === 'written') {
     return items.map(({ term, meanings, example }) => ({ term, meanings, ...(example ? { example } : {}) }));
   }
@@ -243,11 +291,13 @@ export function buildDictionaryRound(
     ...words.flatMap((word) =>
       word.meanings.map((meaning) => ({ text: first(meaning.text), topics: meaning.topics ?? word.topics, kind: word.partOfSpeech, own: true }))
     ),
-    ...bank.filter((entry) => entry.text[pair.target]).map((entry) => ({ text: first(entry.text[pair.target]), topics: entry.topics })),
+    ...bank
+      .filter((entry) => entry.text[pair.target])
+      .map((entry) => ({ text: first(entry.text[pair.target]), topics: entry.topics, kind: bankKind(entry) })),
   ];
-  return items.map(({ term, meanings, topics, example }) => {
+  return items.map(({ term, meanings, topics, kind, example }) => {
     const correct = first(meanings[Math.floor(Math.random() * meanings.length)]);
-    const wrong = pickDistractors({ text: correct, topics }, meanings.flatMap(splitSlashOptions), candidates, OPTIONS - 1);
+    const wrong = pickDistractors({ text: correct, topics, kind }, meanings.flatMap(splitSlashOptions), candidates, OPTIONS - 1);
     return { term, meanings, options: shuffle([correct, ...wrong]), ...(example ? { example } : {}) };
   });
 }
