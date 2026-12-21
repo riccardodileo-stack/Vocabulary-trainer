@@ -36,6 +36,8 @@ import {
   type ChallengeRound,
 } from '@/domain/challenge';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
+import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useT } from '@/i18n';
 import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
 import { withExamples } from '@/services/challengeExamples';
@@ -108,8 +110,9 @@ export default function ChallengeScreen() {
   const nextTokenAt = useChallengeStore((state) => state.nextTokenAt);
 
   const [celebrate, setCelebrate] = useState(false);
-  const load = useCallback(() => {
-    fetchChallenge(id)
+  const reload = useCallback(
+    () =>
+      fetchChallenge(id)
       .then((detail) => {
         setChallenge(detail);
         setProblem(null);
@@ -122,10 +125,22 @@ export default function ChallengeScreen() {
           });
         }
       })
-      .catch((error) => setProblem(t.account.problems[accountProblem(error)]));
-  }, [id, t]);
+      .catch((error) => setProblem(t.account.problems[accountProblem(error)])),
+    [id, t]
+  );
+  const load = useCallback(() => {
+    reload();
+  }, [reload]);
 
   useFocusEffect(load);
+  // Pull down to see at once whether the other has played
+  const refreshControl = usePullToRefresh(() => Promise.all([reload(), refreshChallenges()]));
+  // This challenge changed on the server (the friend played…): read it again
+  const changes = useChallengeChanges((state) => state.version);
+  const changedIds = useChallengeChanges((state) => state.ids);
+  useEffect(() => {
+    if (changes > 0 && changedIds.includes(id)) reload();
+  }, [changes, changedIds, id, reload]);
   useEffect(soundsForScreen, []);
 
   if (!challenge) {
@@ -212,7 +227,7 @@ export default function ChallengeScreen() {
     <>
       <Stack.Screen options={{ title: t.challenges.versus(challenge.opponent.nickname), headerLargeTitle: false }} />
 
-      <Screen>
+      <Screen refreshControl={refreshControl}>
         {ended ? <OutcomeCard outcome={outcome} title={summaryLine} /> : null}
         <Card style={styles.scoreCard}>
           <View style={styles.player}>

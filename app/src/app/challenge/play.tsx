@@ -45,6 +45,7 @@ import {
 import { evaluateAnswer } from '@/domain/text';
 import { isKnownWord } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
+import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { fetchChallenge, finishChallengeRound, startChallengeRound } from '@/services/challenges';
@@ -191,6 +192,37 @@ export default function ChallengeRoundScreen() {
       }
     })();
   }, [done, loaded, answers, params.id, n, t, pair.target]);
+
+  // Waiting for the other: when he finishes this round (message from the server, see
+  // hooks/useChallengeRealtime.ts) his result appears here, with the sound of how it went
+  const changes = useChallengeChanges((state) => state.version);
+  const changedIds = useChallengeChanges((state) => state.ids);
+  const waitingTheirs = result !== null && result.theirs === null;
+  const resultRef = useRef(result);
+  useEffect(() => {
+    resultRef.current = result;
+  }, [result]);
+  useEffect(() => {
+    if (changes === 0 || !waitingTheirs || !changedIds.includes(params.id)) return;
+    let cancelled = false;
+    fetchChallenge(params.id)
+      .then((detail) => {
+        const round = detail.rounds.find((r) => r.n === n);
+        const theirs = round?.theirs;
+        if (cancelled || !theirs?.finished || theirs.correct === null || theirs.timeMs === null) return;
+        const their = { correct: theirs.correct, timeMs: theirs.timeMs };
+        const current = resultRef.current;
+        if (!current || current.theirs) return;
+        playSound(outcomeSound(challengeOutcome(roundWinner(current, their))));
+        setResult({ ...current, theirs: their });
+      })
+      .catch(() => {
+        // Offline: it shows next time
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [changes, changedIds, waitingTheirs, params.id, n]);
 
   const answer = (given: string, correct: boolean, pick?: string) => {
     if (!question || flash !== null) return;

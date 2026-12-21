@@ -3,7 +3,7 @@
 // other, finished. Refreshed every time the tab is shown (hooks/useChallengeSync.ts).
 
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -17,6 +17,8 @@ import { Section } from '@/components/Section';
 import { TourTarget } from '@/components/tour/TourTarget';
 import { canStartChallenge, MAX_TOKENS, timeUntil, WINS_PER_SAVE, type ChallengeSummary } from '@/domain/challenge';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
+import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
+import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useT, useUiLanguage } from '@/i18n';
 import { useChallengeStore } from '@/store/challengeStore';
 import { radius, spacing, useTheme } from '@/theme';
@@ -62,15 +64,27 @@ export default function ChallengesScreen() {
   // When the list was last read (for "the save comes on…")
   const [checkedAt, setCheckedAt] = useState(0);
 
-  useFocusEffect(
-    useCallback(() => {
+  const reload = useCallback(
+    () =>
       refreshChallenges().then((challenges) => {
         setCheckedAt(Date.now());
         setOffline(challenges === null);
         if (challenges) setList(challenges);
-      });
-    }, [])
+      }),
+    []
   );
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload])
+  );
+  // Pull down to see at once what the friends have played
+  const refreshControl = usePullToRefresh(reload);
+  // A challenge changed on the server (the friend played…): read the list again
+  const changes = useChallengeChanges((state) => state.version);
+  useEffect(() => {
+    if (changes > 0) reload();
+  }, [changes, reload]);
 
   const yourTurn = (list ?? []).filter((c) => c.next === 'play' || c.next === 'create');
   const waiting = (list ?? []).filter((c) => c.next === 'wait');
@@ -84,7 +98,7 @@ export default function ChallengesScreen() {
     <>
       <Stack.Screen options={{ title: t.challenges.title }} />
 
-      <Screen tab="/challenges">
+      <Screen tab="/challenges" refreshControl={refreshControl}>
         <TourTarget id="challenges.rewards" style={styles.tourGroup}>
         <Card style={styles.recordCard}>
           <View

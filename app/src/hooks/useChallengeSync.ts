@@ -1,7 +1,8 @@
 // Keeps the challenges up to date: how many wait for the user (badge on the Challenges tab),
 // wins and losses (Challenger medal) and the save won with 5 wins, claimed as soon as there
-// is room for it. Runs when the app opens and when it comes back to the foreground; screens
-// call refreshChallenges() after a change. It also refreshes the friend requests to answer
+// is room for it. Runs when the app opens, when it comes back to the foreground and when the
+// server says a challenge changed (useChallengeRealtime); screens call refreshChallenges()
+// after a change. It also refreshes the friend requests to answer
 // (badge on the profile tab). Mounted once in app/_layout.tsx, only with an account.
 
 import { useEffect } from 'react';
@@ -14,6 +15,9 @@ import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { claimChallengeSave, fetchChallengeRewards, fetchChallenges } from '@/services/challenges';
 import { useActivityStore } from '@/store/activityStore';
 import { useChallengeStore } from '@/store/challengeStore';
+import { useProfileStore } from '@/store/profileStore';
+
+import { useChallengeRealtime } from './useChallengeRealtime';
 
 /** Challenges where the user has something to do. */
 export function myTurnCount(challenges: ChallengeSummary[]): number {
@@ -49,6 +53,10 @@ export async function refreshChallenges(): Promise<ChallengeSummary[] | null> {
 }
 
 export function useChallengeSync(enabled: boolean) {
+  // And in real time while the app is open (hooks/useChallengeRealtime.ts)
+  const userId = useProfileStore((state) => state.userId);
+  useChallengeRealtime(enabled ? userId : null);
+
   useEffect(() => {
     if (!enabled) {
       return;
