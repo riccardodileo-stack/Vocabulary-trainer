@@ -1,5 +1,5 @@
-// COPY of app/src/content/wordBank.ts (branch porting_app), used by the Edge Functions to check answers
-// like the app does. Do not edit here: change the app file, then copy it again (see README).
+// COPY of app/src/content/wordBank.ts (branch porting_app), used by the Edge Functions to check answers like the app does.
+// Do not edit here: change the app file, then run `npm run server-copies` in app/ (see README).
 
 // Built-in list of words suggested as "words of the day".
 // Each row is one concept in every supported language, so the same list works
@@ -15,8 +15,9 @@
 //
 // To add words, append rows here, in the section of their first category (the id is the first
 // English alternative, so it must be unique). Each category should keep at least 10 words for
-// each group of levels (A, B, C): a test checks it. When suggestions come from a server, this file stays
-// as the offline fallback: see services/dailyWords.ts.
+// each group of levels (A, B, C): a test checks it. The server has copies of this list (answers of
+// the challenges, words of the day): after a change run `npm run server-copies` (scripts/
+// server-copies.mjs) and bring the files it writes into the `server` branch.
 
 import type { LanguageCode } from './types.ts';
 import type { TopicId } from './types.ts';

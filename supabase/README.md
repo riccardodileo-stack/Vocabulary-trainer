@@ -45,13 +45,7 @@ Vive tutto in questa cartella e nel branch `server`: non tocca l'app.
   - **`daily_replace(p_source, p_target, p_id, p_exclude)`**: "La so già", mette al posto di `p_id` la parola successiva, al massimo 3 volte al giorno; senza sostituzioni o parole restituisce la lista com'è.
   - `daily_pick` (interna): l'ordine del giorno è `md5(giorno|source|target|livello|categorie|id)`, uguale per tutti con le stesse impostazioni; si saltano `p_exclude` (id che il telefono manda: già nel dizionario, già note, scritte uguali nelle due lingue) e le parole scritte come quelle saltate. Limite: 300 chiamate all'ora per utente (`hit_rate_limit('daily_words')`).
   - Il cron `daily-batches-cleanup` (03:27 UTC) cancella le liste più vecchie di 7 giorni.
-  - **Parola nuova nella lista**: aggiungila in `app/src/content/wordBank.ts` **e** qui (stesso id), poi eventualmente la sua frase in `bank_examples`:
-    ```sql
-    insert into public.bank_words (id, level, topics, text) values
-      ('to-knit', 'B2', '{home}', '{"en":"to knit","it":"lavorare a maglia","es":"tejer","fr":"tricoter","de":"stricken"}')
-    on conflict (id) do update set level = excluded.level, topics = excluded.topics, text = excluded.text, updated_at = now();
-    ```
-    Le versioni dell'app che non conoscono ancora l'id la saltano.
+  - **Parola nuova nella lista**: aggiungila in `app/src/content/wordBank.ts`, poi segui "Copie dei file dell'app" (genera `seed/bank_words.sql`); eventualmente aggiungi la sua frase in `bank_examples`. Le versioni dell'app che non conoscono ancora l'id la saltano.
 - **`rate_events`** (`migrations/20261220170000_limits_moderation.sql`): i contatori dei limiti per utente (`hit_rate_limit`, che oltre il limite risponde `rate_limited`): 30 richieste di amicizia al giorno (per codice o nick), 300 ricerche per nick all'ora (l'app cerca a ogni lettera: circa 60 nick), 5 cambi di nick e 10 foto profilo al giorno. Gli eventi più vecchi di 2 giorni si cancellano da soli.
 - **`moderation_strikes`** e **`user_notices`** (stesso file): gli avvisi dati dal team (per ora per le foto) e il messaggio che l'app mostra una volta all'utente (`my_notice`, `dismiss_notice`). Gli utenti sospesi (`auth.users.banned_until`) non compaiono nella ricerca per nick.
 - **Eliminare l'account** (`delete_my_account`, `migrations/20261220120000_account_deletion.sql`): cancella l'utente e, a cascata, profilo, parole, amicizie, serie, statistiche, gettoni e sfide. I feedback restano ma anonimi (via nick e screenshot). Prima della chiamata l'app cancella i file dell'utente nei bucket `avatars` e `feedback` (può elencare e cancellare solo la propria cartella).
@@ -132,7 +126,18 @@ Le sfide scadute vengono chiuse da `challenge_expire` ogni volta che uno dei due
 
 `functions/finish-round/index.ts`: l'app chiude un round chiamando questa funzione con `{ challenge, n, native, answers: [{ given, pick, example }] }`. La funzione legge le domande salvate sul server e giudica le **risposte scritte** con lo stesso controllo tollerante dell'app (accenti, articoli, errori di battitura, parole vere), poi salva il round con `finish_challenge_round_as` (solo service role; la scelta multipla la controlla il database come prima). Risponde `{ ok, correct, time_ms, answers }`: i verdetti del server sono quelli che contano. Prima il telefono diceva se una risposta scritta era giusta e un'app modificata poteva barare.
 
-Il controllo usa **copie** di file dell'app in `functions/_shared/app/` (`text.ts`, `wordBank.ts`, `topicModel.ts`, più `knownWords.ts` e `types.ts`). **Se nell'app cambiano `src/domain/text.ts`, `src/content/wordBank.ts` o `src/content/topicModel.ts`, vanno ricopiati qui** (cambiando solo gli `import` con `./types.ts`) e la funzione va ripubblicata (`npx supabase functions deploy finish-round`).
+Il controllo usa **copie** di file dell'app in `functions/_shared/app/` (`text.ts`, `wordBank.ts`, `topicModel.ts`, `types.ts`, generate; `knownWords.ts`, scritto a mano). Vedi "Copie dei file dell'app" qui sotto.
+
+### Copie dei file dell'app
+
+Alcuni file del server **sono generati dall'app** e non vanno modificati qui: `functions/_shared/app/text.ts`, `wordBank.ts`, `topicModel.ts`, `types.ts` e `seed/bank_words.sql` (la lista integrata nella tabella `bank_words`, per le parole del giorno). Dopo una modifica nell'app a `src/domain/text.ts`, `src/content/wordBank.ts` o `src/content/topicModel.ts`:
+
+1. Nel branch `porting_app`, cartella `app/`: `npm run server-copies` (scrive i file in `supabase/.temp/server-copies/supabase/`).
+2. Portarli nel branch `server` agli stessi percorsi e fare commit.
+3. Eseguire `seed/bank_words.sql` nel SQL Editor (aggiorna solo le righe cambiate, si può rilanciare).
+4. Ripubblicare la funzione: `npx supabase functions deploy finish-round`.
+
+`npm run server-copies -- --check` confronta le copie con il branch `server` (esce con errore se sono diverse) e controlla che `knownWords.ts` usi ancora le stesse `foldForModel` e `fnv1a` di `app/src/domain/topicClassifier.ts`; se cambiano, quel file si aggiorna a mano.
 
 **Da fare dopo l'aggiornamento dei tester**: la vecchia `finish_challenge_round` (dove il verdetto delle risposte scritte lo dava l'app) funziona ancora, per le versioni vecchie dell'app. Quando tutti hanno la versione nuova va spenta con una nuova migration:
 

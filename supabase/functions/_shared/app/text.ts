@@ -1,5 +1,5 @@
-// COPY of app/src/domain/text.ts (branch porting_app), used by the Edge Functions to check answers
-// like the app does. Do not edit here: change the app file, then copy it again (see README).
+// COPY of app/src/domain/text.ts (branch porting_app), used by the Edge Functions to check answers like the app does.
+// Do not edit here: change the app file, then run `npm run server-copies` in app/ (see README).
 
 // Pure text helpers shared by the word list, the quiz and the import.
 
