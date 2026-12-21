@@ -128,6 +128,20 @@ Le sfide scadute vengono chiuse da `challenge_expire` ogni volta che uno dei due
 
 Il controllo usa **copie** di file dell'app in `functions/_shared/app/` (`text.ts`, `wordBank.ts`, `topicModel.ts`, `types.ts`, generate; `knownWords.ts`, scritto a mano). Vedi "Copie dei file dell'app" qui sotto.
 
+### Test del server
+
+In `tests/` ci sono test ripetibili delle funzioni che decidono le cose importanti:
+
+| File | Cosa controlla |
+|---|---|
+| `challenges.test.sql` | una sfida al meglio di 3 tra due utenti di prova: manche vinta da chi ha più risposte giuste, a parità dal più veloce; la scelta multipla controllata dal server (un'app che manda `"correct": true` su una scelta sbagliata non conta); turni (`not_your_turn`), manche troppo veloci (`too_fast`), gettone per accettare, fine della sfida con vittoria e sconfitta contate, niente sfide tra non amici |
+| `daily_words.test.sql` | parole del giorno: 5, uguali per chi ha le stesse impostazioni, giorno italiano, parole già note saltate, nuove impostazioni da domani, al massimo 3 sostituzioni senza ripetere parole |
+| `moderation.test.sql` | foto tolta (segnalazione chiusa, avviso), sospensione al secondo avviso con le sfide fermate, riattivazione; limite per utente (`rate_limited`); nick non validi o con parole vietate |
+
+**Come si lanciano**: incollare un file nel SQL Editor di Supabase ed eseguirlo. Tutto avviene in una transazione annullata alla fine (`rollback`): gli utenti e i dati di prova spariscono, il database resta com'era. Se in fondo compare `OK: <nome>` i controlli sono passati; altrimenti l'errore dice quale è fallito (`FALLITO: …`). Vanno lanciati **dopo ogni migration** che tocca sfide, parole del giorno, moderazione o limiti (si possono lanciare anche su un Postgres locale con `psql -f`). Ogni file ha in cima i suoi aiutanti (`pg_temp.new_user`, `act_as`, `check`, `check_error`), così si può incollare da solo; per un nuovo controllo si aggiunge una riga `perform pg_temp.check(<condizione>, '<cosa>')`.
+
+Ultimo giro (21/12/2026): tutti e tre `OK`, sul database locale e su quello online.
+
 ### Copie dei file dell'app
 
 Alcuni file del server **sono generati dall'app** e non vanno modificati qui: `functions/_shared/app/text.ts`, `wordBank.ts`, `topicModel.ts`, `types.ts` e `seed/bank_words.sql` (la lista integrata nella tabella `bank_words`, per le parole del giorno). Le **parole del giorno non si generano a mano**: le sceglie il server da solo ogni giorno, per ogni utente, dalla lista che ha già. Questi passi servono **solo quando cambia la lista** (parole aggiunte o corrette) o il controllo delle risposte; se la lista non cambia, non c'è niente da fare. Dopo una modifica nell'app a `src/domain/text.ts`, `src/content/wordBank.ts` o `src/content/topicModel.ts`:
