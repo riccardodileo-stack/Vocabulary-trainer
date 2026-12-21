@@ -13,6 +13,7 @@ import { ModerationNotice } from '@/components/ModerationNotice';
 import { TourOverlay } from '@/components/tour/TourOverlay';
 import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
+import { useChallengeRealtime } from '@/hooks/useChallengeRealtime';
 import { useChallengeSync } from '@/hooks/useChallengeSync';
 import { useOnboardingCheck, useTourAutoStart } from '@/hooks/useOnboarding';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
@@ -25,6 +26,7 @@ import { useT } from '@/i18n';
 import { configureNotifications } from '@/services/reminders';
 import { useAccountStore } from '@/store/accountStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
+import { useProfileStore } from '@/store/profileStore';
 import { useStoresHydrated } from '@/store/useStoresHydrated';
 import { useApplyThemePreference, useTheme } from '@/theme';
 
@@ -72,6 +74,9 @@ export default function RootLayout() {
   useProfileStatsSync(hydrated && signedIn);
   // Challenges: the badge on their tab, wins and the save won with 5 wins
   useChallengeSync(hydrated && signedIn);
+  // And in real time while the app is open (the friend plays: lists and pages update)
+  const userId = useProfileStore((state) => state.userId);
+  useChallengeRealtime(hydrated && signedIn ? userId : null);
   // The vocabulary on the server: same words on another phone, friends can browse them
   useWordSync(hydrated && signedIn);
 
