@@ -135,3 +135,20 @@ export async function setChallengeUnlimited(on: boolean): Promise<boolean> {
   if (error) throw error;
   return data === true;
 }
+
+/**
+ * Challenges in real time (hooks/useChallengeRealtime.ts): listens to the private Realtime channel
+ * of the user, where the server sends `{ id }` whenever one of their challenges changes (trigger
+ * challenges_notify). Resolves with the function that stops listening.
+ */
+export async function listenToChallenges(userId: string, onChange: (challengeId: unknown) => void): Promise<() => void> {
+  // The channel is private: Realtime must know who is asking
+  await supabase.realtime.setAuth();
+  const channel = supabase
+    .channel(`user:${userId}`, { config: { private: true } })
+    .on('broadcast', { event: 'challenge' }, ({ payload }) => onChange(payload?.id))
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}

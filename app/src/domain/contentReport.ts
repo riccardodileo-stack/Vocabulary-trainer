@@ -4,7 +4,7 @@
 
 import type { BankEntry } from '../content/wordBank';
 import { normalizeText, splitSlashOptions } from './text';
-import type { Word } from './word';
+import { meaningsToText, type Word } from './word';
 
 export type ContentReason = 'translation' | 'my_answer' | 'example' | 'spelling';
 
@@ -48,6 +48,26 @@ export function bankEntryOfWord(
       splitSlashOptions(entry.text[word.sourceLang] ?? '').some((text) => normalizeText(text) === term) &&
       splitSlashOptions(entry.text[word.targetLang] ?? '').some((text) => meanings.has(normalizeText(text)))
   );
+}
+
+/**
+ * What "Report a problem" shows for a word asked in an exercise (written quiz, multiple choice):
+ * a word of the built-in list is reported to the team, an own word is corrected by the user.
+ * `given` = the wrong answer, if any.
+ */
+export function contentItemOfWord(word: Word, bank: BankEntry[], given?: string): ContentItem {
+  const entry = bankEntryOfWord(word, bank);
+  return {
+    sourceLang: word.sourceLang,
+    targetLang: word.targetLang,
+    term: word.term,
+    translation: meaningsToText(word),
+    given: given?.trim() || undefined,
+    example: word.meanings.flatMap((meaning) => meaning.examples)[0],
+    origin: entry ? 'bank' : 'own',
+    bankId: entry?.id,
+    wordId: word.id,
+  };
 }
 
 /** Reasons that make sense for this item: "my answer was right" needs an answer, "example" an example. */

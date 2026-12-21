@@ -59,6 +59,7 @@
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "server-copies": "node scripts/server-copies.mjs",
     "pubblica": "npx eas-cli@latest update --branch tester --environment preview --platform all --message"
   },
   "private": true,

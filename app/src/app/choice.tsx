@@ -7,8 +7,8 @@
 // multiple choice ignores the mode (it has its own words).
 // Like the quiz it lives in the root stack, above the tabs, so closing it goes back to Train.
 
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -20,7 +20,6 @@ import { HeaderButton } from '@/components/HeaderButton';
 import { Pill } from '@/components/Pill';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
-import { Section } from '@/components/Section';
 import { SpeakButton } from '@/components/SpeakButton';
 import { WORD_BANK } from '@/content/wordBank';
 import { buildChoiceQuiz, type ChoiceOptions, type ChoiceQuestion } from '@/domain/choiceQuiz';
@@ -28,16 +27,15 @@ import { quizOptionsFromParams, type QuizParams } from '@/domain/quiz';
 import { reviewBox } from '@/domain/review';
 import { TopicBadge } from '@/components/TopicBadge';
 import { ExampleHint } from '@/components/ExampleHint';
-import { Confetti } from '@/components/Confetti';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { OutcomeCard } from '@/components/OutcomeCard';
-import { celebrates, outcomeSound, trainingOutcome } from '@/domain/outcome';
 import { bankKind } from '@/domain/bankKind';
-import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
+import { addAcceptedTranslation, useTrainingRound } from '@/hooks/useTrainingRound';
 import { CHOICE_MAX_BOX, meaningsToText, type Word } from '@/domain/word';
-import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
+import { contentItemOfWord } from '@/domain/contentReport';
+import { closeTraining, TrainingResults } from '@/components/TrainingResults';
+import { useContentReport } from '@/hooks/useContentReport';
 import { useT } from '@/i18n';
-import { playSound, soundsForScreen } from '@/services/sounds';
+import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
 import { loadExample } from '@/services/exampleHint';
 import { useActivityStore } from '@/store/activityStore';
@@ -50,8 +48,6 @@ type ChoiceParams = QuizParams & { kind?: string };
 
 /** After a right answer the next question comes by itself; a wrong one waits for "Next". */
 const AUTO_NEXT_MS = 900;
-
-type Mistake = { question: ChoiceQuestion; given: string };
 
 export default function ChoiceScreen() {
   const t = useT();
@@ -67,9 +63,6 @@ export default function ChoiceScreen() {
   const show = useDisplayCase();
   const words = useWordsOfPair(pair);
   const recordChoiceAnswer = useWordStore((state) => state.recordChoiceAnswer);
-  const recordQuizFinished = useActivityStore((state) => state.recordQuizFinished);
-  // Sounds loaded and audio session on while the screen is open
-  useEffect(soundsForScreen, []);
 
   // With few words the wrong answers come from the built-in word list
   const answerLanguage = options.direction === 'forward' ? pair.target : pair.source;
@@ -82,27 +75,17 @@ export default function ChoiceScreen() {
       WORD_BANK.map((entry) => ({ text: entry.text[answerLanguage], topics: entry.topics, kind: bankKind(entry) }))
     );
 
-  const [questions, setQuestions] = useState(() => build(options));
-  // Our example sentences of the built-in words of the round: asked for once at the start and
-  // waited for 3 s at most (services/bankExamples.ts), then the round starts anyway
-  const bankIds = useMemo(() => (bankIdsOfWords(questions.map((item) => item.word))), [questions]);
-  const examplesReady = useBankExamplesReady(bankIds, [options.direction === 'forward' ? pair.source : pair.target]);
-  const [index, setIndex] = useState(0);
+  const round = useTrainingRound<ChoiceQuestion, ChoiceOptions>(build, options, listening ? null : promptLanguage);
+  const { questions, index, question, finished, isLast, mistakes, exampleUsed, examplesReady } = round;
   /** Index of the answer tapped, or null while the question is open. */
   const [picked, setPicked] = useState<number | null>(null);
   /** Boxes of the word before the answer (to show "+½" or "−1" afterwards). */
   const [boxBefore, setBoxBefore] = useState<{ box: number; half: boolean } | null>(null);
-  // "Show an example" used on this question: a right answer then doesn't move the word forward
-  const [exampleUsed, setExampleUsed] = useState(false);
-  const [mistakes, setMistakes] = useState<Mistake[]>([]);
   // The word's stats before the answer ("my answer was right" undoes a wrong one)
   const statsBefore = useRef<Word['stats'] | null>(null);
-  const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
+  const report = useContentReport();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const question = questions[index] as ChoiceQuestion | undefined;
-  const finished = index >= questions.length;
-  const isLast = index === questions.length - 1;
   const answeredCount = index + (picked !== null ? 1 : 0);
 
   // Listening: the word is read as soon as the question appears
@@ -123,20 +106,13 @@ export default function ChoiceScreen() {
     []
   );
 
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/train'));
-
   const next = () => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
     }
-    if (isLast) {
-      recordQuizFinished(questions.length, mistakes.length);
-      playSound(outcomeSound(trainingOutcome(questions.length - mistakes.length, questions.length)));
-    }
-    setIndex((current) => current + 1);
+    if (!round.advance()) return;
     setPicked(null);
-    setExampleUsed(false);
   };
 
   const pick = (choice: number) => {
@@ -159,24 +135,8 @@ export default function ChoiceScreen() {
     if (correct) {
       timer.current = setTimeout(next, AUTO_NEXT_MS);
     } else {
-      setMistakes((current) => [...current, { question, given: question.options[choice] }]);
+      round.addMistake(question, question.options[choice]);
     }
-  };
-
-  /** What "Report a problem" shows for a question: own words are corrected, the others reported. */
-  const reportItemFor = (asked: ChoiceQuestion, answer?: string): ContentItem => {
-    const entry = bankEntryOfWord(asked.word, WORD_BANK);
-    return {
-      sourceLang: asked.word.sourceLang,
-      targetLang: asked.word.targetLang,
-      term: asked.word.term,
-      translation: meaningsToText(asked.word),
-      given: answer?.trim() || undefined,
-      example: asked.word.meanings.flatMap((meaning) => meaning.examples)[0],
-      origin: entry ? 'bank' : 'own',
-      bankId: entry?.id,
-      wordId: asked.word.id,
-    };
   };
 
   /** Right after an answer: about this word only. */
@@ -188,44 +148,32 @@ export default function ChoiceScreen() {
       timer.current = null;
     }
     const wrong = picked !== null && picked !== question.correctIndex;
-    setReportItems([reportItemFor(question, wrong && picked !== null ? question.options[picked] : undefined)]);
+    report.open([contentItemOfWord(question.word, WORD_BANK, wrong && picked !== null ? question.options[picked] : undefined)]);
   };
 
   /** End of the round: any word of the round, the wrong ones first. */
-  const openRoundReport = () =>
-    setReportItems(questions.map((asked) => reportItemFor(asked, mistakes.find((mistake) => mistake.question === asked)?.given)));
-
-  const editWord = (item: ContentItem) => {
-    setReportItems(null);
-    if (item.wordId) router.push({ pathname: '/edit-word/[id]', params: { id: item.wordId } });
-  };
+  const roundItems = () =>
+    questions.map((asked) => contentItemOfWord(asked.word, WORD_BANK, mistakes.find((mistake) => mistake.question === asked)?.given));
 
   /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
   const acceptAnswer = () => {
     if (!question || picked === null || picked === question.correctIndex) return;
-    const given = question.options[picked];
-    const { words: all, updateWord } = useWordStore.getState();
-    const word = all.find((current) => current.id === question.word.id);
+    const word = useWordStore.getState().words.find((current) => current.id === question.word.id);
     if (!word) return;
     if (statsBefore.current && !listening) {
-      updateWord(word.id, { stats: statsBefore.current });
+      useWordStore.getState().updateWord(word.id, { stats: statsBefore.current });
       recordChoiceAnswer(word.id, true);
       statsBefore.current = null;
     }
-    if (answerLanguage === word.targetLang && !word.meanings.some((meaning) => meaning.text === given)) {
-      updateWord(word.id, { meanings: [...word.meanings, { text: given, examples: [] }] });
-    }
+    addAcceptedTranslation(word.id, question.options[picked], answerLanguage);
     setPicked(question.correctIndex);
     setBoxBefore(null);
-    setMistakes((current) => current.filter((mistake) => mistake.question !== question));
+    round.forgive(question);
   };
 
   const startRound = (roundOptions: ChoiceOptions) => {
-    setQuestions(build(roundOptions));
-    setIndex(0);
+    round.restart(roundOptions);
     setPicked(null);
-    setExampleUsed(false);
-    setMistakes([]);
   };
 
   /** Ends now: the results count only the questions already answered. */
@@ -235,11 +183,10 @@ export default function ChoiceScreen() {
       timer.current = null;
     }
     if (answeredCount === 0) {
-      close();
+      closeTraining();
       return;
     }
-    setQuestions(questions.slice(0, answeredCount));
-    setIndex(answeredCount);
+    round.endAfter(answeredCount);
     setPicked(null);
   };
 
@@ -259,62 +206,30 @@ export default function ChoiceScreen() {
                   : t.exercises.tooFew}
             </AppText>
           </Card>
-          <Button label={t.quiz.done} tone="secondary" onPress={close} />
+          <Button label={t.quiz.done} tone="secondary" onPress={closeTraining} />
         </Screen>
       </>
     );
   }
 
   if (finished || !question) {
-    const correctCount = questions.length - mistakes.length;
-    const mistakeIds = mistakes.map(({ question: wrong }) => wrong.word.id);
-    const outcome = trainingOutcome(correctCount, questions.length);
-
     return (
       <>
         <Stack.Screen options={{ title: t.quiz.resultTitle, headerRight: () => null }} />
-        <Screen>
-          <OutcomeCard outcome={outcome} title={t.outcome[outcome as 'perfect' | 'great' | 'ok' | 'review']}>
-            <AppText variant="display">
-              {correctCount} / {questions.length}
-            </AppText>
-            <AppText color="textMuted">{t.quiz.score(correctCount, questions.length)}</AppText>
-            <View style={styles.fullWidth}>
-              <ProgressBar progress={correctCount / questions.length} />
-            </View>
-          </OutcomeCard>
-
-          <Section title={t.quiz.mistakes}>
-            {mistakes.length === 0 ? (
-              <Card>
-                <AppText>{t.quiz.perfect}</AppText>
-              </Card>
-            ) : (
-              mistakes.map(({ question: wrong, given }) => (
-                <Card key={wrong.word.id}>
-                  <AppText variant="bodyBold">
-                    {show(wrong.word.term, pair.source)} → {show(meaningsToText(wrong.word), pair.target)}
-                  </AppText>
-                  <AppText variant="small" color="textMuted">
-                    {t.quiz.yourAnswer} {show(given, optionLanguage)}
-                  </AppText>
-                </Card>
-              ))
-            )}
-          </Section>
-
-          {mistakes.length > 0 ? (
-            <Button
-              label={t.quiz.retryMistakes}
-              onPress={() => startRound({ ...options, mode: 'all', count: 0, wordIds: mistakeIds })}
-            />
-          ) : null}
-          <Button label={t.quiz.again} tone={mistakes.length > 0 ? 'secondary' : 'primary'} onPress={() => startRound(options)} />
-          <Button label={t.quiz.done} tone="secondary" onPress={close} />
-          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
-          <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onEdit={editWord} />
-        </Screen>
-        {celebrates(outcome) ? <Confetti /> : null}
+        <TrainingResults
+          total={questions.length}
+          mistakes={mistakes.map(({ question: wrong, given }) => ({
+            key: wrong.word.id,
+            text: `${show(wrong.word.term, pair.source)} → ${show(meaningsToText(wrong.word), pair.target)}`,
+            given: show(given, optionLanguage),
+          }))}
+          onRetryMistakes={() =>
+            startRound({ ...options, mode: 'all', count: 0, wordIds: mistakes.map(({ question: wrong }) => wrong.word.id) })
+          }
+          onAgain={() => startRound(options)}
+          report={report}
+          roundItems={roundItems}
+        />
       </>
     );
   }
@@ -396,7 +311,7 @@ export default function ChoiceScreen() {
               load={() => loadExample(question.word, options.direction === 'forward', pair)}
               highlight={question.prompt}
               language={promptLanguage}
-              onUse={() => setExampleUsed(true)}
+              onUse={round.markExampleUsed}
               disabled={answered}
               hint={t.exampleHint.training}
               usedNote={t.exampleHint.trainingUsed}
@@ -464,7 +379,7 @@ export default function ChoiceScreen() {
           </Appear>
         ) : null}
 
-        <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} onAcceptAnswer={acceptAnswer} onEdit={editWord} />
+        <ContentReportSheet items={report.items} onClose={report.close} onAcceptAnswer={acceptAnswer} onEdit={report.edit} />
       </Screen>
     </>
   );
@@ -473,12 +388,6 @@ export default function ChoiceScreen() {
 const styles = StyleSheet.create({
   centered: {
     textAlign: 'center',
-  },
-  centeredCard: {
-    alignItems: 'center',
-  },
-  fullWidth: {
-    alignSelf: 'stretch',
   },
   flex: {
     flex: 1,

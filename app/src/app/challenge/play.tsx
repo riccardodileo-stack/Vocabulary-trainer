@@ -10,25 +10,24 @@
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Confetti } from '@/components/Confetti';
-import { OutcomeCard } from '@/components/OutcomeCard';
-import { celebrates, challengeOutcome, outcomeSound } from '@/domain/outcome';
+import { challengeOutcome, outcomeSound } from '@/domain/outcome';
 import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { RoundOptions } from '@/components/challenge/RoundOptions';
+import { RoundResult } from '@/components/challenge/RoundResult';
+import { RoundWheel } from '@/components/challenge/RoundWheel';
 import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { ExampleHint } from '@/components/ExampleHint';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
-import { Section } from '@/components/Section';
 import { SpeakButton } from '@/components/SpeakButton';
 import { TextField, type TextFieldRef } from '@/components/TextField';
-import { TopicBadge, TopicIcon } from '@/components/TopicBadge';
-import { TopicWheel } from '@/components/TopicWheel';
+import { TopicIcon } from '@/components/TopicBadge';
 import { WORD_BANK } from '@/content/wordBank';
 import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
 import { accountProblem } from '@/domain/account';
@@ -53,7 +52,7 @@ import { playSound, soundsForScreen } from '@/services/sounds';
 import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
-import { radius, spacing, touchTarget, useTheme } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 /** How long right / wrong stays on screen before the next word. */
@@ -307,31 +306,7 @@ export default function ChallengeRoundScreen() {
     return (
       <>
         <Stack.Screen options={{ title, headerLargeTitle: false }} />
-        {/* The wheel page doesn't scroll: everything stays still while it spins */}
-        <Screen scrollEnabled={false} bounces={false}>
-          <AppText variant="title" style={styles.centered} accessibilityRole="header">
-            {t.challenges.drawTitle}
-          </AppText>
-          <TopicWheel topics={wheel.topics} topic={wheel.topic} onLanded={() => setDrawn(true)} />
-          <View style={styles.drawResult} accessibilityLiveRegion="polite">
-            {drawn ? (
-              <Appear from="down" style={styles.drawResult}>
-                <AppText color="textMuted">{t.challenges.drawResult}</AppText>
-                <TopicBadge topic={wheel.topic} label={t.topicsShort[wheel.topic]} centered />
-              </Appear>
-            ) : (
-              <AppText color="textMuted">{t.challenges.drawSpinning}</AppText>
-            )}
-          </View>
-          {drawn ? (
-            <Appear>
-              <Button label={t.challenges.drawStart} onPress={() => setPhase('go')} />
-            </Appear>
-          ) : null}
-          <AppText variant="small" color="textMuted" style={styles.centered}>
-            {t.challenges.drawHint}
-          </AppText>
-        </Screen>
+        <RoundWheel topics={wheel.topics} topic={wheel.topic} drawn={drawn} onLanded={() => setDrawn(true)} onStart={() => setPhase('go')} />
       </>
     );
   }
@@ -351,68 +326,21 @@ export default function ChallengeRoundScreen() {
   }
 
   if (result) {
-    const winner = result.theirs ? roundWinner(result, result.theirs) : undefined;
-    const outcome = challengeOutcome(winner);
-    const missed = questions.filter((item, i) => !answers[i]?.correct);
     return (
       <>
         <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
-        <Screen>
-          <OutcomeCard
-            outcome={outcome}
-            title={winner === 'me' ? t.challenges.roundWon : winner === 'them' ? t.challenges.roundLost : winner === null ? t.challenges.roundTie : undefined}>
-            <AppText variant="display">
-              {result.correct} / {questions.length}
-            </AppText>
-            <View style={styles.time}>
-              <ChallengeSymbol name="timer" color="textMuted" />
-              <AppText color="textMuted">{formatRoundTime(result.timeMs)}</AppText>
-            </View>
-            {result.theirs ? (
-              <AppText color="textMuted" style={styles.centered}>
-                {t.challenges.theirResult(result.theirs.correct, formatRoundTime(result.theirs.timeMs))}
-              </AppText>
-            ) : (
-              <AppText color="textMuted" style={styles.centered}>
-                {t.challenges.waitTheirTurn}
-              </AppText>
-            )}
-          </OutcomeCard>
-
-          <Section title={t.challenges.wordsOfRound}>
-            <Card style={styles.list}>
-              {questions.map((item, i) => {
-                const right = answers[i]?.correct;
-                const own = findOwnWord(words, item, ownPair);
-                const canAdd = !right && !own && !added.includes(item.prompt);
-                return (
-                  <View key={`${item.prompt}-${i}`} style={[styles.wordRow, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                    <ChallengeSymbol name={right ? 'right' : 'wrong'} size={22} color={right ? 'primary' : 'danger'} />
-                    <View style={styles.flex}>
-                      <AppText variant="bodyBold">{show(item.prompt, loaded.settings.source)}</AppText>
-                      <AppText variant="small" color="textMuted">
-                        {show(item.correctText, item.answerLanguage)}
-                        {!right && answers[i]?.given ? ` · ${t.quiz.yourAnswer} ${answers[i].given}` : ''}
-                      </AppText>
-                    </View>
-                    {canAdd ? <Button label={t.challenges.addWord} size="sm" tone="secondary" onPress={() => addToVocabulary(item)} /> : null}
-                    {added.includes(item.prompt) ? <AppText variant="small" color="primary">{t.challenges.added}</AppText> : null}
-                  </View>
-                );
-              })}
-            </Card>
-            {missed.length > 0 ? (
-              <AppText variant="small" color="textMuted">
-                {t.challenges.addHint}
-              </AppText>
-            ) : null}
-          </Section>
-
-          <Button label={t.challenges.backToChallenge} onPress={() => router.back()} />
-          <Button label={t.contentReport.button} tone="warning" onPress={openRoundReport} />
+        <RoundResult
+          result={result}
+          questions={questions}
+          answers={answers}
+          source={loaded.settings.source}
+          canAdd={(item) => !findOwnWord(words, item, ownPair) && !added.includes(item.prompt)}
+          isAdded={(item) => added.includes(item.prompt)}
+          onAdd={addToVocabulary}
+          onBack={() => router.back()}
+          onReport={openRoundReport}>
           <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} />
-        </Screen>
-        {celebrates(outcome) ? <Confetti /> : null}
+        </RoundResult>
       </>
     );
   }
@@ -477,30 +405,14 @@ export default function ChallengeRoundScreen() {
         ) : null}
 
         {choice ? (
-          <View style={styles.options}>
-            {question.options!.map((option, i) => {
-              const state = picked === null ? 'open' : i === question.correctIndex ? 'right' : i === picked ? 'wrong' : 'other';
-              const look = {
-                open: { bg: colors.card, border: colors.border, text: 'text' as const },
-                right: { bg: colors.primarySoft, border: colors.primary, text: 'primaryStrong' as const },
-                wrong: { bg: colors.dangerSoft, border: colors.danger, text: 'danger' as const },
-                other: { bg: colors.card, border: colors.border, text: 'textMuted' as const },
-              }[state];
-              return (
-                <Pressable
-                  key={`${index}-${option}`}
-                  onPress={() => pick(i)}
-                  disabled={picked !== null}
-                  accessibilityRole="button"
-                  accessibilityLabel={option}
-                  style={({ pressed }) => [styles.option, { backgroundColor: look.bg, borderColor: look.border }, pressed && styles.pressed]}>
-                  <AppText variant="bodyBold" color={look.text}>
-                    {show(option, question.answerLanguage)}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
+          <RoundOptions
+            questionKey={index}
+            options={question.options!}
+            correctIndex={question.correctIndex}
+            picked={picked}
+            language={question.answerLanguage}
+            onPick={pick}
+          />
         ) : (
           <>
             <TextField
@@ -528,26 +440,12 @@ export default function ChallengeRoundScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
   centered: { textAlign: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   clock: { marginLeft: 'auto' },
   tabular: { fontVariant: ['tabular-nums'] },
   time: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  drawResult: { alignItems: 'center', gap: spacing.sm, minHeight: 72 },
   topic: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   promptCard: { paddingVertical: spacing.xl, gap: spacing.xs },
   speak: { position: 'absolute', right: spacing.xs, bottom: spacing.xs },
-  options: { gap: spacing.md },
-  option: {
-    minHeight: touchTarget + spacing.md,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-  },
-  pressed: { opacity: 0.7 },
-  list: { paddingVertical: 0 },
-  wordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
 });

@@ -6,11 +6,11 @@
 // (badge on the profile tab). Mounted once in app/_layout.tsx, only with an account.
 
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 
 import { MAX_SAVES, streakStatus } from '@/domain/activity';
 import { canClaimSave, type ChallengeSummary } from '@/domain/challenge';
 import { dayKey } from '@/domain/dates';
+import { onForeground } from '@/hooks/foreground';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { claimChallengeSave, fetchChallengeRewards, fetchChallenges } from '@/services/challenges';
 import { useActivityStore } from '@/store/activityStore';
@@ -57,12 +57,10 @@ export function useChallengeSync(enabled: boolean) {
     refreshChallenges();
     // Also the friend requests to answer (badge on the profile tab)
     refreshFriendCounts();
-    const appState = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        refreshChallenges();
-        refreshFriendCounts();
-      }
+    // Back in the app (not after a few seconds away: hooks/foreground.ts)
+    return onForeground(() => {
+      refreshChallenges();
+      refreshFriendCounts();
     });
-    return () => appState.remove();
   }, [enabled]);
 }

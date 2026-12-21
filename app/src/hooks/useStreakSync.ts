@@ -4,9 +4,9 @@
 // Offline nothing happens: the next occasion sends the numbers again.
 
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 
 import { streakSnapshot } from '@/domain/activity';
+import { onForeground } from '@/hooks/foreground';
 import { saveStreak } from '@/services/streaks';
 import { useActivityStore } from '@/store/activityStore';
 
@@ -50,15 +50,12 @@ export function useStreakSync(enabled: boolean) {
         timer = setTimeout(syncStreak, SYNC_DELAY_MS);
       }
     });
-    const appState = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        syncStreak();
-      }
-    });
+    // Back in the app (not after a few seconds away: hooks/foreground.ts)
+    const stopForeground = onForeground(syncStreak);
     return () => {
       clearTimeout(timer);
       unsubscribe();
-      appState.remove();
+      stopForeground();
     };
   }, [enabled]);
 }

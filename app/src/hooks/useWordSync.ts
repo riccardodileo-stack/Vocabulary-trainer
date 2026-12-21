@@ -7,10 +7,10 @@
 // Mounted once in app/_layout.tsx, only with an account (guests too).
 
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 
 import { changesToSend, mergeServerWords, SYNC_CHUNK, wordUpdatedAt, type WordChange } from '@/domain/wordSync';
-import { supabase } from '@/services/supabase';
+import { onForeground } from '@/hooks/foreground';
+import { currentUserId } from '@/services/account';
 import { syncWords } from '@/services/words';
 import { useWordStore } from '@/store/wordStore';
 
@@ -29,8 +29,7 @@ function later(a: string, b: string): string {
 }
 
 async function runSync(): Promise<void> {
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id;
+  const userId = await currentUserId();
   if (!userId) return;
 
   const start = useWordStore.getState();
@@ -110,15 +109,12 @@ export function useWordSync(enabled: boolean) {
         timer = setTimeout(syncWordsNow, SYNC_DELAY_MS);
       }
     });
-    const appState = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        syncWordsNow();
-      }
-    });
+    // Back in the app (not after a few seconds away: hooks/foreground.ts)
+    const stopForeground = onForeground(syncWordsNow);
     return () => {
       clearTimeout(timer);
       unsubscribe();
-      appState.remove();
+      stopForeground();
     };
   }, [enabled]);
 }

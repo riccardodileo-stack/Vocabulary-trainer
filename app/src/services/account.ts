@@ -3,6 +3,7 @@
 // The rules (unique nickname, friend codes, requests) are checked by the database functions:
 // see supabase/migrations/*_profiles_friends.sql on the `server` branch.
 
+import type { Session } from '@supabase/supabase-js';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
@@ -70,6 +71,32 @@ export async function nicknameAvailability(nickname: string): Promise<NicknameAv
 }
 
 /** Signs in as a guest: an account without email, recognised by its hidden id. */
+/** The id of the signed-in account (guest or email), from the session saved on the phone: no network. */
+export async function currentUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+/** The signed-in account as the server knows it (checks the session online), or null. */
+export async function verifiedUser(): Promise<{ id: string; isGuest: boolean; email: string } | null> {
+  const { data } = await supabase.auth.getUser();
+  return data.user ? { id: data.user.id, isGuest: data.user.is_anonymous === true, email: data.user.email ?? '' } : null;
+}
+
+/**
+ * Follows the session: called now with the saved one, then at every sign-in, sign-out or change
+ * of the account (deferred a moment, as Supabase advises). Returns the unsubscribe.
+ */
+export function watchSession(onChange: (session: Session | null) => void): () => void {
+  supabase.auth.getSession().then(({ data }) => onChange(data.session));
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+      setTimeout(() => onChange(session), 0);
+    }
+  });
+  return () => data.subscription.unsubscribe();
+}
+
 export async function signInAsGuest(): Promise<void> {
   const { error } = await supabase.auth.signInAnonymously();
   if (error) throw error;

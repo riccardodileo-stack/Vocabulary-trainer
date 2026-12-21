@@ -5,10 +5,10 @@
 // occasion sends it again.
 
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 
 import { computeAchievements } from '@/domain/achievements';
 import { buildProfileStats } from '@/domain/friendProfile';
+import { onForeground } from '@/hooks/foreground';
 import { saveProfileStats } from '@/services/profileStats';
 import { useActivityStore } from '@/store/activityStore';
 import { useChallengeStore } from '@/store/challengeStore';
@@ -69,15 +69,11 @@ export function useProfileStatsSync(enabled: boolean) {
         }
       }),
     ];
-    const appState = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        syncProfileStats();
-      }
-    });
+    // Back in the app (not after a few seconds away: hooks/foreground.ts)
+    unsubscribers.push(onForeground(syncProfileStats));
     return () => {
       clearTimeout(timer);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
-      appState.remove();
     };
   }, [enabled]);
 }

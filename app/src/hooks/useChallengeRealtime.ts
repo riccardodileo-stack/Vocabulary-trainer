@@ -1,5 +1,6 @@
 // Challenges in real time: while the app is in the foreground it listens to the private
-// Realtime channel of the user ("user:<id>", Supabase). The server sends a message there,
+// Realtime channel of the user ("user:<id>", Supabase; listenToChallenges in services/challenges.ts).
+// The server sends a message there,
 // with only the id of the challenge, whenever a challenge of his changes (trigger
 // challenges_notify, migration 20261221100000_challenge_realtime.sql in the `server` branch):
 // the friend played or created a round, accepted, declined, left, the time ran out…
@@ -7,12 +8,11 @@
 // the screens that are open (they watch useChallengeChanges). In the background the channel
 // is closed; coming back, useChallengeSync reads everything again anyway.
 
-import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 
-import { supabase } from '@/services/supabase';
+import { listenToChallenges } from '@/services/challenges';
 
 import { refreshChallenges } from './useChallengeSync';
 
@@ -25,7 +25,7 @@ const GROUP_MS = 400;
 export function useChallengeRealtime(userId: string | null) {
   useEffect(() => {
     if (!userId) return;
-    let channel: RealtimeChannel | null = null;
+    let stop: (() => void) | null = null;
     let wanted = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const changed = new Set<string>();
@@ -41,29 +41,27 @@ export function useChallengeRealtime(userId: string | null) {
       }, GROUP_MS);
     };
 
+    let connecting = false;
     const connect = async () => {
       wanted = true;
-      if (channel) return;
+      if (stop || connecting) return;
+      connecting = true;
       try {
-        // The channel is private: Realtime must know who is asking
-        await supabase.realtime.setAuth();
+        const stopListening = await listenToChallenges(userId, onMessage);
+        // Gone to the background meanwhile: stop at once
+        if (wanted) stop = stopListening;
+        else stopListening();
       } catch {
         // Not signed in any more: nothing to listen to
-        return;
+      } finally {
+        connecting = false;
       }
-      if (!wanted || channel) return;
-      channel = supabase
-        .channel(`user:${userId}`, { config: { private: true } })
-        .on('broadcast', { event: 'challenge' }, ({ payload }) => onMessage(payload?.id))
-        .subscribe();
     };
 
     const disconnect = () => {
       wanted = false;
-      if (channel) {
-        supabase.removeChannel(channel);
-        channel = null;
-      }
+      stop?.();
+      stop = null;
     };
 
     if (AppState.currentState === 'active') connect();

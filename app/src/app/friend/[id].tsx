@@ -14,26 +14,18 @@ import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { ChallengeSymbol } from '@/components/ChallengeParts';
 import { Card } from '@/components/Card';
-import { MedalBadge } from '@/components/MedalBadge';
+import { ChallengeSymbol } from '@/components/ChallengeParts';
+import { FriendMatches } from '@/components/friends/FriendMatches';
+import { FriendStats } from '@/components/friends/FriendStats';
 import { FriendStreakTiles } from '@/components/ProfileVisuals';
-import { Section } from '@/components/Section';
 import { AVATAR_PRESETS, isAvatarId } from '@/content/avatars';
 import { accountProblem } from '@/domain/account';
-import type { Achievement } from '@/domain/achievements';
 import { dayKey } from '@/domain/dates';
-import {
-  daysSinceTraining,
-  friendAchievements,
-  friendStreakToday,
-  type FriendProfile,
-} from '@/domain/friendProfile';
-import { LANGUAGES } from '@/domain/languages';
-import { TopicBadge } from '@/components/TopicBadge';
+import { daysSinceTraining, friendStreakToday, type FriendProfile } from '@/domain/friendProfile';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useBlockUser } from '@/hooks/useBlockUser';
-import { useT, useUiLanguage } from '@/i18n';
+import { useT } from '@/i18n';
 import { photoUrl, removeFriend } from '@/services/account';
 import { fetchFriendProfile } from '@/services/profileStats';
 import { spacing, useTheme } from '@/theme';
@@ -101,11 +93,6 @@ export default function FriendProfileSheet() {
     ]);
   }, [nickname, params.id, t]);
 
-  const medalLabel = (achievement: Achievement) => {
-    const title = t.achievements[achievement.id].title;
-    return `${title}, ${achievement.tier ? t.medalTiers[achievement.tier] : t.profile.medalLocked}`;
-  };
-
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -164,66 +151,7 @@ export default function FriendProfileSheet() {
 
       {profile?.stats ? (
         <Appear from="down">
-          <View style={styles.sections}>
-            {profile.stats.languages.length > 0 || profile.stats.nativeLanguage ? (
-              <Section
-                title={t.friendProfile.languages}
-                hint={
-                  profile.stats.nativeLanguage
-                    ? t.friendProfile.native(
-                        `${LANGUAGES[profile.stats.nativeLanguage].flag} ${LANGUAGES[profile.stats.nativeLanguage].nativeName}`
-                      )
-                    : undefined
-                }>
-                {profile.stats.languages.length > 0 ? (
-                  <Card style={styles.list}>
-                    {profile.stats.languages.map((language, index) => (
-                      <View
-                        key={language.code}
-                        style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                        <AppText style={styles.flag}>{LANGUAGES[language.code].flag}</AppText>
-                        <AppText variant="bodyBold" style={styles.flex}>
-                          {LANGUAGES[language.code].nativeName}
-                        </AppText>
-                        <AppText variant="small" color="textMuted">
-                          {t.friendProfile.languageWords(language.words, language.learned)}
-                        </AppText>
-                      </View>
-                    ))}
-                  </Card>
-                ) : null}
-              </Section>
-            ) : null}
-
-            <Section title={t.friendProfile.medals}>
-              <View style={styles.medals}>
-                {friendAchievements(profile.stats.medals).map((achievement) => (
-                  <MedalBadge
-                    key={achievement.id}
-                    achievement={achievement}
-                    title={t.achievements[achievement.id].title}
-                    tierLabel={achievement.tier ? t.medalTiers[achievement.tier] : null}
-                    accessibilityLabel={medalLabel(achievement)}
-                  />
-                ))}
-              </View>
-            </Section>
-
-            {profile.stats.topics.length > 0 ? (
-              <Section title={t.friendProfile.topics}>
-                <View style={styles.chips}>
-                  {profile.stats.topics.map((topic) => (
-                    <TopicBadge
-                      key={topic.id}
-                      topic={topic.id}
-                      label={`${t.topicsShort[topic.id]} · ${t.friendProfile.topicWords(topic.words)}`}
-                    />
-                  ))}
-                </View>
-              </Section>
-            ) : null}
-
-          </View>
+          <FriendStats stats={profile.stats} />
         </Appear>
       ) : null}
 
@@ -269,90 +197,9 @@ export default function FriendProfileSheet() {
   );
 }
 
-/** The challenges between the user and this friend: totals and the last 5 matches. */
-function FriendMatches({ profile }: { profile: FriendProfile }) {
-  const t = useT();
-  const language = useUiLanguage();
-  const { colors } = useTheme();
-  const { record, history } = profile;
-  const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
-  const totals = [
-    { label: t.friendProfile.played, value: record.played, color: 'text' as const },
-    { label: t.friendProfile.won, value: record.won, color: 'primaryStrong' as const },
-    { label: t.friendProfile.lost, value: record.lost, color: 'danger' as const },
-  ];
-
-  return (
-    <Section title={t.friendProfile.matchesTitle}>
-      <View style={styles.totals}>
-        {totals.map((total) => (
-          <Card key={total.label} style={styles.total} accessible accessibilityLabel={`${total.value} ${total.label}`}>
-            <AppText variant="title" color={total.color}>
-              {total.value}
-            </AppText>
-            <AppText variant="small" color="textMuted">
-              {total.label}
-            </AppText>
-          </Card>
-        ))}
-      </View>
-      {history.length === 0 ? (
-        <AppText color="textMuted">{t.friendProfile.noMatches}</AppText>
-      ) : (
-        <Card style={styles.list}>
-          {history.map((match, index) => {
-            const result =
-              match.winner === 'me' ? t.friendProfile.matchWon : match.winner === 'them' ? t.friendProfile.matchLost : t.friendProfile.matchDraw;
-            return (
-              <View
-                key={match.id}
-                accessible
-                style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                <ChallengeSymbol
-                  name={match.winner === 'me' ? 'trophy' : match.winner === 'them' ? 'wrong' : 'duel'}
-                  size={20}
-                  color={match.winner === 'me' ? 'primary' : match.winner === 'them' ? 'danger' : 'textMuted'}
-                />
-                <View style={styles.flex}>
-                  <AppText variant="bodyBold">
-                    {result} {match.myRounds}–{match.theirRounds}
-                  </AppText>
-                  {match.expired ? (
-                    <AppText variant="small" color="textMuted">
-                      {t.friendProfile.matchExpired}
-                    </AppText>
-                  ) : null}
-                </View>
-                {match.finishedAt ? (
-                  <AppText variant="small" color="textMuted">
-                    {date.format(new Date(match.finishedAt))}
-                  </AppText>
-                ) : null}
-              </View>
-            );
-          })}
-        </Card>
-      )}
-    </Section>
-  );
-}
-
 const styles = StyleSheet.create({
   safetyRow: { flexDirection: 'row', gap: spacing.sm },
   safetyButton: { flex: 1 },
-  totals: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  total: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: spacing.md,
-  },
-  centered: {
-    textAlign: 'center',
-  },
   container: {
     padding: spacing.lg,
     paddingTop: spacing.xl,
@@ -370,32 +217,5 @@ const styles = StyleSheet.create({
   message: {
     gap: spacing.sm,
     alignItems: 'flex-start',
-  },
-  sections: {
-    gap: spacing.lg,
-  },
-  list: {
-    paddingVertical: 0,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm + 2,
-  },
-  flag: {
-    fontSize: 22,
-  },
-  flex: {
-    flex: 1,
-  },
-  medals: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
   },
 });

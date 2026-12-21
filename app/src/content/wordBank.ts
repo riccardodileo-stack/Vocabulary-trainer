@@ -12,9 +12,9 @@
 //
 // To add words, append rows here, in the section of their first category (the id is the first
 // English alternative, so it must be unique). Each category should keep at least 10 words for
-// each group of levels (A, B, C): a test checks it. The words of the day are chosen by the server
-// from a copy of this list (table bank_words, branch `server`): a new word goes in both, with
-// the same id (see the server README, "Parole del giorno").
+// each group of levels (A, B, C): a test checks it. The server has copies of this list (answers of
+// the challenges, words of the day): after a change run `npm run server-copies` (scripts/
+// server-copies.mjs) and bring the files it writes into the `server` branch.
 
 import type { LanguageCode } from '../domain/languages';
 import type { TopicId } from '../domain/topics';

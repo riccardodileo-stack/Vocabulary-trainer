@@ -16,8 +16,7 @@ import { randomAvatarId } from '@/content/avatars';
 import { accountProblem } from '@/domain/account';
 import { finishProfile } from '@/hooks/useAccountSession';
 import { useT } from '@/i18n';
-import { signInAsGuest } from '@/services/account';
-import { supabase } from '@/services/supabase';
+import { currentUserId, signInAsGuest } from '@/services/account';
 import { useProfileStore } from '@/store/profileStore';
 import { spacing } from '@/theme';
 
@@ -37,9 +36,8 @@ export default function WelcomeGuestScreen() {
     setBusy(true);
     setError(null);
     try {
-      const { data } = await supabase.auth.getSession();
       // A guest account created a moment ago (e.g. the nick was taken) is used again
-      if (!data.session) {
+      if (!(await currentUserId())) {
         await signInAsGuest();
       }
       await finishProfile(nickname, avatar, photo);
