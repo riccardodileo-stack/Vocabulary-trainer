@@ -130,7 +130,7 @@ Il controllo usa **copie** di file dell'app in `functions/_shared/app/` (`text.t
 
 ### Copie dei file dell'app
 
-Alcuni file del server **sono generati dall'app** e non vanno modificati qui: `functions/_shared/app/text.ts`, `wordBank.ts`, `topicModel.ts`, `types.ts` e `seed/bank_words.sql` (la lista integrata nella tabella `bank_words`, per le parole del giorno). Dopo una modifica nell'app a `src/domain/text.ts`, `src/content/wordBank.ts` o `src/content/topicModel.ts`:
+Alcuni file del server **sono generati dall'app** e non vanno modificati qui: `functions/_shared/app/text.ts`, `wordBank.ts`, `topicModel.ts`, `types.ts` e `seed/bank_words.sql` (la lista integrata nella tabella `bank_words`, per le parole del giorno). Le **parole del giorno non si generano a mano**: le sceglie il server da solo ogni giorno, per ogni utente, dalla lista che ha già. Questi passi servono **solo quando cambia la lista** (parole aggiunte o corrette) o il controllo delle risposte; se la lista non cambia, non c'è niente da fare. Dopo una modifica nell'app a `src/domain/text.ts`, `src/content/wordBank.ts` o `src/content/topicModel.ts`:
 
 1. Nel branch `porting_app`, cartella `app/`: `npm run server-copies` (scrive i file in `supabase/.temp/server-copies/supabase/`).
 2. Portarli nel branch `server` agli stessi percorsi e fare commit.
