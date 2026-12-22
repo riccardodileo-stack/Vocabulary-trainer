@@ -66,7 +66,8 @@ function save(path, content) {
   return `${(readFileSync(path).length / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const today = new Date().toLocaleDateString('sv-SE');
+/** Day and time of this backup on this computer, in the name of the file: 2026-12-22_18-00. */
+const now = new Date().toLocaleString('sv-SE').slice(0, 16).replace(' ', '_').replace(':', '-');
 
 async function main() {
   mkdirSync(FILES, { recursive: true });
@@ -93,7 +94,7 @@ async function main() {
 
   if (saved['auth.users'].length === 0 || saved.bank_words.length === 0) throw new Error('il server ha dato tabelle vuote');
   const columns = Object.fromEntries(tables.map((table) => [table.name, table.columns]));
-  const size = save(join(FILES, `echo-${today}.json.gz`), { savedAt: new Date().toISOString(), columns, tables: saved, photos });
+  const size = save(join(FILES, `echo-${now}.json.gz`), { savedAt: new Date().toISOString(), columns, tables: saved, photos });
   log(`backup riuscito: ${saved['auth.users'].length} account, ${saved.words.length} parole, ${Object.keys(photos).length} foto, ${size}`);
 
   // The nightly cleanup mails its own errors, but not if it doesn't run at all
@@ -101,7 +102,7 @@ async function main() {
   if (!last || Date.now() - Date.parse(last) > 3 * 24 * 60 * 60 * 1000) log('ATTENZIONE: la pulizia notturna del server non gira da più di 3 giorni');
 
   // Only now that the new one is safe: a failed backup never deletes a good one
-  const old = readdirSync(FILES).filter((file) => /^echo-\d{4}-\d{2}-\d{2}\.json\.gz$/.test(file)).sort().slice(0, -KEEP);
+  const old = readdirSync(FILES).filter((file) => /^echo-\d{4}-\d{2}-\d{2}(_\d{2}-\d{2})?\.json\.gz$/.test(file)).sort().slice(0, -KEEP);
   for (const file of old) rmSync(join(FILES, file));
 }
 

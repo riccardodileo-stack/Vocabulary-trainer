@@ -1,7 +1,7 @@
 // Turns a backup into SQL files that put the data back in an EMPTY project with the same tables
 // (all the migrations already run). It touches no server: it only writes files.
 //
-//   node ripristina.mjs copie/echo-2026-12-22.json.gz
+//   node ripristina.mjs copie/echo-2026-12-22_18-00.json.gz
 //   → ripristino/01.sql, 02.sql, … to run in order in the SQL Editor of the new project,
 //     and ripristino/foto/ with the photos to upload to Storage → avatars
 //
@@ -19,7 +19,7 @@ const MAX_ROWS = 500;
 
 const file = process.argv[2];
 if (!file) {
-  console.error('Scrivi quale copia: node ripristina.mjs copie/echo-AAAA-MM-GG.json.gz');
+  console.error('Scrivi quale copia: node ripristina.mjs copie/echo-AAAA-MM-GG_OO-MM.json.gz');
   process.exit(1);
 }
 const backup = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8'));
