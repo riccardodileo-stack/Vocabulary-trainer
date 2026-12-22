@@ -57,7 +57,15 @@ export default function SettingsScreen() {
         />
         <ListRow
           label={t.settings.sounds}
-          value={settings.soundsEnabled ? t.settings.on : t.settings.off}
+          value={
+            settings.soundsEnabled && settings.hapticsEnabled
+              ? t.settings.on
+              : settings.soundsEnabled
+                ? t.settings.onlySounds
+                : settings.hapticsEnabled
+                  ? t.settings.onlyHaptics
+                  : t.settings.off
+          }
           onPress={() => router.push('/settings/sounds')}
         />
         <ListRow

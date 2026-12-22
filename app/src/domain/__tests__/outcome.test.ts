@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { celebrates, challengeOutcome, outcomeSound, trainingOutcome } from '../outcome';
+import { celebrates, challengeOutcome, outcomeHaptic, outcomeSound, trainingOutcome } from '../outcome';
 
 describe('end of a training or challenge', () => {
   it('has four levels for trainings', () => {
@@ -24,5 +24,16 @@ describe('end of a training or challenge', () => {
     expect(outcomeSound('great')).toBe('win');
     expect(outcomeSound('lost')).toBe('lose');
     expect(outcomeSound('tie')).toBe('finish');
+  });
+});
+
+describe('outcomeHaptic', () => {
+  it('matches the end screen', () => {
+    expect(outcomeHaptic('perfect')).toBe('perfect');
+    expect(outcomeHaptic('great')).toBe('success');
+    expect(outcomeHaptic('won')).toBe('success');
+    expect(outcomeHaptic('ok')).toBe('neutral');
+    expect(outcomeHaptic('review')).toBe('down');
+    expect(outcomeHaptic('lost')).toBe('down');
   });
 });

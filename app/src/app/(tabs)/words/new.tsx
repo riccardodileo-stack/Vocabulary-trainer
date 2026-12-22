@@ -6,6 +6,7 @@ import { Screen } from '@/components/Screen';
 import { WordForm } from '@/components/WordForm';
 import { hasSameTerm } from '@/domain/word';
 import { useT } from '@/i18n';
+import { haptic } from '@/services/haptics';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
 
@@ -28,6 +29,7 @@ export default function NewWordScreen() {
             }
 
             addWord(pair, input);
+            haptic('added');
             router.back();
             return null;
           }}

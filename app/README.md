@@ -23,7 +23,7 @@ Il README ha due parti:
 | **Primo avvio** (`app/onboarding/`) | Goricheco saluta, poi quattro domande (lingua da imparare, la tua lingua, livello, temi preferiti) e le **prime 10 parole**, una carta alla volta: *Aggiungi* o *La so già*. Poi l'account e il **tour guidato** dell'app. Dettagli nella sezione 9 ter. |
 | **Benvenuto** (senza account) | **Registrati o accedi con la mail** (codice di 6 cifre, niente password) oppure **Continua come ospite** (scegli solo nick e immagine: uno dei 12 avatar o una **foto dalla galleria**). Il nick è **unico**: mentre lo scrivi l'app ti dice se è libero. |
 | **Utente** | Il tuo nome come titolo della pagina; immagine profilo (12 avatar illustrati o una foto) con accanto il nick (`@stefano`), lingua studiata e data di inizio; contatori amici, record di giorni di fila e medaglie (ognuno apre dal basso la sua finestra: **Amici**, **La tua serie**, **Le tue medaglie**), **7 medaglie a 4 livelli** (bronzo, argento, oro, diamante), sezione **Amici** che apre la finestra degli amici: in alto *Aggiungi un amico* (cercando il nick o con il codice amico) e il tuo **codice amico**, sotto richieste e lista amici: toccando un amico si apre il suo **profilo** (lingue, serie, medaglie, categorie preferite, ultime parole imparate, ultimo allenamento); account (ospite o mail), **Registrati** per gli ospiti, **Esci**, **Elimina account**. In alto a destra ⚙️ apre le Impostazioni. |
-| **Impostazioni** (⚙️ in Utente) | Il tema chiaro/scuro direttamente nella pagina, poi le categorie che si aprono da destra: **Lingue** (lingua studiata, lingua madre, livello delle parole del giorno, lingua dell'app), **Suoni**, **Notifiche** (promemoria e orario), **Importa da elenco** (incolla un elenco `parola - traduzione` o scegli un file di testo/CSV), **Backup**. Accanto a ogni categoria si vede il valore attuale (es. `🇬🇧 → 🇮🇹 · B1–B2`, `On`, `18:00`). |
+| **Impostazioni** (⚙️ in Utente) | Il tema chiaro/scuro direttamente nella pagina, poi le categorie che si aprono da destra: **Lingue** (lingua studiata, lingua madre, livello delle parole del giorno, lingua dell'app), **Suoni e vibrazione**, **Notifiche** (promemoria e orario), **Importa da elenco** (incolla un elenco `parola - traduzione` o scegli un file di testo/CSV), **Backup**. Accanto a ogni categoria si vede il valore attuale (es. `🇬🇧 → 🇮🇹 · B1–B2`, `On`, `18:00`). |
 | **Lingue** (selettore 🇬🇧 → 🇮🇹 in Home o nel Dizionario) | Solo le scelte di studio: lingua studiata, lingua madre, livello delle parole del giorno. |
 
 ## Le scelte di design, in una riga ciascuna
@@ -83,7 +83,7 @@ npm test            # test della logica (jest)
 npm run server-copies -- --check   # se hai cambiato text.ts, wordBank.ts o topicModel.ts
 ```
 
-> ⚠️ Dopo aver scaricato queste modifiche serve **`npm install`**: sono stati aggiunti `@supabase/supabase-js`, `react-native-url-polyfill` (account e server) ed `expo-image-manipulator` (rimpicciolisce le foto prima di caricarle), tutti funzionano in Expo Go; `expo-audio` (suoni), `expo-notifications` (promemoria) ed `expo-image-picker` (foto profilo), oltre a `jest`, `jest-expo` e `@jest/globals` per i test. Sono tutti inclusi in Expo Go: non serve una development build.
+> ⚠️ Dopo aver scaricato queste modifiche serve **`npm install`**: sono stati aggiunti `@supabase/supabase-js`, `react-native-url-polyfill` (account e server) ed `expo-image-manipulator` (rimpicciolisce le foto prima di caricarle), tutti funzionano in Expo Go; `expo-audio` (suoni), `expo-haptics` (vibrazione), `expo-notifications` (promemoria) ed `expo-image-picker` (foto profilo), oltre a `jest`, `jest-expo` e `@jest/globals` per i test. Sono tutti inclusi in Expo Go: non serve una development build.
 
 ## "Voglio…" → dove mettere le mani
 
@@ -112,6 +112,7 @@ npm run server-copies -- --check   # se hai cambiato text.ts, wordBank.ts o topi
 | cambiare o aggiungere un avatar                           | `design/avatars/` (generatore, vedi il suo README) + `src/content/avatars.ts` |
 | aggiungere una medaglia o cambiarne i livelli             | `ACHIEVEMENT_RULES` (`targets`) in `src/domain/achievements.ts` + testi in `achievements` di `en.ts`/`it.ts` |
 | cambiare i suoni                                          | i file in `assets/sounds/` (stessi nomi)                         |
+| cambiare le vibrazioni                                    | `PATTERNS` in `services/haptics.ts`                              |
 | cambiare il testo o gli orari del promemoria              | `reminder` in `en.ts`/`it.ts`; `REMINDER_TIMES` in `src/app/settings/notifications.tsx` |
 | cambiare le tab o le loro icone                           | `src/app/(tabs)/_layout.tsx`                                     |
 | aggiungere una pagina                                     | nuovo file in `src/app/`                                         |
@@ -167,7 +168,7 @@ Perché così:
 | Chiave AsyncStorage | Store | Contenuto | Versione |
 |---|---|---|---|
 | `words` | `wordStore` | tutte le parole di tutte le coppie + per la sincronizzazione: parole cambiate da mandare (`dirty`), parole cancellate da comunicare (`tombstones`), account e posizione dell'ultima sincronizzazione (`syncedAs`) | 7 |
-| `settings` | `settingsStore` | tema, lingue, livello parole del giorno, suoni, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
+| `settings` | `settingsStore` | tema, lingue, livello parole del giorno, suoni, vibrazione, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
 | `activity` | `activityStore` | giorni in cui ti sei allenato (max 2.000; da qui si calcolano serie e salvaserie), giorni dei **salvaserie vinti** con le sfide, record di giorni di fila, quiz perfetti | 2 |
 | `daily` | `dailyStore` | ultima lista di parole del giorno ricevuta dal server per coppia (giorno, livello, categorie, sostituzioni usate) + parole segnate "la so già" | 1 |
 | `achievements` | `achievementStore` | data in cui è stato raggiunto ogni livello di ogni medaglia | 1 |
@@ -533,7 +534,7 @@ File: `src/app/settings/`. Le impostazioni hanno una loro navigazione dentro la 
 |---|---|
 | `index.tsx` | tema (Sistema / Chiaro / Scuro) + **Iniziale** (*Maiuscola* / *Minuscola*, con l'esempio *Mela, cane* / *mela, cane* sotto, vedi sotto) + categorie con il valore attuale a destra + **Aiutaci a migliorare** → *Dicci cosa ne pensi* (`feedback.tsx`, vedi sotto) + **Privacy**: *Mostra le mie statistiche agli amici* (vedi sezione 9) e *Utenti bloccati* (`blocked.tsx`) + *Rivedi il tour dell'app* + **Informazioni**: *Informativa privacy*, *Termini d'uso*, *Eliminare l'account dal web* (si vedono solo quando i loro indirizzi sono in `content/legal.ts`, vuoti finché le pagine non sono pubblicate) e *Crediti e licenze* (`credits.tsx`) + **Debug** (da togliere prima della pubblicazione: *Sfide senza gettoni*, sezione 9 bis; *Rifai il primo avvio*, sezione 9 ter) |
 | `languages.tsx` | lingua studiata, lingua madre, livello delle parole del giorno (`components/StudySettings.tsx`, lo stesso della finestra Lingue della Home) e lingua dell'app |
-| `sounds.tsx` | suoni del quiz (pensata per accogliere altre opzioni audio) |
+| `sounds.tsx` | **Suoni e vibrazione**: due interruttori separati; riattivandoli si sente un suono / una vibrazione d'esempio. Nella lista delle impostazioni: On, Off, Solo suoni, Solo vibrazione |
 | `notifications.tsx` | promemoria giornaliero e orario |
 | `import-list.tsx` | **Importa da elenco**: vedi sotto |
 | `backup.tsx` | esporta e importa |
@@ -549,9 +550,27 @@ File: `src/app/settings/`. Le impostazioni hanno una loro navigazione dentro la 
 
 **Importa da elenco** (`settings/import-list.tsx`, `domain/wordList.ts`): si incolla un elenco o si sceglie un file di testo/CSV, **una parola per riga** seguita dalle traduzioni, per la coppia di lingue attiva. Separatori riconosciuti, nell'ordine: tabulazione, trattino (`stroke - colpo, ictus`, anche – e —), `=`, `;`, `:` e la virgola; le traduzioni si dividono con virgola, `;` o `|`. Righe vuote, commenti (`# …`), elenchi puntati e numeri (`- `, `• `, `1. `) vengono ignorati; la stessa parola scritta due volte diventa una sola con tutte le traduzioni; al massimo 2.000 righe. Mentre scrivi si vede l'anteprima (prime 5 parole) e quante righe non hanno traduzione. *Aggiungi N parole* usa la stessa fusione del backup (`mergeWords`): una parola già presente non si duplica, riceve solo le traduzioni mancanti. Tipo di parola e categorie vengono assegnati come per ogni parola nuova (stima offline, poi Wiktionary e il server in background).
 
-## 11. Suoni e promemoria
+## 11. Suoni, vibrazione e promemoria
 
 **Suoni** (`services/sounds.ts`, file in `assets/sounds/`): un suono breve per risposta giusta o "quasi", uno per risposta sbagliata, quelli di fine allenamento e di fine sfida (sotto) e i tic della ruota delle sfide (sezione 9 bis). Sono toni sintetici generati apposta, quindi senza problemi di licenza. Rispettano l'interruttore silenzioso del telefono, si mescolano con la musica che stai ascoltando e si spengono in Impostazioni. Quando li riattivi senti subito un esempio.
+
+**Vibrazione** (`services/haptics.ts`, libreria `expo-haptics`, inclusa in Expo Go): accesa di default, si spegne in Impostazioni → *Suoni e vibrazione* indipendentemente dai suoni. Ogni momento ha uno schema suo, pensato per riconoscerlo senza guardare, e parte **nello stesso punto del codice del suono o dell'animazione**, quindi insieme a ciò che si vede:
+
+| Momento | Dove | Schema |
+|---|---|---|
+| tic della ruota | `components/TopicWheel.tsx` | `selection` (il più leggero), uno per linea che passa sotto la freccia: stessi tempi del suono (`domain/wheelTicks.ts`, stessa formula di `wheel.py`); tic a meno di 60 ms dal precedente vengono saltati (diventerebbero un ronzio) |
+| la ruota si ferma | `TopicWheel.tsx` | colpo pesante (`Heavy`) |
+| aggiorna trascinando in giù | `hooks/usePullToRefresh.tsx` | colpo leggero (`Light`) |
+| risposta giusta / "quasi" | `quiz.tsx`, `choice.tsx`, `challenge/play.tsx` | colpo medio (`Medium`) |
+| risposta sbagliata | stessi | due colpi morbidi (`Soft`) a 110 ms: più leggera della giusta |
+| parola aggiunta, "La so già" | parole del giorno, onboarding, nuova parola, parole di un amico, "ruba la parola" | colpo secco (`Rigid`) |
+| fine: perfetto | come il suono (`outcomeHaptic` in `domain/outcome.ts`) | `success`, poi un colpo pesante |
+| fine: ottimo, vinto | | `success` |
+| fine: discreto, pari, tocca all'altro | | colpo leggero |
+| fine: da ripassare, perso | | un colpo morbido (leggero, non punitivo) |
+| medaglia (nuovo livello) | `AchievementTracker` in `hooks/useAchievements.ts` | colpo pesante, poi `success` |
+
+*Distanziate*: due schemi non si sovrappongono mai: uno che arriva mentre l'altro è in corso aspetta la fine più una pausa di 120 ms (es. ultima risposta → fine quiz → medaglia si sentono come tre cose distinte). Uno che dovrebbe aspettare più di 0,9 s viene saltato, perché non corrisponderebbe più allo schermo; i tic della ruota non aspettano mai, si saltano. La medaglia vibra solo per un livello raggiunto **adesso** (non per quelli recuperati all'apertura dell'app o arrivati con le parole da un altro telefono). Su un telefono senza motore di vibrazione, o su una build senza `expo-haptics`, non succede niente.
 
 **Schermate di fine** (`domain/outcome.ts`, `components/OutcomeCard.tsx`, `components/Confetti.tsx`): la scheda in alto cambia colore, simbolo, Goricheco e suono con il risultato.
 

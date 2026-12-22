@@ -16,7 +16,7 @@ import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { challengeOutcome, outcomeSound } from '@/domain/outcome';
+import { challengeOutcome, outcomeHaptic, outcomeSound } from '@/domain/outcome';
 import { ChallengeSymbol } from '@/components/ChallengeParts';
 import { RoundOptions } from '@/components/challenge/RoundOptions';
 import { RoundResult } from '@/components/challenge/RoundResult';
@@ -48,6 +48,7 @@ import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { fetchChallenge, finishChallengeRound, startChallengeRound } from '@/services/challenges';
+import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
@@ -182,7 +183,9 @@ export default function ChallengeRoundScreen() {
           // Offline after sending: the result shows without the other's
         }
         // The sound says how the round went: won, lost, or just finished (tie, other's turn)
-        playSound(outcomeSound(challengeOutcome(theirs ? roundWinner(mine, theirs) : undefined)));
+        const outcome = challengeOutcome(theirs ? roundWinner(mine, theirs) : undefined);
+        playSound(outcomeSound(outcome));
+        haptic(outcomeHaptic(outcome));
         setResult({ ...mine, theirs });
         refreshChallenges();
       } catch (error) {
@@ -212,7 +215,9 @@ export default function ChallengeRoundScreen() {
         const their = { correct: theirs.correct, timeMs: theirs.timeMs };
         const current = resultRef.current;
         if (!current || current.theirs) return;
-        playSound(outcomeSound(challengeOutcome(roundWinner(current, their))));
+        const outcome = challengeOutcome(roundWinner(current, their));
+        playSound(outcomeSound(outcome));
+        haptic(outcomeHaptic(outcome));
         setResult({ ...current, theirs: their });
       })
       .catch(() => {
@@ -227,6 +232,7 @@ export default function ChallengeRoundScreen() {
     if (!question || flash !== null) return;
     setFlash(correct);
     playSound(correct ? 'correct' : 'wrong');
+    haptic(correct ? 'right' : 'wrong');
     // The same word in the user's vocabulary moves its bars, like in the normal exercises
     const own = findOwnWord(words, question, ownPair);
     if (own && !(correct && exampleShown)) {
@@ -285,6 +291,7 @@ export default function ChallengeRoundScreen() {
 
   const addToVocabulary = (item: PlayQuestion) => {
     useWordStore.getState().addWord(ownPair, item.word);
+    haptic('added');
     setAdded((current) => [...current, item.prompt]);
   };
 

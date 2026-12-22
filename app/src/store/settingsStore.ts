@@ -31,6 +31,8 @@ type SettingsState = {
   dailyTopics: TopicId[];
   /** Short sounds for right / wrong answers in the quiz. */
   soundsEnabled: boolean;
+  /** Vibrations (services/haptics.ts): answers, ends of quizzes and challenges, wheel, refresh, medals. */
+  hapticsEnabled: boolean;
   /** Daily local notification reminding to review. */
   reminderEnabled: boolean;
   /** Time of the reminder, minutes after midnight (e.g. 1080 = 18:00). */
@@ -59,6 +61,7 @@ type SettingsState = {
   setQuizCountChoice: (choice: QuizCountChoice) => void;
   setQuizCustomCount: (count: number) => void;
   setSoundsEnabled: (enabled: boolean) => void;
+  setHapticsEnabled: (enabled: boolean) => void;
   setReminderEnabled: (enabled: boolean) => void;
   setReminderTime: (minutes: number) => void;
   setDailyLevel: (level: DailyLevel) => void;
@@ -90,6 +93,7 @@ export const useSettingsStore = create<SettingsState>()(
       dailyLevel: 'all',
       dailyTopics: [],
       soundsEnabled: true,
+      hapticsEnabled: true,
       reminderEnabled: false,
       reminderTime: 18 * 60,
       quizCountChoice: '10',
@@ -111,6 +115,7 @@ export const useSettingsStore = create<SettingsState>()(
       setQuizCustomCount: (count) => set({ quizCustomCount: clampQuizCount(count) }),
 
       setSoundsEnabled: (soundsEnabled) => set({ soundsEnabled }),
+      setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
       setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
       setReminderTime: (reminderTime) => set({ reminderTime }),
       setDailyLevel: (dailyLevel) => set({ dailyLevel }),

@@ -7,9 +7,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { LanguageCode } from '@/domain/languages';
-import { outcomeSound, trainingOutcome } from '@/domain/outcome';
+import { outcomeHaptic, outcomeSound, trainingOutcome } from '@/domain/outcome';
 import type { Word } from '@/domain/word';
 import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
+import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { useActivityStore } from '@/store/activityStore';
 import { useWordStore } from '@/store/wordStore';
@@ -63,7 +64,9 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
         if (recorded.current) return false;
         recorded.current = true;
         recordQuizFinished(questions.length, mistakes.length, blockId);
-        playSound(outcomeSound(trainingOutcome(questions.length - mistakes.length, questions.length)));
+        const outcome = trainingOutcome(questions.length - mistakes.length, questions.length);
+        playSound(outcomeSound(outcome));
+        haptic(outcomeHaptic(outcome));
       }
       setIndex((current) => current + 1);
       setExampleUsed(false);

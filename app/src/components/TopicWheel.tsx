@@ -7,7 +7,8 @@
 // (services/sounds.ts, files made by design/sounds/wheel.py). The wheel always turns the same
 // angle (SPIN_DEGREES) in the same time with the same curve, so the sound of each number of
 // topics matches it exactly; it waits for the sound to be loaded, then both start together.
-// With "reduce motion" on, it stops at once, silent.
+// The vibration follows the same times: a tick per line (domain/wheelTicks.ts), a heavy tap at the stop.
+// With "reduce motion" on, it stops at once, silent (only the tap at the stop).
 
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -25,6 +26,8 @@ import Animated, {
 import { ChallengeSymbol } from '@/components/ChallengeParts';
 import { TopicIcon } from '@/components/TopicBadge';
 import type { TopicId } from '@/domain/topics';
+import { wheelTickTimes } from '@/domain/wheelTicks';
+import { haptic } from '@/services/haptics';
 import { prepareWheelSound } from '@/services/sounds';
 import { spacing, useTheme } from '@/theme';
 
@@ -109,6 +112,7 @@ export function TopicWheel({
     const land = () => {
       if (cancelled) return;
       setLanded(true);
+      haptic('landed');
       onLanded();
     };
     if (reduceMotion) {
@@ -119,15 +123,20 @@ export function TopicWheel({
       };
     }
     const sound = prepareWheelSound(topics.length);
+    const ticks: ReturnType<typeof setTimeout>[] = [];
     sound.ready.then(() => {
       if (cancelled) return;
       sound.play();
+      for (const at of wheelTickTimes(topics.length, WHEEL_SPIN_MS, SPIN_DEGREES)) {
+        ticks.push(setTimeout(() => haptic('tick'), at));
+      }
       rotation.set(withTiming(end, { duration: WHEEL_SPIN_MS, easing: SPIN_EASING }));
       timer = setTimeout(land, WHEEL_SPIN_MS);
     });
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      ticks.forEach(clearTimeout);
       sound.release();
     };
     // Spins once, when it appears

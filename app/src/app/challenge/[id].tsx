@@ -13,8 +13,9 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Confetti } from '@/components/Confetti';
 import { OutcomeCard } from '@/components/OutcomeCard';
-import { celebrates, challengeOutcome, outcomeSound } from '@/domain/outcome';
+import { celebrates, challengeOutcome, outcomeHaptic, outcomeSound } from '@/domain/outcome';
 import { firstCelebration } from '@/services/celebrations';
+import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { ChallengeSymbol, PlayerAvatar, settingsSummary, statusLine } from '@/components/ChallengeParts';
 import { Screen } from '@/components/Screen';
@@ -120,7 +121,9 @@ export default function ChallengeScreen() {
         if (hasEnded(detail)) {
           firstCelebration(detail.id).then((first) => {
             if (!first) return;
-            playSound(outcomeSound(challengeOutcome(detail.winner)));
+            const outcome = challengeOutcome(detail.winner);
+            playSound(outcomeSound(outcome));
+            haptic(outcomeHaptic(outcome));
             setCelebrate(true);
           });
         }

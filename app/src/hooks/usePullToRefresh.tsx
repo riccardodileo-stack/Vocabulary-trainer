@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { RefreshControl } from 'react-native';
 
+import { haptic } from '@/services/haptics';
 import { useTheme } from '@/theme';
 
 export function usePullToRefresh(load: () => Promise<unknown>) {
@@ -11,6 +12,7 @@ export function usePullToRefresh(load: () => Promise<unknown>) {
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = () => {
     setRefreshing(true);
+    haptic('refresh');
     load()
       .catch(() => undefined)
       .finally(() => setRefreshing(false));

@@ -21,6 +21,7 @@ import type { LanguagePair } from '@/domain/languages';
 import { normalizeText } from '@/domain/text';
 import type { TopicId } from '@/domain/topics';
 import { fetchDailyBatch, replaceDailyWord, type ServerDailyBatch } from '@/services/dailyWords';
+import { haptic } from '@/services/haptics';
 import { pairKey, useDailyStore, useKnownIds } from '@/store/dailyStore';
 import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
@@ -166,11 +167,15 @@ export function useDailyWords(): DailyWords {
         );
       if (!exists) {
         addWord(pair, suggestionToWordInput(suggestion));
+        haptic('added');
       }
     },
     setKnown: (suggestion, known) => {
       setKnownId(pair.source, suggestion.id, known);
-      if (known) replaceKnown(pair, suggestion);
+      if (known) {
+        haptic('added');
+        replaceKnown(pair, suggestion);
+      }
     },
     retry: () => setAttempt((value) => value + 1),
     replacementsLeft: usable ? Math.max(0, DAILY_REPLACEMENTS - (batch.replaced ?? 0)) : 0,

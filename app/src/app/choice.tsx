@@ -35,6 +35,7 @@ import { contentItemOfWord } from '@/domain/contentReport';
 import { closeTraining, TrainingResults } from '@/components/TrainingResults';
 import { useContentReport } from '@/hooks/useContentReport';
 import { useT } from '@/i18n';
+import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
 import { loadExample } from '@/services/exampleHint';
@@ -132,6 +133,7 @@ export default function ChoiceScreen() {
       recordChoiceAnswer(question.word.id, correct);
     }
     playSound(correct ? 'correct' : 'wrong');
+    haptic(correct ? 'right' : 'wrong');
     if (correct) {
       timer.current = setTimeout(next, AUTO_NEXT_MS);
     } else {

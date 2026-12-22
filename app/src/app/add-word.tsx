@@ -7,6 +7,7 @@ import { Screen } from '@/components/Screen';
 import { WordForm } from '@/components/WordForm';
 import { belongsToPair, hasSameTerm, type NewWordInput } from '@/domain/word';
 import { useT } from '@/i18n';
+import { haptic } from '@/services/haptics';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { spacing } from '@/theme';
@@ -27,6 +28,7 @@ export default function AddWordSheet() {
     }
 
     addWord(pair, input);
+    haptic('added');
     close();
     return null;
   }
@@ -48,4 +50,4 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.xl },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   title: { flex: 1 },
-});
+});

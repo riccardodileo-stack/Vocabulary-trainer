@@ -40,3 +40,19 @@ export function outcomeSound(outcome: Outcome): 'perfect' | 'win' | 'finish' | '
       return 'finish';
   }
 }
+
+/** The vibration of the end screen (services/haptics.ts), with the sound. */
+export function outcomeHaptic(outcome: Outcome): 'perfect' | 'success' | 'neutral' | 'down' {
+  switch (outcome) {
+    case 'perfect':
+      return 'perfect';
+    case 'great':
+    case 'won':
+      return 'success';
+    case 'review':
+    case 'lost':
+      return 'down';
+    default:
+      return 'neutral';
+  }
+}

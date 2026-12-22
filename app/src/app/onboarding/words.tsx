@@ -18,6 +18,7 @@ import { suggestionToWordInput } from '@/domain/dailyWords';
 import { onboardingWords } from '@/domain/onboarding';
 import { normalizeText } from '@/domain/text';
 import { useT } from '@/i18n';
+import { haptic } from '@/services/haptics';
 import { useAccountStore } from '@/store/accountStore';
 import { useDailyStore } from '@/store/dailyStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -68,11 +69,13 @@ export default function OnboardingWords() {
   // Defined here, after the summary: only with a word on screen
   const add = () => {
     useWordStore.getState().addWord(pair, suggestionToWordInput(word));
+    haptic('added');
     setAdded((count) => count + 1);
     setIndex((current) => current + 1);
   };
   const know = () => {
     useDailyStore.getState().setKnown(pair.source, word.id, true);
+    haptic('added');
     setIndex((current) => current + 1);
   };
 

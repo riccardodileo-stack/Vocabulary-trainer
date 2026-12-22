@@ -16,6 +16,7 @@ import { LANGUAGES } from '@/domain/languages';
 import { normalizeText } from '@/domain/text';
 import { isCefrLevel } from '@/domain/word';
 import { useT } from '@/i18n';
+import { haptic } from '@/services/haptics';
 import { fetchFriendWords, type FriendWord } from '@/services/words';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
@@ -87,6 +88,7 @@ export default function FriendWordsSheet() {
         level: isCefrLevel(word.level) ? word.level : undefined,
       }
     );
+    haptic('added');
   };
 
   const header = (

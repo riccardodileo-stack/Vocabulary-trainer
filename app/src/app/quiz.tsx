@@ -52,6 +52,7 @@ import { contentItemOfWord } from '@/domain/contentReport';
 import { WORD_BANK } from '@/content/wordBank';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { useT } from '@/i18n';
+import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
 import { useActivityStore } from '@/store/activityStore';
@@ -125,7 +126,10 @@ export default function QuizScreen() {
     return () => clearTimeout(wait);
   }, [toRead, index, pair.source]);
 
+  // Each of these starts with `if (!question) return`: on the end screen there is no question, and
+  // without it the React Compiler would read question.word at every render (to memoize them) and crash
   const submit = (given: string) => {
+    if (!question) return;
     const language = question.answerLanguage;
     setGiven(given);
     statsBefore.current = question.word.stats;
@@ -140,13 +144,17 @@ export default function QuizScreen() {
     }
     setVerdict(result);
     playSound(result === 'wrong' ? 'wrong' : 'correct');
+    haptic(result === 'wrong' ? 'wrong' : 'right');
     if (result === 'wrong') {
       round.addMistake(question, given);
     }
   };
 
   /** Right after an answer: about this word only. */
-  const openReport = () => report.open([contentItemOfWord(question.word, WORD_BANK, verdict === 'wrong' ? given : undefined)]);
+  const openReport = () => {
+    if (!question) return;
+    report.open([contentItemOfWord(question.word, WORD_BANK, verdict === 'wrong' ? given : undefined)]);
+  };
 
   /** End of the round: any word of the round, the wrong ones first. */
   const roundItems = () =>
@@ -154,6 +162,7 @@ export default function QuizScreen() {
 
   /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
   const acceptAnswer = () => {
+    if (!question) return;
     const word = useWordStore.getState().words.find((current) => current.id === question.word.id);
     if (!word || verdict !== 'wrong' || !given.trim()) return;
     if (!dictation && !exampleUsed && statsBefore.current) {

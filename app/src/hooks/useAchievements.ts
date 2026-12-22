@@ -1,8 +1,9 @@
 // Medals of the user, and the tracker that saves when each level is reached.
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { computeAchievements, estimateReachedAt, reachedTiers, tierKey, type Achievement } from '@/domain/achievements';
+import { haptic } from '@/services/haptics';
 import { useAchievementStore } from '@/store/achievementStore';
 import { useActivityStore } from '@/store/activityStore';
 import { useChallengeStore } from '@/store/challengeStore';
@@ -15,6 +16,9 @@ export function useAchievements(): Achievement[] {
   const challengeWins = useChallengeStore((state) => state.wins);
   return computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins });
 }
+
+/** A level dated this close to now was reached by what the user just did. */
+const JUST_REACHED_MS = 60_000;
 
 /**
  * Saves the date of every level reached and not yet dated, the moment it is
@@ -31,6 +35,9 @@ function useAchievementTracker() {
   const achievements = useAchievements();
   const words = useWordStore((state) => state.words);
   const days = useActivityStore((state) => state.days);
+  // The first check after the app opens only catches up (levels reached elsewhere, or before
+  // this feature): no vibration for those, only for the ones reached while the user is here
+  const caughtUp = useRef(false);
 
   useEffect(() => {
     const { reachedAt, recordReached } = useAchievementStore.getState();
@@ -49,6 +56,10 @@ function useAchievementTracker() {
 
     if (Object.keys(missing).length > 0) {
       recordReached(missing);
+      // Just reached (not words arrived from another phone with an older date)
+      const justNow = Object.values(missing).some((date) => Date.now() - Date.parse(date) < JUST_REACHED_MS);
+      if (caughtUp.current && justNow) haptic('medal');
     }
+    caughtUp.current = true;
   }, [achievements, words, days]);
 }
