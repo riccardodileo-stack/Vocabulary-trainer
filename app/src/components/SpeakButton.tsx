@@ -1,5 +1,5 @@
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
@@ -41,8 +41,18 @@ export function SpeakButton({ text, language, size = 'md' }: SpeakButtonProps) {
     );
   }, [speaking, pulse]);
 
-  // Leaving the screen stops the voice
-  useEffect(() => stopSpeaking, []);
+  // Leaving the screen stops the voice. In a list only the row that is speaking does it: every
+  // row that scrolls away would ask the phone to stop, for nothing
+  const isSpeaking = useRef(false);
+  useEffect(() => {
+    isSpeaking.current = speaking;
+  }, [speaking]);
+  useEffect(
+    () => () => {
+      if (size !== 'sm' || isSpeaking.current) stopSpeaking();
+    },
+    [size]
+  );
 
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.get() }] }));
 

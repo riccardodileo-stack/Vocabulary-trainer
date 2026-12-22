@@ -6,23 +6,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StreakTile } from '@/components/ProfileVisuals';
 import { AppText } from '@/components/AppText';
 import { DailyWordsCard } from '@/components/DailyWordsCard';
+import { GoalBar } from '@/components/GoalBar';
 import { HomeAddWordCard } from '@/components/HomeAddWordCard';
 import { LanguagePairChip } from '@/components/LanguagePairChip';
 import { Screen } from '@/components/Screen';
 import { TourTarget } from '@/components/tour/TourTarget';
 import { dayKey } from '@/domain/dates';
-import { isDue, isMastered } from '@/domain/review';
+import { dailyReview, isMastered } from '@/domain/review';
 import { useT, useUiLanguage } from '@/i18n';
 import { useProfileStore } from '@/store/profileStore';
-import { useActivePair } from '@/store/settingsStore';
+import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { fontSize, iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
+import { barHeight, fontSize, iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 const SYMBOLS = {
   words: { ios: 'book.fill', android: 'menu_book', web: 'menu_book' },
   learned: { ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' },
-  review: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
+  goal: { ios: 'scope', android: 'track_changes', web: 'track_changes' },
   next: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
 } as const;
 
@@ -44,14 +45,24 @@ export default function HomeScreen() {
   const tourActive = useOnboardingStore((state) => state.tourActive);
   const numberFormat = new Intl.NumberFormat(language);
 
-  const dueCount = words.filter((word) => isDue(word, today)).length;
+  const goal = useSettingsStore((state) => state.dailyGoal);
+  const review = dailyReview(words, goal, today);
   const masteredCount = words.filter(isMastered).length;
   const reviewMessage = words.length === 0
     ? t.home.reviewNoWords
-    : dueCount > 0
-      ? t.home.reviewDue(dueCount)
-      : t.home.reviewDone;
-
+    : review.left > 0
+      ? review.done > 0
+        ? t.home.reviewLeft(review.left)
+        : t.home.reviewDue(review.left)
+      : review.waiting > 0
+        ? t.home.reviewGoalReached
+        : t.home.reviewDone;
+  const startReview = () =>
+    router.push({
+      pathname: '/quiz',
+      // What is left of today's goal; once reached, "Train again" asks as many again
+      params: { direction: 'forward', mode: 'due', count: String(goal === 0 ? 0 : review.left || goal) },
+    });
 
   const stats = [
     {
@@ -156,41 +167,60 @@ export default function HomeScreen() {
             <AppText color="homeReviewMuted">{reviewMessage}</AppText>
           </View>
 
-          {!largeText ? (
-            <View
-              style={styles.deck}
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants">
-              <View style={[styles.deckCard, styles.deckBack, { borderColor: colors.homeReviewStroke }]} />
-              <View
-                style={[
-                  styles.deckCard,
-                  styles.deckFront,
-                  { backgroundColor: colors.homeReviewFill, borderColor: colors.homeReviewStroke },
-                ]}>
-                <SymbolView name={SYMBOLS.review} size={iconSize.lg} tintColor={colors.homeReviewTint} />
-              </View>
-            </View>
-          ) : null}
-        </View>
-
-        {dueCount > 0 ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push({
-              pathname: '/quiz',
-              params: { direction: 'forward', mode: 'due', count: '20' },
-            })}
+            accessibilityLabel={t.goal.open(goal)}
+            onPress={() => router.push('/daily-goal')}
+            hitSlop={spacing.sm}
             style={({ pressed }) => [
-              styles.reviewButton,
-              { backgroundColor: colors.homeReviewAction },
+              styles.goalChip,
+              { backgroundColor: colors.homeReviewFill, borderColor: colors.homeReviewStroke },
               pressed && styles.pressed,
             ]}>
-            <AppText variant="bodyBold" color="homeReviewOnAction" style={styles.reviewButtonLabel}>
-              {t.home.reviewStart}
+            <SymbolView name={SYMBOLS.goal} size={iconSize.sm} tintColor={colors.homeReviewTint} accessible={false} />
+            <AppText variant="bodyBold" color="homeReviewText">
+              {goal === 0 ? t.goal.all : goal}
             </AppText>
-            <SymbolView name={SYMBOLS.next} size={iconSize.md} tintColor={colors.homeReviewOnAction} accessible={false} />
+          </Pressable>
+        </View>
+
+        {review.target > 0 ? (
+          <View style={styles.goal}>
+            <View style={[styles.goalTrack, { backgroundColor: colors.homeReviewFill }]}>
+              <GoalBar progress={Math.min(1, review.done / review.target)} color={colors.homeReviewTint} />
+            </View>
+            <View style={styles.goalRow}>
+              <AppText variant="bodyBold" color="homeReviewText" style={styles.reviewButtonLabel}>
+                {t.home.reviewProgress(Math.min(review.done, review.target), review.target)}
+              </AppText>
+              {review.waiting > 0 ? (
+                <AppText variant="small" color="homeReviewMuted">
+                  {t.home.reviewWaiting(review.waiting)}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {review.left > 0 || review.waiting > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={startReview}
+            style={({ pressed }) => [
+              styles.reviewButton,
+              // Once the goal is reached going on is a choice, not the thing to do
+              { backgroundColor: review.left > 0 ? colors.homeReviewAction : colors.homeReviewFill },
+              pressed && styles.pressed,
+            ]}>
+            <AppText variant="bodyBold" color={review.left > 0 ? 'homeReviewOnAction' : 'homeReviewText'} style={styles.reviewButtonLabel}>
+              {review.left === 0 ? t.quiz.again : review.done > 0 ? t.home.reviewContinue : t.home.reviewStart}
+            </AppText>
+            <SymbolView
+              name={SYMBOLS.next}
+              size={iconSize.md}
+              tintColor={review.left > 0 ? colors.homeReviewOnAction : colors.homeReviewText}
+              accessible={false}
+            />
           </Pressable>
         ) : null}
       </View>
@@ -242,18 +272,18 @@ const styles = StyleSheet.create({
   },
   reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   reviewCopy: { flex: 1, gap: spacing.xs },
-  deck: { width: spacing.xxl * 2, height: spacing.xxl * 2 },
-  deckCard: {
-    position: 'absolute',
-    width: touchTarget,
-    height: touchTarget + spacing.md,
-    borderRadius: radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
+  goalChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: touchTarget - spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  deckBack: { top: spacing.xs, right: spacing.xs, transform: [{ rotate: '13deg' }] },
-  deckFront: { top: spacing.xs, left: spacing.xs, transform: [{ rotate: '-9deg' }] },
+  goal: { gap: spacing.sm },
+  goalTrack: { height: barHeight, borderRadius: radius.pill, overflow: 'hidden' },
+  goalRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   reviewButton: {
     minHeight: touchTarget + spacing.xs,
     paddingHorizontal: spacing.lg,

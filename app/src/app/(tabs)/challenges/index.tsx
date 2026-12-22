@@ -59,6 +59,7 @@ export default function ChallengesScreen() {
   const { colors } = useTheme();
   const language = useUiLanguage();
   const { wins, losses, saveCounter, nextSaveAt, tokens, nextTokenAt, unlimited } = useChallengeStore();
+  const [showTokensHint, setShowTokensHint] = useState(false);
   const [list, setList] = useState<ChallengeSummary[] | null>(null);
   const [offline, setOffline] = useState(false);
   // When the list was last read (for "the save comes on…")
@@ -157,10 +158,17 @@ export default function ChallengesScreen() {
           </View>
         </Card>
 
-        <Card style={styles.rewards} accessible accessibilityLabel={`${t.challenges.tokensAccessibility(tokens, MAX_TOKENS)}. ${t.challenges.tokensHint}`}>
+        {/* How tokens work: one tap away, not always on the screen */}
+        <Card
+          style={styles.rewards}
+          onPress={() => setShowTokensHint((shown) => !shown)}
+          accessible
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showTokensHint }}
+          accessibilityLabel={`${t.challenges.tokensAccessibility(tokens, MAX_TOKENS)}. ${t.challenges.tokensHint}`}>
           <View style={styles.rewardsRow}>
             <AppText variant="bodyBold" style={styles.flex}>
-              {t.challenges.tokens}
+              {t.challenges.tokens} <AppText color="textMuted">ⓘ</AppText>
             </AppText>
             <TokenRow tokens={tokens} max={MAX_TOKENS} unlimited={unlimited} />
           </View>
@@ -174,9 +182,13 @@ export default function ChallengesScreen() {
                   : t.challenges.tokensFull}
             {!unlimited && !canStart && nextToken ? ` ${t.challenges.tokenNext(nextToken.hours, nextToken.minutes)}.` : ''}
           </AppText>
-          <AppText variant="caption" color="textMuted">
-            {t.challenges.tokensHint}
-          </AppText>
+          {showTokensHint ? (
+            <Appear from="down">
+              <AppText variant="small" color="textMuted">
+                {t.challenges.tokensHint}
+              </AppText>
+            </Appear>
+          ) : null}
         </Card>
 
         </TourTarget>

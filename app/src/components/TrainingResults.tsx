@@ -1,6 +1,7 @@
 // The end of a training round, the same for the written quiz (app/quiz.tsx) and the multiple
-// choice (app/choice.tsx): how it went (OutcomeCard, confetti for the good ones), the mistakes,
-// "Retry the mistakes", "Again", "Done" and "Report a problem" about any word of the round.
+// choice (app/choice.tsx): how it went (OutcomeCard, confetti for the good ones), the streak on
+// the first training of the day, the offer of the reminder (once), the mistakes, "Go over the
+// mistakes" when they were skipped, "Again", "Done" and "Report a problem" about any word.
 
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -12,8 +13,10 @@ import { Confetti } from '@/components/Confetti';
 import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { OutcomeCard } from '@/components/OutcomeCard';
 import { ProgressBar } from '@/components/ProgressBar';
+import { ReminderOffer } from '@/components/ReminderOffer';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
+import { StreakCelebration } from '@/components/StreakCelebration';
 import type { ContentItem } from '@/domain/contentReport';
 import { celebrates, trainingOutcome } from '@/domain/outcome';
 import type { ContentReport } from '@/hooks/useContentReport';
@@ -38,17 +41,22 @@ export function closeTraining() {
 type Props = {
   total: number;
   mistakes: TrainingMistake[];
-  onRetryMistakes: () => void;
-  onAgain: () => void;
+  /** Asks the mistakes once more; missing when it was already done. */
+  onReviewMistakes?: () => void;
+  /** Missing when there is nothing left to ask with these options. */
+  onAgain?: () => void;
+  /** The first training of today: the streak went up. */
+  firstToday: boolean;
   report: ContentReport;
   /** Every word of the round, for "Report a problem" (the wrong ones are listed first). */
   roundItems: () => ContentItem[];
 };
 
-export function TrainingResults({ total, mistakes, onRetryMistakes, onAgain, report, roundItems }: Props) {
+export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, firstToday, report, roundItems }: Props) {
   const t = useT();
   const correct = total - mistakes.length;
   const outcome = trainingOutcome(correct, total);
+  const offersReview = mistakes.length > 0 && onReviewMistakes !== undefined;
 
   return (
     <>
@@ -62,6 +70,9 @@ export function TrainingResults({ total, mistakes, onRetryMistakes, onAgain, rep
             <ProgressBar progress={correct / total} />
           </View>
         </OutcomeCard>
+
+        {firstToday ? <StreakCelebration /> : null}
+        <ReminderOffer />
 
         <Section title={t.quiz.mistakes}>
           {mistakes.length === 0 ? (
@@ -86,9 +97,9 @@ export function TrainingResults({ total, mistakes, onRetryMistakes, onAgain, rep
           )}
         </Section>
 
-        {mistakes.length > 0 ? <Button label={t.quiz.retryMistakes} onPress={onRetryMistakes} /> : null}
-        <Button label={t.quiz.again} tone={mistakes.length > 0 ? 'secondary' : 'primary'} onPress={onAgain} />
-        <Button label={t.quiz.done} tone="secondary" onPress={closeTraining} />
+        {offersReview ? <Button label={t.quiz.retryMistakes} onPress={onReviewMistakes} /> : null}
+        {onAgain ? <Button label={t.quiz.again} tone={offersReview ? 'secondary' : 'primary'} onPress={onAgain} /> : null}
+        <Button label={t.quiz.done} tone={offersReview || onAgain ? 'secondary' : 'primary'} onPress={closeTraining} />
         <Button label={t.contentReport.button} tone="warning" onPress={() => report.open(roundItems())} />
         <ContentReportSheet items={report.items} onClose={report.close} onEdit={report.edit} />
       </Screen>

@@ -1,9 +1,9 @@
 // Profile tab: the name as page title; picture, nick, stats, medals, friends and account.
-// The gear at the top right opens the settings.
+// The gear at the top right opens the settings (signing out and deleting the account are there).
 
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
@@ -21,10 +21,7 @@ import { MEDAL_TIERS, tiersEarned, type Achievement } from '@/domain/achievement
 import { LANGUAGES } from '@/domain/languages';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useAchievements } from '@/hooks/useAchievements';
-import { accountProblem } from '@/domain/account';
 import { useT, useUiLanguage } from '@/i18n';
-import { deleteAccount, signOut } from '@/services/account';
-import { useActivityStore } from '@/store/activityStore';
 import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
 import { radius, spacing, useTheme } from '@/theme';
@@ -58,26 +55,6 @@ export default function ProfileScreen() {
       refreshFriendCounts();
     }, [])
   );
-
-  const confirmSignOut = () =>
-    Alert.alert(t.profile.signOutTitle, profile.isGuest ? t.profile.signOutGuest : t.profile.signOutRegistered, [
-      { text: t.common.cancel, style: 'cancel' },
-      {
-        text: t.profile.signOut,
-        style: 'destructive',
-        onPress: () => signOut().catch((error) => Alert.alert(t.account.problems[accountProblem(error)])),
-      },
-    ]);
-
-  const confirmDelete = () =>
-    Alert.alert(t.profile.deleteTitle, t.profile.deleteMessage, [
-      { text: t.common.cancel, style: 'cancel' },
-      {
-        text: t.profile.deleteAccount,
-        style: 'destructive',
-        onPress: () => deleteAccount().catch((error) => Alert.alert(t.account.problems[accountProblem(error)])),
-      },
-    ]);
 
   // The user's name is the page title; "Profile" until a name is chosen
   const title = profile.name || t.profile.title;
@@ -216,8 +193,6 @@ export default function ProfileScreen() {
               <Button label={`✉️ ${t.profile.register}`} onPress={() => router.push('/profile/register')} />
             </Card>
           ) : null}
-          <Button label={t.profile.signOut} tone="secondary" onPress={confirmSignOut} />
-          <Button label={t.profile.deleteAccount} tone="danger" onPress={confirmDelete} />
         </Section>
       </Screen>
     </>

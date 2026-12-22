@@ -22,6 +22,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="sounds" options={{ title: t.settings.sounds }} />
       <Stack.Screen name="notifications" options={{ title: t.settings.notifications }} />
       <Stack.Screen name="languages" options={{ title: t.settings.languagesCategory }} />
+      <Stack.Screen name="goal" options={{ title: t.goal.title }} />
+      <Stack.Screen name="account" options={{ title: t.settings.account }} />
       <Stack.Screen name="backup" options={{ title: t.settings.backup }} />
       <Stack.Screen name="import-list" options={{ title: t.importList.title }} />
       <Stack.Screen name="feedback" options={{ title: t.feedback.title }} />

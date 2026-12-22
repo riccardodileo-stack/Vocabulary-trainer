@@ -56,6 +56,11 @@ export default function SettingsScreen() {
           onPress={() => router.push('/settings/languages')}
         />
         <ListRow
+          label={t.goal.title}
+          value={settings.dailyGoal === 0 ? t.goal.all : String(settings.dailyGoal)}
+          onPress={() => router.push('/settings/goal')}
+        />
+        <ListRow
           label={t.settings.sounds}
           value={
             settings.soundsEnabled && settings.hapticsEnabled
@@ -98,6 +103,12 @@ export default function SettingsScreen() {
             toggle={{ value: settings.shareStats, onChange: settings.setShareStats }}
           />
           <ListRow label={t.safety.blockedUsers} onPress={() => router.push('/settings/blocked')} />
+        </ListGroup>
+      </Section>
+
+      <Section title={t.profile.accountTitle}>
+        <ListGroup>
+          <ListRow label={t.settings.account} onPress={() => router.push('/settings/account')} />
         </ListGroup>
       </Section>
 

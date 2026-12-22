@@ -16,6 +16,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { AnswerCard } from '@/components/AnswerCard';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -23,8 +24,9 @@ import { Card } from '@/components/Card';
 import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { HeaderButton } from '@/components/HeaderButton';
 import { HighlightedText } from '@/components/HighlightedText';
-import { Pill } from '@/components/Pill';
 import { ProgressBar } from '@/components/ProgressBar';
+import type { Mastery } from '@/components/MasteryChange';
+import { ReviewBanner } from '@/components/ReviewBanner';
 import { Screen } from '@/components/Screen';
 import { SpeakButton } from '@/components/SpeakButton';
 import { Section } from '@/components/Section';
@@ -44,10 +46,13 @@ import {
   buildDictation,
   buildQuiz,
   quizOptionsFromParams,
+  quizPool,
   type QuizOptions,
   type QuizParams,
   type QuizQuestion,
 } from '@/domain/quiz';
+import { answerMarks } from '@/domain/answerMarks';
+import { reviewBox } from '@/domain/review';
 import { evaluateAnswer, type AnswerVerdict } from '@/domain/text';
 import { isKnownWord } from '@/domain/topicClassifier';
 import { meaningsToText, type Word } from '@/domain/word';
@@ -63,6 +68,12 @@ import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
 import { spacing } from '@/theme';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
+
+/** The boxes of a word now, for the meter that moves after an answer. */
+function masteryOf(wordId: string): Mastery | null {
+  const word = useWordStore.getState().words.find((current) => current.id === wordId);
+  return word ? { box: reviewBox(word), half: word.stats.halfStep === true } : null;
+}
 
 export default function QuizScreen() {
   const t = useT();
@@ -107,7 +118,7 @@ export default function QuizScreen() {
 
   const build = (roundOptions: QuizOptions) => (dictation ? buildDictation(words, roundOptions) : buildQuiz(words, roundOptions));
   const round = useTrainingRound<QuizQuestion, QuizOptions>(build, options, dictation ? null : options.direction === 'forward' ? pair.source : pair.target);
-  const { questions, index, finished, isLast, mistakes, exampleUsed, examplesReady } = round;
+  const { questions, index, count, finished, isLast, mistakes, reviewing, exampleUsed, examplesReady } = round;
   const question = round.question as QuizQuestion;
   // Written answers in the user's language: other right translations are recognised
   const checksSynonyms = !dictation && options.direction === 'forward';
@@ -117,20 +128,24 @@ export default function QuizScreen() {
   // The answer given to the current question and the word's stats before it ("my answer was right")
   const [given, setGiven] = useState('');
   const statsBefore = useRef<Word['stats'] | null>(null);
+  // What the answer did to the word (null when it doesn't count)
+  const [mastery, setMastery] = useState<{ from: Mastery; to: Mastery } | null>(null);
   const report = useContentReport();
   const [roundBlockId, setRoundBlockId] = useState(blockId);
 
   const answeredCount = index + (verdict ? 1 : 0);
+  /** Changes with every question, also when the mistakes are asked again. */
+  const step = `${round.phase}-${index}`;
 
   // Dictation: the word is read as soon as the question appears (and again with 🔊)
-  const toRead = dictation && !finished ? questions[index]?.prompt : undefined;
+  const toRead = dictation ? question?.prompt : undefined;
   useEffect(() => {
     if (!toRead) {
       return;
     }
     const wait = setTimeout(() => speak(toRead, pair.source), 350);
     return () => clearTimeout(wait);
-  }, [toRead, index, pair.source]);
+  }, [toRead, step, pair.source]);
 
   // Each of these starts with `if (!question) return`: on the end screen there is no question, and
   // without it the React Compiler would read question.word at every render (to memoize them) and crash
@@ -142,16 +157,22 @@ export default function QuizScreen() {
     const result = given.trim()
       ? evaluateAnswer(given, question.accepted, language, language ? (word) => isKnownWord(word, language) : undefined)
       : 'wrong';
-    if (dictation || (exampleUsed && result !== 'wrong')) {
+    const before = masteryOf(question.word.id);
+    setMastery(null);
+    if (reviewing) {
+      // A mistake asked once more: only to remember it, nothing changes
+    } else if (dictation || (exampleUsed && result !== 'wrong')) {
       // Practice (or helped by the example): a training day, the word's box doesn't change
       useActivityStore.getState().markToday();
     } else {
       recordAnswer(question.word.id, result !== 'wrong');
+      const after = masteryOf(question.word.id);
+      if (before && after) setMastery({ from: before, to: after });
     }
     setVerdict(result);
     playSound(result === 'wrong' ? 'wrong' : 'correct');
     haptic(result === 'wrong' ? 'wrong' : 'right');
-    if (result === 'wrong') {
+    if (result === 'wrong' && !reviewing) {
       round.addMistake(question, given);
       // With a category filter the question asks for one meaning: another one isn't right
       if (checksSynonyms && !question.topicHint) {
@@ -168,22 +189,29 @@ export default function QuizScreen() {
   /** Right after an answer: about this word only. */
   const openReport = () => {
     if (!question) return;
-    report.open([contentItemOfWord(question.word, WORD_BANK, verdict === 'wrong' ? given : undefined)]);
+    report.open([contentItemOfWord(question.word, WORD_BANK, verdict === 'wrong' && !reviewing ? given : undefined)]);
   };
 
   /** End of the round: any word of the round, the wrong ones first. */
   const roundItems = () =>
     questions.map((asked) => contentItemOfWord(asked.word, WORD_BANK, mistakes.find((mistake) => mistake.question === asked)?.given));
 
+  /** A wrong answer that becomes right: the meter goes from where it was before to the new box. */
+  const showChange = (wordId: string) => {
+    const to = masteryOf(wordId);
+    setMastery((current) => (current && to ? { from: current.from, to } : null));
+  };
+
   /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
   const acceptAnswer = () => {
     if (!question) return;
     const word = useWordStore.getState().words.find((current) => current.id === question.word.id);
-    if (!word || verdict !== 'wrong' || !given.trim()) return;
+    if (!word || reviewing || verdict !== 'wrong' || !given.trim()) return;
     if (!dictation && !exampleUsed && statsBefore.current) {
       // The wrong answer is undone: stats as before, then a right answer
       useWordStore.getState().updateWord(word.id, { stats: statsBefore.current });
       recordAnswer(word.id, true);
+      showChange(word.id);
     }
     addAcceptedTranslation(word.id, given, question.answerLanguage);
     setVerdict('correct');
@@ -200,7 +228,11 @@ export default function QuizScreen() {
     addAcceptedTranslation(asked.word.id, synonym, asked.answerLanguage);
     haptic('added');
     round.forgive(asked);
-    if (question === asked) setVerdict('correct');
+    if (question === asked) {
+      setVerdict('correct');
+      if (helped) setMastery(null);
+      else showChange(asked.word.id);
+    }
   };
 
   const check = () => {
@@ -225,8 +257,19 @@ export default function QuizScreen() {
     setTimeout(() => inputRef.current?.focus(), 0);
   };
 
+  /** To the end screen without the mistakes asked once more. */
+  const skipReview = () => {
+    round.skipReview();
+    setAnswer('');
+    setVerdict(null);
+  };
+
   /** Ends now: the results count only the questions already answered. */
   const endEarly = () => {
+    if (reviewing) {
+      skipReview();
+      return;
+    }
     if (answeredCount === 0) {
       closeTraining();
       return;
@@ -269,10 +312,18 @@ export default function QuizScreen() {
             synonym: mistake.synonym ? show(mistake.synonym, pair.target) : undefined,
             onAcceptSynonym: () => acceptSynonym(mistake),
           }))}
-          onRetryMistakes={() =>
-            startRound({ ...options, mode: 'all', count: 0, wordIds: mistakes.map(({ question: wrong }) => wrong.word.id) })
+          onReviewMistakes={
+            round.reviewDone
+              ? undefined
+              : () => {
+                  round.startReview();
+                  setAnswer('');
+                  setVerdict(null);
+                  setTimeout(() => inputRef.current?.focus(), 0);
+                }
           }
-          onAgain={() => startRound(options, blockId)}
+          onAgain={quizPool(words, options).length > 0 ? () => startRound(options, blockId) : undefined}
+          firstToday={round.firstToday}
           report={report}
           roundItems={roundItems}
         />
@@ -280,14 +331,17 @@ export default function QuizScreen() {
     );
   }
 
-  const offered = verdict === 'wrong' ? mistakes.find((mistake) => mistake.question === question) : undefined;
+  const forward = options.direction === 'forward';
+  const rightAnswer = show(question.correctText, question.answerLanguage);
+  const wordAndMeanings = `${show(question.word.term, pair.source)} → ${show(meaningsToText(question.word), pair.target)}`;
+  const offered = verdict === 'wrong' && !reviewing ? mistakes.find((mistake) => mistake.question === question) : undefined;
   const examples = question.word.meanings.flatMap((meaning) => meaning.examples).slice(0, 3);
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: t.quiz.progress(index + 1, questions.length),
+          title: t.quiz.progress(index + 1, count),
           headerLargeTitle: false,
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
@@ -299,12 +353,14 @@ export default function QuizScreen() {
         contentInset={{ bottom: keyboardInset }}
         scrollIndicatorInsets={{ bottom: keyboardInset }}>
         <ProgressBar
-          progress={answeredCount / questions.length}
-          accessibilityLabel={t.quiz.progressAccessibility(index + 1, questions.length)}
+          progress={answeredCount / count}
+          accessibilityLabel={t.quiz.progressAccessibility(index + 1, count)}
         />
 
+        {reviewing ? <ReviewBanner onSkip={skipReview} /> : null}
+
         {/* Keyed by the question: each new one slides in from the right */}
-        <Appear key={index} from="right" exit={false}>
+        <Appear key={step} from="right" exit={false}>
           {dictation ? (
             <Card style={styles.listenCard}>
               <SpeakButton text={question.prompt} language={pair.source} size="lg" />
@@ -342,9 +398,9 @@ export default function QuizScreen() {
           )}
         </Appear>
 
-        {!dictation && (verdict === null || exampleUsed) ? (
+        {!dictation && !reviewing && (verdict === null || exampleUsed) ? (
           <ExampleHint
-            key={`example-${index}`}
+            key={`example-${step}`}
             load={() => loadExample(question.word, options.direction === 'forward', pair)}
             highlight={question.prompt}
             language={options.direction === 'forward' ? pair.source : pair.target}
@@ -370,29 +426,15 @@ export default function QuizScreen() {
 
         {verdict ? (
           <Appear from="down" exit={false}>
-            <Card tone={verdict === 'wrong' ? 'default' : 'primary'} accessibilityLiveRegion="polite">
-              <Pill
-                label={{ correct: t.quiz.correct, almost: t.quiz.almost, wrong: t.quiz.wrong }[verdict]}
-                tone={verdict === 'wrong' ? 'warning' : 'primary'}
-              />
-              {verdict === 'wrong' ? (
-                <AppText>
-                  {t.quiz.correctAnswer} <AppText variant="bodyBold">{show(question.correctText, question.answerLanguage)}</AppText>
-                </AppText>
-              ) : null}
-              {verdict === 'almost' ? (
-                <AppText>
-                  {t.quiz.almostHint} <AppText variant="bodyBold">{show(question.correctText, question.answerLanguage)}</AppText>
-                </AppText>
-              ) : null}
-              <View style={styles.answerRow}>
-                <AppText color="textMuted" style={styles.flex}>
-                  {show(question.word.term, pair.source)} → {show(meaningsToText(question.word), pair.target)}
-                </AppText>
-                {/* After the answer the word can always be heard, in both directions */}
-                <SpeakButton text={question.word.term} language={pair.source} />
-              </View>
-            </Card>
+            <AnswerCard
+              verdict={verdict}
+              answer={rightAnswer}
+              parts={verdict === 'correct' ? null : answerMarks(given, question.accepted.map((text) => show(text, question.answerLanguage)))}
+              // Written the studied word, or heard it: what it means is worth reading too
+              detail={verdict === 'correct' || !forward || dictation ? wordAndMeanings : undefined}
+              speak={forward && !dictation ? undefined : { text: question.word.term, language: pair.source }}
+              mastery={mastery}
+            />
           </Appear>
         ) : null}
 
@@ -433,7 +475,7 @@ export default function QuizScreen() {
             </>
           ) : (
             <>
-              <Button label={isLast ? t.quiz.finish : t.quiz.next} onPress={next} />
+              <Button label={isLast && (reviewing || mistakes.length === 0) ? t.quiz.finish : t.quiz.next} onPress={next} />
               <Button label={t.contentReport.button} size="sm" tone="secondary" onPress={openReport} />
             </>
           )}
@@ -461,14 +503,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: spacing.xs,
     bottom: spacing.xs,
-  },
-  answerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  flex: {
-    flex: 1,
   },
   actions: {
     gap: spacing.md,

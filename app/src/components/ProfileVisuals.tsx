@@ -109,7 +109,7 @@ function OverviewTile({
   );
 }
 
-function streakAppearance(streak: number, colors: ThemeColors) {
+export function streakAppearance(streak: number, colors: ThemeColors) {
   const tier = STREAK_LEVELS.find((level) => streak >= level.min);
   return {
     name: FLAME,
@@ -403,4 +403,4 @@ const styles = StyleSheet.create({
   },
   sparkle: { position: 'absolute', top: spacing.xs, right: 0 },
   center: { textAlign: 'center' },
-});
+});

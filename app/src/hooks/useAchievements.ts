@@ -3,9 +3,9 @@
 import { useEffect, useRef } from 'react';
 
 import { computeAchievements, estimateReachedAt, reachedTiers, tierKey, type Achievement } from '@/domain/achievements';
-import { haptic } from '@/services/haptics';
 import { useAchievementStore } from '@/store/achievementStore';
 import { useActivityStore } from '@/store/activityStore';
+import { useCelebrationStore, type WonMedal } from '@/store/celebrationStore';
 import { useChallengeStore } from '@/store/challengeStore';
 import { useWordStore } from '@/store/wordStore';
 
@@ -17,8 +17,11 @@ export function useAchievements(): Achievement[] {
   return computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins });
 }
 
-/** A level dated this close to now was reached by what the user just did. */
-const JUST_REACHED_MS = 60_000;
+/**
+ * What the user does moves a value by one (an answer, a word, a day). A bigger jump is data that
+ * arrived from another phone or from an import: those levels get their date, without a window.
+ */
+const MAX_STEP = 3;
 
 /**
  * Saves the date of every level reached and not yet dated, the moment it is
@@ -36,13 +39,15 @@ function useAchievementTracker() {
   const words = useWordStore((state) => state.words);
   const days = useActivityStore((state) => state.days);
   // The first check after the app opens only catches up (levels reached elsewhere, or before
-  // this feature): no vibration for those, only for the ones reached while the user is here
+  // this feature): no window for those, only for the ones reached while the user is here
   const caughtUp = useRef(false);
+  const lastValues = useRef(new Map<string, number>());
 
   useEffect(() => {
     const { reachedAt, recordReached } = useAchievementStore.getState();
     const now = new Date().toISOString();
     const missing: Record<string, string> = {};
+    const won: WonMedal[] = [];
 
     for (const achievement of achievements) {
       reachedTiers(achievement).forEach((tier, index) => {
@@ -50,16 +55,18 @@ function useAchievementTracker() {
         if (!reachedAt[key]) {
           // Levels reached before this feature existed get the best estimate available
           missing[key] = estimateReachedAt(achievement.id, achievement.targets[index], { words, days }) ?? now;
+          const before = lastValues.current.get(achievement.id) ?? 0;
+          if (achievement.value - before <= MAX_STEP) won.push({ id: achievement.id, tier });
         }
       });
     }
 
     if (Object.keys(missing).length > 0) {
       recordReached(missing);
-      // Just reached (not words arrived from another phone with an older date)
-      const justNow = Object.values(missing).some((date) => Date.now() - Date.parse(date) < JUST_REACHED_MS);
-      if (caughtUp.current && justNow) haptic('medal');
+      // Shown by components/MedalCelebration.tsx, when the user has finished what he is doing
+      if (caughtUp.current && won.length > 0) useCelebrationStore.getState().addMedals(won);
     }
+    for (const achievement of achievements) lastValues.current.set(achievement.id, achievement.value);
     caughtUp.current = true;
   }, [achievements, words, days]);
 }

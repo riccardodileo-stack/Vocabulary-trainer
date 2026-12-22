@@ -11,14 +11,16 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AnswerCard } from '@/components/AnswerCard';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { HeaderButton } from '@/components/HeaderButton';
-import { Pill } from '@/components/Pill';
+import type { Mastery } from '@/components/MasteryChange';
 import { ProgressBar } from '@/components/ProgressBar';
+import { ReviewBanner } from '@/components/ReviewBanner';
 import { Screen } from '@/components/Screen';
 import { SpeakButton } from '@/components/SpeakButton';
 import { WORD_BANK } from '@/content/wordBank';
@@ -47,8 +49,11 @@ import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type ChoiceParams = QuizParams & { kind?: string };
 
+/** The boxes of a word, for the meter that moves after an answer. */
+const masteryOf = (word: Word): Mastery => ({ box: reviewBox(word), half: word.stats.halfStep === true });
+
 /** After a right answer the next question comes by itself; a wrong one waits for "Next". */
-const AUTO_NEXT_MS = 900;
+const AUTO_NEXT_MS = 1100;
 
 export default function ChoiceScreen() {
   const t = useT();
@@ -77,17 +82,19 @@ export default function ChoiceScreen() {
     );
 
   const round = useTrainingRound<ChoiceQuestion, ChoiceOptions>(build, options, listening ? null : promptLanguage);
-  const { questions, index, question, finished, isLast, mistakes, exampleUsed, examplesReady } = round;
+  const { questions, index, count, question, finished, isLast, mistakes, reviewing, exampleUsed, examplesReady } = round;
   /** Index of the answer tapped, or null while the question is open. */
   const [picked, setPicked] = useState<number | null>(null);
-  /** Boxes of the word before the answer (to show "+½" or "−1" afterwards). */
-  const [boxBefore, setBoxBefore] = useState<{ box: number; half: boolean } | null>(null);
+  // What the answer did to the word (null when it doesn't count)
+  const [mastery, setMastery] = useState<{ from: Mastery; to: Mastery } | null>(null);
   // The word's stats before the answer ("my answer was right" undoes a wrong one)
   const statsBefore = useRef<Word['stats'] | null>(null);
   const report = useContentReport();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const answeredCount = index + (picked !== null ? 1 : 0);
+  /** Changes with every question, also when the mistakes are asked again. */
+  const step = `${round.phase}-${index}`;
 
   // Listening: the word is read as soon as the question appears
   const promptToRead = listening && question ? question.prompt : null;
@@ -96,7 +103,7 @@ export default function ChoiceScreen() {
       const wait = setTimeout(() => speak(promptToRead, pair.source), 350);
       return () => clearTimeout(wait);
     }
-  }, [promptToRead, index, pair.source]);
+  }, [promptToRead, step, pair.source]);
 
   useEffect(
     () => () => {
@@ -122,21 +129,24 @@ export default function ChoiceScreen() {
     }
     const correct = choice === question.correctIndex;
     setPicked(choice);
-    if (listening || (exampleUsed && correct)) {
+    setMastery(null);
+    if (reviewing) {
+      // A mistake asked once more: only to remember it, nothing changes
+    } else if (listening || (exampleUsed && correct)) {
       // Practice (or helped by the example): a training day, the word's box doesn't change
       useActivityStore.getState().markToday();
-      setBoxBefore(null);
     } else {
       const current = words.find((word) => word.id === question.word.id) ?? question.word;
       statsBefore.current = current.stats;
-      setBoxBefore({ box: reviewBox(current), half: current.stats.halfStep === true });
       recordChoiceAnswer(question.word.id, correct);
+      const after = useWordStore.getState().words.find((word) => word.id === current.id);
+      if (after) setMastery({ from: masteryOf(current), to: masteryOf(after) });
     }
     playSound(correct ? 'correct' : 'wrong');
     haptic(correct ? 'right' : 'wrong');
     if (correct) {
       timer.current = setTimeout(next, AUTO_NEXT_MS);
-    } else {
+    } else if (!reviewing) {
       round.addMistake(question, question.options[choice]);
     }
   };
@@ -149,7 +159,7 @@ export default function ChoiceScreen() {
       clearTimeout(timer.current);
       timer.current = null;
     }
-    const wrong = picked !== null && picked !== question.correctIndex;
+    const wrong = !reviewing && picked !== null && picked !== question.correctIndex;
     report.open([contentItemOfWord(question.word, WORD_BANK, wrong && picked !== null ? question.options[picked] : undefined)]);
   };
 
@@ -159,17 +169,18 @@ export default function ChoiceScreen() {
 
   /** "My answer was right": counts as right and, when it's a translation, joins the word's ones. */
   const acceptAnswer = () => {
-    if (!question || picked === null || picked === question.correctIndex) return;
+    if (!question || reviewing || picked === null || picked === question.correctIndex) return;
     const word = useWordStore.getState().words.find((current) => current.id === question.word.id);
     if (!word) return;
     if (statsBefore.current && !listening) {
       useWordStore.getState().updateWord(word.id, { stats: statsBefore.current });
       recordChoiceAnswer(word.id, true);
       statsBefore.current = null;
+      const after = useWordStore.getState().words.find((current) => current.id === word.id);
+      setMastery((current) => (current && after ? { from: current.from, to: masteryOf(after) } : null));
     }
     addAcceptedTranslation(word.id, question.options[picked], answerLanguage);
     setPicked(question.correctIndex);
-    setBoxBefore(null);
     round.forgive(question);
   };
 
@@ -178,8 +189,22 @@ export default function ChoiceScreen() {
     setPicked(null);
   };
 
+  /** To the end screen without the mistakes asked once more. */
+  const skipReview = () => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    round.skipReview();
+    setPicked(null);
+  };
+
   /** Ends now: the results count only the questions already answered. */
   const endEarly = () => {
+    if (reviewing) {
+      skipReview();
+      return;
+    }
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -225,9 +250,15 @@ export default function ChoiceScreen() {
             text: `${show(wrong.word.term, pair.source)} → ${show(meaningsToText(wrong.word), pair.target)}`,
             given: show(given, optionLanguage),
           }))}
-          onRetryMistakes={() =>
-            startRound({ ...options, mode: 'all', count: 0, wordIds: mistakes.map(({ question: wrong }) => wrong.word.id) })
+          onReviewMistakes={
+            round.reviewDone
+              ? undefined
+              : () => {
+                  round.startReview();
+                  setPicked(null);
+                }
           }
+          firstToday={round.firstToday}
           onAgain={() => startRound(options)}
           report={report}
           roundItems={roundItems}
@@ -238,23 +269,11 @@ export default function ChoiceScreen() {
 
   const answered = picked !== null;
   const wasRight = picked === question.correctIndex;
-  // Multiple choice: what the answer did to the word's boxes ("+½ ▮", "−1 ▮", or at the top)
-  const boxDelta =
-    answered && !listening && boxBefore
-      ? wasRight
-        ? boxBefore.box >= CHOICE_MAX_BOX
-          ? null
-          : t.exercises.halfUp
-        : boxBefore.box > 0 || boxBefore.half
-          ? t.exercises.oneDown
-          : null
-      : null;
-
   return (
     <>
       <Stack.Screen
         options={{
-          title: t.quiz.progress(index + 1, questions.length),
+          title: t.quiz.progress(index + 1, count),
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
       />
@@ -262,12 +281,14 @@ export default function ChoiceScreen() {
 
       <Screen>
         <ProgressBar
-          progress={answeredCount / questions.length}
-          accessibilityLabel={t.quiz.progressAccessibility(index + 1, questions.length)}
+          progress={answeredCount / count}
+          accessibilityLabel={t.quiz.progressAccessibility(index + 1, count)}
         />
 
+        {reviewing ? <ReviewBanner onSkip={skipReview} /> : null}
+
         {question.topicHint ? (
-          <Appear key={`hint-${index}`} style={styles.hintRow}>
+          <Appear key={`hint-${step}`} style={styles.hintRow}>
             <TopicBadge
               topic={question.topicHint}
               label={t.topics[question.topicHint]}
@@ -276,7 +297,7 @@ export default function ChoiceScreen() {
           </Appear>
         ) : null}
 
-        <Appear key={index} from="right" exit={false} style={styles.question}>
+        <Appear key={step} from="right" exit={false} style={styles.question}>
           {listening ? (
             <Card style={styles.listenCard}>
               <SpeakButton text={question.prompt} language={pair.source} size="lg" />
@@ -307,9 +328,9 @@ export default function ChoiceScreen() {
             </Card>
           )}
 
-          {!listening && (!answered || exampleUsed) ? (
+          {!listening && !reviewing && (!answered || exampleUsed) ? (
             <ExampleHint
-              key={`example-${index}`}
+              key={`example-${step}`}
               load={() => loadExample(question.word, options.direction === 'forward', pair)}
               highlight={question.prompt}
               language={promptLanguage}
@@ -335,7 +356,7 @@ export default function ChoiceScreen() {
 
               return (
                 <Pressable
-                  key={`${index}-${option}`}
+                  key={`${step}-${option}`}
                   onPress={() => pick(choice)}
                   disabled={answered}
                   accessibilityRole="button"
@@ -368,15 +389,14 @@ export default function ChoiceScreen() {
 
         {answered ? (
           <Appear from="down" exit={false} style={styles.after}>
-            <View accessibilityLiveRegion="polite" style={styles.verdict}>
-              <Pill label={wasRight ? t.quiz.correct : t.quiz.wrong} tone={wasRight ? 'primary' : 'warning'} />
-              {boxDelta ? <Pill label={boxDelta} tone={wasRight ? 'primary' : 'neutral'} /> : null}
-              <AppText color="textMuted" style={styles.flex}>
-                {show(question.word.term, pair.source)} → {show(meaningsToText(question.word), pair.target)}
-              </AppText>
-            </View>
+            <AnswerCard
+              verdict={wasRight ? 'correct' : 'wrong'}
+              detail={`${show(question.word.term, pair.source)} → ${show(meaningsToText(question.word), pair.target)}`}
+              speak={options.direction === 'forward' ? undefined : { text: question.word.term, language: pair.source }}
+              mastery={mastery}
+            />
             {/* A right answer moves on by itself; the button is for those who want to go faster or stop and read */}
-            <Button label={isLast ? t.quiz.finish : t.quiz.next} onPress={next} tone={wasRight ? 'secondary' : 'primary'} />
+            <Button label={isLast && (reviewing || mistakes.length === 0) ? t.quiz.finish : t.quiz.next} onPress={next} tone={wasRight ? 'secondary' : 'primary'} />
             <Button label={t.contentReport.button} size="sm" tone="secondary" onPress={openReport} />
           </Appear>
         ) : null}
@@ -437,10 +457,5 @@ const styles = StyleSheet.create({
   },
   after: {
     gap: spacing.md,
-  },
-  verdict: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
   },
 });

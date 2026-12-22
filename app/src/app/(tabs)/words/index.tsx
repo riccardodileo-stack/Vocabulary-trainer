@@ -21,7 +21,7 @@ import { TextField } from '@/components/TextField';
 import { TourTarget } from '@/components/tour/TourTarget';
 import { compareWordsOldestFirst, QUIZ_BLOCK_SIZE } from '@/domain/quiz';
 import { MASTERED_BOX, reviewBox } from '@/domain/review';
-import { normalizeText } from '@/domain/text';
+import { normalizeText, removeAccents } from '@/domain/text';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
 import { useActivePair } from '@/store/settingsStore';
@@ -31,13 +31,29 @@ import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type SortOrder = 'alphabetical' | 'recent' | 'mistakes';
 
-// A Collator is much faster than calling localeCompare on every comparison
-const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+// Sorting compares plain strings prepared once per word: Intl.Collator goes through the phone's
+// own functions at every comparison, and with hundreds of words the switch was late
+const sortKeys = new WeakMap<Word, string>();
+
+function sortKey(word: Word): string {
+  let key = sortKeys.get(word);
+  if (key === undefined) {
+    key = removeAccents(normalizeText(word.term));
+    sortKeys.set(word, key);
+  }
+  return key;
+}
+
+function compareTerms(a: Word, b: Word): number {
+  const first = sortKey(a);
+  const second = sortKey(b);
+  return first < second ? -1 : first > second ? 1 : 0;
+}
 
 const COMPARE: Record<SortOrder, (a: Word, b: Word) => number> = {
-  alphabetical: (a, b) => collator.compare(a.term, b.term),
+  alphabetical: compareTerms,
   recent: compareWordsOldestFirst,
-  mistakes: (a, b) => b.stats.wrong - a.stats.wrong || collator.compare(a.term, b.term),
+  mistakes: (a, b) => b.stats.wrong - a.stats.wrong || compareTerms(a, b),
 };
 
 /** Words answered wrong at least once (the only ones shown in "Mistakes"). */
@@ -61,7 +77,7 @@ function openWord(id: string) {
   router.push({ pathname: '/words/[id]', params: { id } });
 }
 
-/** Memoized: re-sorting moves rows around without re-rendering each of them. */
+/** Memoized: a row is drawn again only when its word changes. */
 type WordRowProps = { word: Word; errorsLabel?: string; correctLabel?: string; masteryLabel: string };
 
 const MASTERY_SPARKLE = { ios: 'sparkle', android: 'auto_awesome', web: 'auto_awesome' } as const;
@@ -142,6 +158,8 @@ export default function WordsScreen() {
   }, [words, deferredSearch, deferredSortOrder]);
 
   const showingMistakes = sortOrder === 'mistakes';
+  // The rows follow the deferred order: with the other one they were all drawn twice at a switch
+  const rowsWithRight = deferredSortOrder === 'mistakes';
   const showDividers = deferredSortOrder === 'recent' && !deferredSearch.trim();
   const mistakenCount = words.filter(hasMistakes).length;
 
@@ -200,7 +218,12 @@ export default function WordsScreen() {
       <ListScreen
         tab="/words"
         data={visibleWords}
-        keyExtractor={(word) => word.id}
+        // By position, not by word: with another order the rows on screen stay and only their
+        // words change. By word they were all thrown away and built again, and it lagged
+        keyExtractor={(_, index) => String(index)}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={5}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
           <>
@@ -216,7 +239,7 @@ export default function WordsScreen() {
                 <WordRow
                   word={item}
                   errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
-                  correctLabel={showingMistakes ? t.words.correctCount(item.stats.correct) : undefined}
+                  correctLabel={rowsWithRight ? t.words.correctCount(item.stats.correct) : undefined}
                   masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
                 />
               </TourTarget>
@@ -224,7 +247,7 @@ export default function WordsScreen() {
               <WordRow
                 word={item}
                 errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
-                correctLabel={showingMistakes ? t.words.correctCount(item.stats.correct) : undefined}
+                correctLabel={rowsWithRight ? t.words.correctCount(item.stats.correct) : undefined}
                 masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
               />
             )}

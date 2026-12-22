@@ -18,12 +18,12 @@ Il README ha due parti:
 |-----------|--------------|
 | **Home** | Data e saluto personalizzato, selettore delle lingue, contatori con simboli e fiamma della serie a 1, 10, 100 e 1.000 giorni, con uno 🛡️ per ogni **salvaserie**; toccando la serie sale dal basso **La tua serie** (ultimi 7 giorni, salvaserie, record). Seguono **Ripasso di oggi**, **+ Aggiungi parola** e **Parole del giorno**, con il tasto **Categorie** per scegliere cosa imparare (Cibo, Viaggi, Salute…). |
 | **Dizionario** | Il vocabolario della coppia di lingue attiva: ricerca, ordinamento (A–Z, recenti) e filtro **Errori** (solo le parole sbagliate, con i contatori errori/giuste), barra di "quanto la so" per ogni parola (anche a mezzo trattino) e 🔊 per **sentire la pronuncia**. Tocca una parola per vedere i progressi e modificarla (anche lì c'è 🔊). |
-| **Allenati** | Quiz a risposta scritta: direzione (🇬🇧→🇮🇹 o al contrario), quali parole (*da imparare*, *tutte*, *errori*), con il tasto **Filtra** sotto: **categorie** (Informatica, Salute, Cibo…, anche più di una) e **tipo di parola** (sostantivi, verbi, aggettivi, altro), quante domande (10, 20, tutte o **Altro**: un numero a scelta da 1 a 200). Sotto, **Altri esercizi** con le stesse scelte: **Scelta multipla** (le parole con meno di 3 trattini; giusta +½ trattino, sbagliata −1), **Ascolta e scegli** e **Ascolta e scrivi** (dettato). Nel quiz 🔊 fa sentire la parola. |
+| **Allenati** | Quiz a risposta scritta: direzione (🇬🇧→🇮🇹 o al contrario), quali parole (*di oggi*, *tutte*, *errori*), con il tasto **Filtra** sotto: **categorie** (Informatica, Salute, Cibo…, anche più di una) e **tipo di parola** (sostantivi, verbi, aggettivi, altro), quante domande (10, 20, tutte o **Altro**: un numero a scelta da 1 a 200). Sotto, **Altri esercizi** con le stesse scelte: **Scelta multipla** (le parole con meno di 3 trattini; giusta +½ trattino, sbagliata −1), **Ascolta e scegli** e **Ascolta e scrivi** (dettato). Nel quiz 🔊 fa sentire la parola. |
 | **Sfide** | Sfide a turni con gli amici, al meglio di 1, 3, 5 o 7 round: in alto vittorie/sconfitte e il contatore 🛡️ verso un salvaserie (5 vittorie = 1 salvaserie), i **gettoni** (una nuova sfida ne costa uno), **Nuova sfida** e *Avversario casuale* (in arrivo); sotto le sfide divise in **Tocca a te**, **In attesa** e **Storico** (le ultime 10 sfide finite, `HISTORY_LIMIT`). Quando tocca a te, la tab ha un badge con il numero (con 0 non compare). Dettagli nella sezione 9 bis. |
 | **Primo avvio** (`app/onboarding/`) | Goricheco saluta, poi quattro domande (lingua da imparare, la tua lingua, livello, temi preferiti) e le **prime 10 parole**, una carta alla volta: *Aggiungi* o *La so già*. Poi l'account e il **tour guidato** dell'app. Dettagli nella sezione 9 ter. |
 | **Benvenuto** (senza account) | **Registrati o accedi con la mail** (codice di 6 cifre, niente password) oppure **Continua come ospite** (scegli solo nick e immagine: uno dei 12 avatar o una **foto dalla galleria**). Il nick è **unico**: mentre lo scrivi l'app ti dice se è libero. |
-| **Utente** | Il tuo nome come titolo della pagina; immagine profilo (12 avatar illustrati o una foto) con accanto il nick (`@stefano`), lingua studiata e data di inizio; contatori amici, record di giorni di fila e medaglie (ognuno apre dal basso la sua finestra: **Amici**, **La tua serie**, **Le tue medaglie**), **7 medaglie a 4 livelli** (bronzo, argento, oro, diamante), sezione **Amici** che apre la finestra degli amici: in alto *Aggiungi un amico* (cercando il nick o con il codice amico) e il tuo **codice amico**, sotto richieste e lista amici: toccando un amico si apre il suo **profilo** (lingue, serie, medaglie, categorie preferite, ultime parole imparate, ultimo allenamento); account (ospite o mail), **Registrati** per gli ospiti, **Esci**, **Elimina account**. In alto a destra ⚙️ apre le Impostazioni. |
-| **Impostazioni** (⚙️ in Utente) | Il tema chiaro/scuro direttamente nella pagina, poi le categorie che si aprono da destra: **Lingue** (lingua studiata, lingua madre, livello delle parole del giorno, lingua dell'app), **Suoni e vibrazione**, **Notifiche** (promemoria e orario), **Importa da elenco** (incolla un elenco `parola - traduzione` o scegli un file di testo/CSV), **Backup**. Accanto a ogni categoria si vede il valore attuale (es. `🇬🇧 → 🇮🇹 · B1–B2`, `On`, `18:00`). |
+| **Utente** | Il tuo nome come titolo della pagina; immagine profilo (12 avatar illustrati o una foto) con accanto il nick (`@stefano`), lingua studiata e data di inizio; contatori amici, record di giorni di fila e medaglie (ognuno apre dal basso la sua finestra: **Amici**, **La tua serie**, **Le tue medaglie**), **7 medaglie a 4 livelli** (bronzo, argento, oro, diamante), sezione **Amici** che apre la finestra degli amici: in alto *Aggiungi un amico* (cercando il nick o con il codice amico) e il tuo **codice amico**, sotto richieste e lista amici: toccando un amico si apre il suo **profilo** (lingue, serie, medaglie, categorie preferite, ultime parole imparate, ultimo allenamento); account (ospite o mail) e **Registrati** per gli ospiti. In alto a destra ⚙️ apre le Impostazioni. |
+| **Impostazioni** (⚙️ in Utente) | Il tema chiaro/scuro direttamente nella pagina, poi le categorie che si aprono da destra: **Lingue** (lingua studiata, lingua madre, livello delle parole del giorno, lingua dell'app), **Suoni e vibrazione**, **Obiettivo del giorno**, **Notifiche** (promemoria e orario), **Esci o elimina l'account**, **Importa da elenco** (incolla un elenco `parola - traduzione` o scegli un file di testo/CSV), **Backup**. Accanto a ogni categoria si vede il valore attuale (es. `🇬🇧 → 🇮🇹 · B1–B2`, `On`, `18:00`). |
 | **Lingue** (selettore 🇬🇧 → 🇮🇹 in Home o nel Dizionario) | Solo le scelte di studio: lingua studiata, lingua madre, livello delle parole del giorno. |
 
 ## Le scelte di design, in una riga ciascuna
@@ -168,7 +168,7 @@ Perché così:
 | Chiave | Store | Contenuto | Versione |
 |---|---|---|---|
 | `words` → database `words.db` | `wordStore` | (SQLite, vedi sotto) tutte le parole di tutte le coppie + per la sincronizzazione: parole cambiate da mandare (`dirty`), parole cancellate da comunicare (`tombstones`), account e posizione dell'ultima sincronizzazione (`syncedAs`) | 7 |
-| `settings` | `settingsStore` | tema, lingue, livello parole del giorno, suoni, vibrazione, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
+| `settings` | `settingsStore` | tema, lingue, livello parole del giorno, obiettivo del giorno, promemoria già proposto, suoni, vibrazione, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
 | `activity` | `activityStore` | giorni in cui ti sei allenato (max 2.000; da qui si calcolano serie e salvaserie), giorni dei **salvaserie vinti** con le sfide, record di giorni di fila, quiz perfetti | 2 |
 | `daily` | `dailyStore` | ultima lista di parole del giorno ricevuta dal server per coppia (giorno, livello, categorie, sostituzioni usate) + parole segnate "la so già" | 1 |
 | `achievements` | `achievementStore` | data in cui è stato raggiunto ogni livello di ogni medaglia | 1 |
@@ -223,18 +223,26 @@ File: `src/domain/review.ts`.
 
 Ogni parola sta in una **"scatola"** che è semplicemente il suo `streak` (risposte giuste di fila), con un massimo di 5:
 
-| Scatola (streak) | 0 | 1 | 2 | 3 | 4 | 5+ |
-|---|---|---|---|---|---|---|
-| Dopo quanti giorni la richiede | 0 (subito) | 1 | 2 | 4 | 8 | 16 |
+| Giuste di fila (streak) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8+ |
+|---|---|---|---|---|---|---|---|---|---|
+| Dopo quanti giorni la richiede | 1 | 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 |
+
+L'utente vede 5 trattini: dalla quinta giusta la parola è **imparata**. Gli intervalli dopo servono a non riempire il ripasso di parole che sai già: con 16 giorni fissi, 5 parole nuove al giorno portavano in un anno a circa 187 ripassi al giorno, così circa 73 (simulazione, 90% di giuste).
 
 - Risposta **giusta** (o "quasi") → `streak + 1` → la parola sale di scatola e torna più tardi.
-- Risposta **sbagliata** → `streak = 0` → torna nel ripasso di oggi.
+- Risposta **sbagliata** → `streak = 0` → torna **domani**.
 - **Scelta multipla** (più facile, `statsAfterChoice` in `domain/word.ts`): giusta = **mezzo trattino** (`stats.halfStep`; due giuste = una scatola), mai oltre la scatola 3 (`CHOICE_MAX_BOX`): da lì la parola va scritta e la scelta multipla non la chiede più. Sbagliata = **un trattino in meno** (2½ → 1½), non a 0. Una risposta scritta giusta tiene il mezzo trattino, una sbagliata lo toglie. Il mezzo trattino si vede come metà segmento in `MasteryMeter` e resta nei backup.
 - Parola **mai chiesta** → è subito tra quelle "da imparare".
 - **Imparata** 🏆 = scatola 5 (5 giuste di fila). È il numero "imparate" in Home e la barra piena nella lista.
 - I conti sono in **giorni di calendario**, non in ore (`domain/dates.ts`): una parola ripassata alle 23:50 con intervallo 1 torna disponibile alle 00:00, e i cambi di ora legale non spostano nulla.
 
-**Quiz "Da imparare"**: prende le parole scadute; se sono più del numero di domande sceglie le **più in ritardo**, poi le mescola. Il ripasso dalla Home chiede al massimo 20 parole.
+**Ordine del ripasso** (`compareByUrgency`):
+1. le parole **già iniziate** che oggi vanno ripassate, dalle più fragili: conta il ritardo in proporzione all'attesa (un giorno pesa molto su una parola vista ieri, poco su una che torna ogni 16 giorni);
+2. le **nuove**, solo nei posti rimasti: poche parole viste spesso, invece di tante viste di rado.
+
+Scelte così, vengono chieste in ordine casuale.
+
+**Obiettivo del giorno** (`dailyReview`, `dailyGoal` in `settingsStore`): 5, 10, 15, 20, 30 o tutte. Si cambia dal bersaglio sulla scheda del ripasso in Home (`app/daily-goal.tsx`) o da Impostazioni → *Obiettivo del giorno*. Di serie 10; chi usava già l'app parte da 20. La scheda mostra quante parole hai fatto oggi (contano tutte quelle a cui hai risposto oggi in un allenamento che le muove), quante ne mancano e quante restano in attesa. Raggiunto l'obiettivo il ripasso è finito; *Allenati ancora* ne chiede altrettante.
 
 > Si è scelto Leitner e non SM-2 (Anki) perché non richiede dati in più (usa lo `streak` che esisteva già), è spiegabile in una tabella e non chiede all'utente di valutare "quanto era facile".
 
@@ -301,7 +309,7 @@ File: `src/domain/quiz.ts`, `src/app/quiz.tsx` (nello stack principale, sopra le
 
 | Modalità | Parole usate |
 |---|---|
-| `due` — Da imparare | scadute oggi secondo il ripasso spaziato (le più in ritardo prima) |
+| `due` — Di oggi | da ripassare oggi, nell'ordine della sezione 2 |
 | `all` — Tutte | tutte, in ordine casuale |
 | `mistakes` — Errori | sbagliate almeno una volta e non ancora corrette con **2 giuste di fila** |
 
@@ -312,7 +320,12 @@ File: `src/domain/quiz.ts`, `src/app/quiz.tsx` (nello stack principale, sopra le
 **Numero di domande**: 10, 20, *Tutte* o *Altro*. Con *Altro* compare un selettore − [numero] + (si può anche scrivere il numero): da 1 a 200 (`clampQuizCount` in `domain/quiz.ts`). Se le parole disponibili sono meno, il quiz le chiede tutte. L'ultima scelta e il numero personalizzato restano salvati (`quizCountChoice`, `quizCustomCount` in `settingsStore`).
 
 **Durante il quiz**: barra di avanzamento; *Non lo so* conta come errore; **Termina** (in alto) chiude il quiz e mostra il risultato delle sole domande risposte. Dopo la risposta compaiono le frasi di esempio della parola, con la parola in grassetto (e la traduzione in grassetto nella frase tradotta).
-**Risultati**: punteggio, elenco errori, **Rifai gli errori** (un nuovo giro solo su quelle parole), *Allenati ancora*.
+
+**Dopo la risposta** (`components/AnswerCard.tsx`, uguale nella scelta multipla): scheda verde, arancio (*Quasi!*) o rossa, la risposta giusta in grande una volta sola con le **lettere mancate** evidenziate (`domain/answerMarks.ts`; niente se è proprio un'altra parola) e i trattini della parola che si muovono (`components/MasteryChange.tsx`).
+
+**Gli errori alla fine** (`hooks/useTrainingRound.ts`, fase `review`): dopo l'ultima domanda le parole sbagliate vengono chieste ancora una volta, con *Rivediamo gli errori* e il tasto **Salta** (`components/ReviewBanner.tsx`). Serve solo a fissarle: **non cambia niente**, né il punteggio, né i trattini, né i contatori di errori e giuste. Conta la prima risposta: l'errore resta (+1 agli errori, trattini a zero) e la parola torna domani. Se le salti, o chiudi prima con *Termina*, nei risultati c'è *Rivedi gli errori*.
+
+**Risultati**: punteggio, la fiamma al primo allenamento del giorno (`components/StreakCelebration.tsx`), la proposta del promemoria (una volta sola), elenco errori, *Rivedi gli errori*, *Allenati ancora* (solo se c'è ancora qualcosa da chiedere).
 
 Ogni risposta aggiorna subito le statistiche della parola e segna oggi come giorno di allenamento.
 
@@ -344,7 +357,7 @@ In Allenamento, sotto il quiz scritto, la sezione **Altri esercizi** (`component
 
 | Esercizio | Schermata | Cosa si fa | Trattini |
 |---|---|---|---|
-| 🔤 **Scelta multipla** | `app/choice.tsx?kind=choice` | si vede la parola (o la traduzione, all'indietro) e si sceglie tra 4 risposte | solo le parole **sotto i 3 trattini**, le più urgenti prima (ignora *da imparare/tutte/errori*); giusta +½, sbagliata −1, mostrato con un'etichetta dopo la risposta |
+| 🔤 **Scelta multipla** | `app/choice.tsx?kind=choice` | si vede la parola (o la traduzione, all'indietro) e si sceglie tra 4 risposte | solo le parole **sotto i 3 trattini**, le più urgenti prima (ignora *da imparare/tutte/errori*); giusta +½, sbagliata −1: si vede dai trattini che si muovono |
 | 🎧 **Ascolta e scegli** | `app/choice.tsx?kind=listen` | si sente la parola studiata (parte da sola, 🔊 per riascoltare) e si sceglie la traduzione; la parola scritta compare solo dopo la risposta | non cambiano: è allenamento (conta come giorno di serie) |
 | ✍️ **Ascolta e scrivi** | `app/quiz.tsx?exercise=dictation` | dettato: si sente la parola e la si scrive come si scrive (stessa correzione del quiz, "quasi" compreso; `buildDictation`) | non cambiano: è allenamento |
 
@@ -384,7 +397,7 @@ Misure di qualità, come è stata addestrata e come rigenerarla: `design/topic-m
 
 **Tipo di parola nel modulo**: si compila da solo mentre scrivi (Wiktionary viene chiesto 0,8 s dopo l'ultimo tasto); se lo tocchi vale la tua scelta (`user`).
 
-**Nel quiz** (Allenamento): sotto *Da imparare / Tutte / Errori* c'è il tasto **Filtra** (`components/FilterButton.tsx`; diventa verde con il numero di filtri attivi). Apre dal basso la finestra *Filtra le parole* (`app/quiz-filters.tsx`, *form sheet*) con due menu: **Categorie** e **Tipo di parola**, se ne possono scegliere più d'uno (*Tutte*/*Tutti* = nessun filtro). Accanto a ogni scelta c'è quante parole dà con le altre scelte attuali; una parola entra se **almeno una delle sue traduzioni** ha una delle categorie scelte e se è di **uno** dei tipi scelti (`matchesFilters` in `domain/quiz.ts`). Il quiz chiede **solo le traduzioni di quelle categorie** (`meaningsInScope`): in un quiz di Salute *stroke* vuole *ictus*, non *colpo*, e sotto la parola compare *🩺 Medicina e salute* per dire quale significato si chiede. Accanto al tasto compare il riassunto (`🍝 Cibo · 🌿 Natura · Sostantivi`) con *Azzera*. Le scelte restano salvate. Nella rotta: `/quiz?…&topics=tech,food&kinds=verb`.
+**Nel quiz** (Allenamento): sotto *Di oggi / Tutte / Errori* c'è il tasto **Filtra** (`components/FilterButton.tsx`; diventa verde con il numero di filtri attivi). Apre dal basso la finestra *Filtra le parole* (`app/quiz-filters.tsx`, *form sheet*) con due menu: **Categorie** e **Tipo di parola**, se ne possono scegliere più d'uno (*Tutte*/*Tutti* = nessun filtro). Accanto a ogni scelta c'è quante parole dà con le altre scelte attuali; una parola entra se **almeno una delle sue traduzioni** ha una delle categorie scelte e se è di **uno** dei tipi scelti (`matchesFilters` in `domain/quiz.ts`). Il quiz chiede **solo le traduzioni di quelle categorie** (`meaningsInScope`): in un quiz di Salute *stroke* vuole *ictus*, non *colpo*, e sotto la parola compare *🩺 Medicina e salute* per dire quale significato si chiede. Accanto al tasto compare il riassunto (`🍝 Cibo · 🌿 Natura · Sostantivi`) con *Azzera*. Le scelte restano salvate. Nella rotta: `/quiz?…&topics=tech,food&kinds=verb`.
 
 **Blocchi** raggruppa le parole della coppia attiva per data di aggiunta, in gruppi da 50. I completamenti di ogni blocco sono salvati sul dispositivo. In Dizionario → Cronologico i gruppi sono separati da piccoli tratteggi.
 
@@ -422,7 +435,7 @@ Un giorno conta se hai risposto ad almeno una domanda. La serie è il numero di 
 
 ## 7. Dizionario: lista, dettaglio, esempi
 
-- **Lista** (`words/index.tsx`): `FlatList` virtualizzata (fluida con centinaia di parole), ricerca su parola/traduzioni/tag, ordinamento *A–Z* e *Recenti*. **Errori** è anche un filtro: mostra solo le parole sbagliate almeno una volta (`stats.wrong > 0`, anche se poi corrette), dalla più sbagliata, con i contatori *N errori* e *N giuste*; in alto il numero di parole sbagliate. Quando cambia ordine o filtro le righe scivolano al nuovo posto. Ogni riga mostra la barra a 5 segmenti della scatola Leitner.
+- **Lista** (`words/index.tsx`): `FlatList` virtualizzata (fluida con centinaia di parole; le righe hanno come chiave la **posizione** e non la parola: cambiando ordine restano al loro posto e cambia solo il contenuto), ricerca su parola/traduzioni/tag, ordinamento *A–Z* e *Recenti*. **Errori** è anche un filtro: mostra solo le parole sbagliate almeno una volta (`stats.wrong > 0`, anche se poi corrette), dalla più sbagliata, con i contatori *N errori* e *N giuste*; in alto il numero di parole sbagliate. Quando cambia ordine o filtro le righe scivolano al nuovo posto. Ogni riga mostra la barra a 5 segmenti della scatola Leitner.
 - **Dettaglio** (`words/[id].tsx`): card **Progressi** (giuste/sbagliate, prossimo ripasso: oggi / domani / tra N giorni) + modulo di modifica.
 - **Nuova parola**: niente duplicati nella stessa coppia (confronto senza maiuscole/spazi).
 - **Cerca significati** (sotto il campo *Parola*, `components/MeaningFinder.tsx`): prima chiede a **Wiktionary** le traduzioni **divise per senso** (`domain/wiktionarySenses.ts`, `fetchSenses` in `services/wiktionary.ts`): per una parola inglese legge le tabelle *Translations* (una per senso: *stroke* → (act of hitting) colpo · (swimming) bracciata · (loss of brain function) ictus…), per una parola di un'altra lingua tradotta in inglese legge le definizioni. Segue le forme (*barracks* → *barrack*) e le sottopagine delle traduzioni (*run*). I sensi sono **ordinati dal più comune**: Wiktionary non lo dice, quindi si stima da in quante lingue è tradotto ogni senso (i sensi d'uso quotidiano sono tradotti in decine di lingue, quelli rari in poche: *stroke* → accarezzare 76, ictus 48, colpo 31… capovoga 2); dentro un senso le parole singole vengono prima delle espressioni (*ictus* prima di *accidente cerebrovascolare*). Mostra i primi 5 sensi con tipo di parola e spiegazione (in inglese), *Mostra altri N significati* per gli altri. Se Wiktionary non ha nulla (o nessuna delle due lingue è l'inglese) chiede le traduzioni a [MyMemory](https://mymemory.translated.net) (memoria di traduzione gratuita, senza account; limite anonimo ~5000 caratteri al giorno per dispositivo) e le mostra come chip. Toccandone una va nel primo campo traduzione vuoto, o in una traduzione nuova; quelle già presenti hanno ✓. `domain/meanings.ts` (`pickMeanings`) tiene solo le voci per quella parola esatta, toglie duplicati, la parola non tradotta e le frasi lunghe, e ordina per affidabilità (max 6); `services/meanings.ts` fa la chiamata. Per cambiare fonte basta riscrivere `fetchMeanings`.
@@ -513,6 +526,8 @@ La **versione 3** di `profileStore` trasforma il vecchio "nome utente" in *nome*
 
 Ogni medaglia mostra: il cerchio del colore del livello raggiunto (grigio e sbiadito se nessuno), quattro pallini per i livelli, il nome del livello e una barra verso il **prossimo** livello, nel suo colore: è riempita per `valore / obiettivo` (es. `120/500` verso l'oro = 24%), la stessa proporzione dei numeri scritti sotto. Toccandola sale dal basso una **finestra della medaglia** (`src/app/medal/[id].tsx`, presentata come *form sheet* nativo): i tuoi progressi (es. `120 / 500`, anche oltre il diamante: `1240 / 1000`), e per ognuno dei quattro livelli l'obiettivo, la **data in cui l'hai raggiunto** oppure quanti ne mancano (`Ne mancano 380 · 120/500`), con una barra sul prossimo livello.
 
+**Medaglia vinta** (`components/MedalCelebration.tsx`, `store/celebrationStore.ts`): si apre una finestra con la medaglia, coriandoli, suono e vibrazione. **Aspetta che tu abbia finito**: durante un quiz (`useBusy`), un round di sfida, il tour o con una pagina aperta sopra le tab le medaglie restano in coda. Di una medaglia si mostra solo il livello più alto. Non si festeggiano quelle arrivate da un altro telefono o da un'importazione: si riconoscono perché il valore salta di più di 3 in un colpo (`MAX_STEP`).
+
 **Date dei livelli.** Le medaglie sono calcolate, ma le date vanno salvate: `achievementStore` tiene la data di ogni livello (`"words:silver"` → data). Le registra `AchievementTracker` (`hooks/useAchievements.ts`), un componente invisibile nel layout principale che, ogni volta che cambiano parole o attività, data i livelli appena raggiunti, ovunque tu sia nell'app. Per i livelli raggiunti prima che le date esistessero si usa la stima migliore: per *Vocabolario* il giorno in cui hai aggiunto l'N-esima parola, per *Costanza* il giorno in cui hai completato la prima serie abbastanza lunga; per gli altri la data del primo avvio con questa versione. Il riquadro *medaglie* in alto conta i **livelli** conquistati: ogni livello vale uno, quindi una medaglia d'oro conta 3 (bronzo + argento + oro), su un totale di 7 × 4 = 28 (es. `8/28`). Toccandolo sale dal basso la finestra **Le tue medaglie** (`src/app/medals.tsx`): il totale e, dal diamante al bronzo, quante medaglie hanno quel livello (`2 su 7`) con le loro icone (`tierCounts` in `domain/achievements.ts`). Nella griglia ogni medaglia ha sempre la riga del livello (vuota se non ancora raggiunto), così sono tutte alte uguali e allineate. Il record di giorni e i quiz perfetti sono salvati in `activityStore`; la sua versione 2 ricostruisce il record dai giorni già salvati, quindi chi aveva già l'app non perde nulla.
 
 **Sicurezza tra utenti** (richiesta dagli store per le app in cui gli utenti vedono nick, foto e dizionari degli altri; `services/safety.ts`, server `migrations/20261220150000_safety.sql`):
@@ -571,6 +586,8 @@ File: `src/app/settings/`. Le impostazioni hanno una loro navigazione dentro la 
 | `languages.tsx` | lingua studiata, lingua madre, livello delle parole del giorno (`components/StudySettings.tsx`, lo stesso della finestra Lingue della Home) e lingua dell'app |
 | `sounds.tsx` | **Suoni e vibrazione**: due interruttori separati; riattivandoli si sente un suono / una vibrazione d'esempio. Nella lista delle impostazioni: On, Off, Solo suoni, Solo vibrazione |
 | `notifications.tsx` | promemoria giornaliero e orario |
+| `goal.tsx` | obiettivo del giorno (sezione 2) |
+| `account.tsx` | uscire o eliminare l'account |
 | `import-list.tsx` | **Importa da elenco**: vedi sotto |
 | `backup.tsx` | esporta e importa |
 | `feedback.tsx` | feedback per il team: vedi sotto |
@@ -603,7 +620,7 @@ File: `src/app/settings/`. Le impostazioni hanno una loro navigazione dentro la 
 | fine: ottimo, vinto | | `success` |
 | fine: discreto, pari, tocca all'altro | | colpo leggero |
 | fine: da ripassare, perso | | un colpo morbido (leggero, non punitivo) |
-| medaglia (nuovo livello) | `AchievementTracker` in `hooks/useAchievements.ts` | colpo pesante, poi `success` |
+| medaglia (nuovo livello) | `components/MedalCelebration.tsx`, quando si apre la finestra | colpo pesante, poi `success` |
 
 *Distanziate*: due schemi non si sovrappongono mai: uno che arriva mentre l'altro è in corso aspetta la fine più una pausa di 120 ms (es. ultima risposta → fine quiz → medaglia si sentono come tre cose distinte). Uno che dovrebbe aspettare più di 0,9 s viene saltato, perché non corrisponderebbe più allo schermo; i tic della ruota non aspettano mai, si saltano. La medaglia vibra solo per un livello raggiunto **adesso** (non per quelli recuperati all'apertura dell'app o arrivati con le parole da un altro telefono). Su un telefono senza motore di vibrazione, o su una build senza `expo-haptics`, non succede niente.
 
@@ -624,7 +641,11 @@ Allenamenti: quiz scritto, dettato, scelta multipla, *Ascolta e scegli* (*Termin
 
 *Ritardo e suoni persi*: caricare un suono e preparare l'audio richiede un attimo. `soundsForScreen()` (nell'effetto di quiz e scelta multipla) carica i suoni e tiene **attiva la sessione audio** finché la schermata è aperta: prima iOS la spegneva dopo ogni suono e il successivo partiva in ritardo o tagliato. Ogni suono si **riavvolge appena finisce**, così `play()` parte subito, e ha **due lettori**: un suono chiesto di nuovo mentre suona ancora (due risposte veloci) usa il secondo invece di perdersi.
 
-**Promemoria** (`services/reminders.ts`, `hooks/useReminderSync.ts`): una notifica locale ogni giorno all'ora scelta (8:00, 13:00, 18:00 o 21:00). Locale vuol dire che la programma il telefono stesso: nessun server, funziona offline e in Expo Go.
+**Promemoria** (`domain/reminderPlan.ts`, `hooks/useReminderSync.ts`, `services/reminders.ts`): notifiche locali all'ora scelta (8:00, 13:00, 18:00, 21:00 o un'altra). Le programma il telefono: nessun server, funzionano offline e in Expo Go.
+- **Cosa dice**: quante parole ci sono da ripassare quel giorno (al massimo l'obiettivo); se la serie finirebbe quella sera e non c'è un salvaserie, *La tua serie è a rischio*; se non c'è niente da ripassare, le parole del giorno.
+- **Quando tace**: nei giorni in cui ti sei già allenato. Dopo 14 giorni senza aprire l'app smette.
+- **Come**: si preparano 14 notifiche alla volta e si rifanno 1,5 secondi dopo un allenamento o un cambio di impostazioni, e quando torni nell'app, solo se è cambiato qualcosa.
+- **Proposta**: a fine allenamento, una volta sola, *Vuoi che te lo ricordi domani?* (`components/ReminderOffer.tsx`). Il permesso si chiede solo dopo il sì.
 - Il permesso viene chiesto **solo quando attivi l'interruttore**, mai all'avvio. Se lo neghi, l'interruttore torna spento e un messaggio spiega come riattivarlo dalle impostazioni del telefono.
 - `useReminderSync` (nel layout principale) riprogramma la notifica quando cambi ora o lingua dell'app e la cancella quando la spegni. Aspetta che le impostazioni salvate siano caricate, altrimenti all'avvio i valori predefiniti la cancellerebbero.
 - Il testo è generico ("È ora di ripassare! 🧠"): la notifica è programmata in anticipo, quindi non può sapere quante parole avrai da ripassare quel giorno.
@@ -657,7 +678,10 @@ Tutte con Reanimated e i token `motion`; con "Riduci movimento" attivo Reanimate
 | `SelectableCircle` (avatar in Modifica profilo) | l'anello cresce attorno all'avatar scelto; l'anteprima grande sfuma nel nuovo |
 | `Section` | il suggerimento sotto (es. la spiegazione della modalità del quiz) sfuma nel nuovo testo |
 | `ProgressBar` | la barra scorre al nuovo valore (quiz, finestra medaglia) |
-| `ListScreen` (Dizionario) | le righe scivolano al nuovo posto quando cambiano ordine o filtro |
+| `MasteryChange` | dopo una risposta i trattini si riempiono o si svuotano |
+| `StreakCelebration` | la fiamma si accende e il numero sale, al primo allenamento del giorno |
+| `MedalCelebration` | la medaglia compare con un rimbalzo e una luce dietro; coriandoli |
+| `GoalBar` | la barra dell'obiettivo in Home cresce quando torni da un quiz |
 | `Appear` | contenuto che compare: orario del promemoria, selettore del numero di domande, esito della risposta, bottoni delle parole del giorno, domanda successiva (da destra) |
 
 `Screen` avvolge il contenuto in `LayoutAnimationConfig skipEntering`: quando una pagina si apre tutto è già al suo posto, si animano solo i cambi successivi.
@@ -716,7 +740,7 @@ Stessi nomi in chiaro e scuro, i componenti usano solo i nomi:
 
 ## 13. Test
 
-`npm test` esegue 262 test, in `src/domain/__tests__/`, `src/services/__tests__/`, `src/hooks/__tests__/` e `src/store/__tests__/` (questi con un vero SQLite, quello di Node 22.13 o successivo): correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick (anche il nick vietato), testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide), iniziale maiuscola o minuscola (tedesco, sigle, *I*), esempi delle sfide (dal dizionario, dal server, parola cercata) e controlli del feedback.
+`npm test` esegue 272 test, in `src/domain/__tests__/`, `src/services/__tests__/`, `src/hooks/__tests__/` e `src/store/__tests__/` (questi con un vero SQLite, quello di Node 22.13 o successivo): correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick (anche il nick vietato), testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide), iniziale maiuscola o minuscola (tedesco, sigle, *I*), esempi delle sfide (dal dizionario, dal server, parola cercata) e controlli del feedback.
 Sono test della logica pura: girano in un secondo, senza telefono.
 
 ## 14. Limiti noti e prossimi passi

@@ -1,15 +1,18 @@
 // What the training exercises share (written quiz app/quiz.tsx, multiple choice app/choice.tsx):
 // the questions of the round (chosen once, so stats updates don't reshuffle them), where we are,
 // the mistakes, "Show an example" used, the example sentences of the built-in words asked for
-// at the start (3 s at most), the end of the round (counted once, with its sound), "Again" and
-// "End" before the last question. Each screen keeps how a question is answered.
+// at the start (3 s at most), the mistakes asked once more at the end, the end of the round
+// (counted once, with its sound), "Again" and "End" before the last question. Each screen keeps
+// how a question is answered.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { dayKey } from '@/domain/dates';
 import type { LanguageCode } from '@/domain/languages';
 import { outcomeHaptic, outcomeSound, trainingOutcome } from '@/domain/outcome';
 import type { Word } from '@/domain/word';
 import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
+import { useBusy } from '@/store/celebrationStore';
 import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { useActivityStore } from '@/store/activityStore';
@@ -25,6 +28,14 @@ export type RoundMistake<Q> = {
 };
 
 /**
+ * main:    the questions of the round
+ * review:  the wrong ones once more, right after the last question. Only to fix them in the
+ *          mind: the score and the stats of the words don't change. It can be skipped
+ * results: the end screen
+ */
+export type RoundPhase = 'main' | 'review' | 'results';
+
+/**
  * @param build the questions of a round with these options
  * @param exampleLanguage the language of the example sentences shown; null = no examples
  */
@@ -35,29 +46,63 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
 
   const [questions, setQuestions] = useState(() => build(options));
   const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<RoundPhase>('main');
   const [mistakes, setMistakes] = useState<RoundMistake<Q>[]>([]);
+  /** The mistakes asked once more, where we are among them, and whether they were all seen. */
+  const [reviewed, setReviewed] = useState<Q[]>([]);
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [reviewDone, setReviewDone] = useState(false);
   // "Show an example" used on this question: a right answer then doesn't move the word forward
   const [exampleUsed, setExampleUsed] = useState(false);
   const recorded = useRef(false);
+  // The first training of the day: its end screen celebrates the streak (once)
+  const trainedToday = useActivityStore((state) => state.days.includes(dayKey()));
+  const [trainedBefore, setTrainedBefore] = useState(trainedToday);
 
   // Our example sentences of the built-in words of the round: asked for once at the start and
   // waited for 3 s at most (services/bankExamples.ts), then the round starts anyway
   const bankIds = useMemo(() => (exampleLanguage ? bankIdsOfWords(questions.map((item) => item.word)) : []), [questions, exampleLanguage]);
   const examplesReady = useBankExamplesReady(bankIds, exampleLanguage ? [exampleLanguage] : []);
 
-  const question = questions[index] as Q | undefined;
-  const finished = index >= questions.length;
-  const isLast = index === questions.length - 1;
+  const reviewing = phase === 'review';
+  const finished = phase === 'results' || (phase === 'main' && index >= questions.length);
+  const question = (finished ? undefined : reviewing ? reviewed[reviewIndex] : questions[index]) as Q | undefined;
+  const isLast = reviewing ? reviewIndex === reviewed.length - 1 : index === questions.length - 1;
+
+  // The medals won meanwhile wait for the end screen (store/celebrationStore.ts)
+  useBusy(!finished && questions.length > 0);
+
+  const showResults = () => {
+    const outcome = trainingOutcome(questions.length - mistakes.length, questions.length);
+    playSound(outcomeSound(outcome));
+    haptic(outcomeHaptic(outcome));
+    setPhase('results');
+  };
+
+  const startReview = () => {
+    setReviewed(mistakes.map((mistake) => mistake.question));
+    setReviewIndex(0);
+    setExampleUsed(false);
+    setPhase('review');
+  };
 
   return {
     questions,
-    index,
     question,
+    phase,
+    reviewing,
     finished,
     isLast,
     mistakes,
     exampleUsed,
     examplesReady,
+    /** Where we are, in the round or among the mistakes asked again. */
+    index: reviewing ? reviewIndex : index,
+    count: reviewing ? reviewed.length : questions.length,
+    /** With this round the streak went up: today was not a training day yet. */
+    firstToday: trainedToday && !trainedBefore,
+    /** Every mistake was already asked again: the end screen doesn't offer it. */
+    reviewDone,
     markExampleUsed: () => setExampleUsed(true),
     addMistake: (asked: Q, given: string) => setMistakes((current) => [...current, { question: asked, given, helped: exampleUsed }]),
     /** A dictionary knows the wrong answer as another translation (services/synonyms.ts). */
@@ -66,34 +111,52 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
     /** "My answer was right": the question leaves the mistakes. */
     forgive: (asked: Q) => setMistakes((current) => current.filter((mistake) => mistake.question !== asked)),
     /**
-     * The next question. After the last one the round is complete (not ended early): it counts
-     * (also for the "perfect quiz" medal) and its sound plays, once. False if already counted.
+     * The next question. After the last one the round is complete (not ended early): it counts,
+     * once (also for the "perfect quiz" medal), then the mistakes are asked once more; at the
+     * end its sound plays. False if already counted.
      */
     advance: (blockId?: string): boolean => {
+      if (reviewing) {
+        if (isLast) {
+          setReviewDone(true);
+          showResults();
+        } else {
+          setReviewIndex((current) => current + 1);
+        }
+        setExampleUsed(false);
+        return true;
+      }
       if (isLast) {
         if (recorded.current) return false;
         recorded.current = true;
         recordQuizFinished(questions.length, mistakes.length, blockId);
-        const outcome = trainingOutcome(questions.length - mistakes.length, questions.length);
-        playSound(outcomeSound(outcome));
-        haptic(outcomeHaptic(outcome));
+        if (mistakes.length > 0) startReview();
+        else showResults();
+      } else {
+        setIndex((current) => current + 1);
       }
-      setIndex((current) => current + 1);
       setExampleUsed(false);
       return true;
     },
-    /** A new round with these options ("Again", "Retry the mistakes"). */
+    /** The mistakes once more, from the end screen (they were skipped, or the round ended early). */
+    startReview,
+    /** To the end screen without the mistakes. */
+    skipReview: showResults,
+    /** A new round with these options ("Again"). */
     restart: (next: O) => {
       recorded.current = false;
+      setTrainedBefore(true);
       setQuestions(build(next));
       setIndex(0);
+      setPhase('main');
+      setReviewDone(false);
       setExampleUsed(false);
       setMistakes([]);
     },
     /** "End" now: the results count only the questions already answered. */
     endAfter: (answered: number) => {
       setQuestions((current) => current.slice(0, answered));
-      setIndex(answered);
+      setPhase('results');
     },
   };
 }

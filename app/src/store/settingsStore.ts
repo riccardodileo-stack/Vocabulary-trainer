@@ -8,6 +8,7 @@ import { persist } from 'zustand/middleware';
 import type { DailyLevel } from '@/domain/dailyWords';
 import type { PartOfSpeech } from '@/domain/partOfSpeech';
 import { clampQuizCount, QUIZ_CUSTOM_DEFAULT } from '@/domain/quiz';
+import { DAILY_GOAL_DEFAULT } from '@/domain/review';
 import type { LetterCase } from '@/domain/text';
 import type { TopicId } from '@/domain/topics';
 import { isLanguageCode, studyLanguagesFor, type LanguageCode, type LanguagePair } from '@/domain/languages';
@@ -27,6 +28,8 @@ type SettingsState = {
   studyLanguage: LanguageCode;
   /** Difficulty of the words of the day. */
   dailyLevel: DailyLevel;
+  /** Words to review in a day (domain/review.ts DAILY_GOALS); 0 = all. */
+  dailyGoal: number;
   /** Categories of the words of the day; empty = all words. */
   dailyTopics: TopicId[];
   /** Short sounds for right / wrong answers in the quiz. */
@@ -37,6 +40,8 @@ type SettingsState = {
   reminderEnabled: boolean;
   /** Time of the reminder, minutes after midnight (e.g. 1080 = 18:00). */
   reminderTime: number;
+  /** The reminder was offered after a training (once: components/ReminderOffer.tsx). */
+  reminderOffered: boolean;
   /** Last choice of the number of questions: '10', '20', '0' (all) or 'custom'. */
   quizCountChoice: QuizCountChoice;
   /** The number used when quizCountChoice is 'custom'. */
@@ -64,6 +69,8 @@ type SettingsState = {
   setHapticsEnabled: (enabled: boolean) => void;
   setReminderEnabled: (enabled: boolean) => void;
   setReminderTime: (minutes: number) => void;
+  setReminderOffered: () => void;
+  setDailyGoal: (goal: number) => void;
   setDailyLevel: (level: DailyLevel) => void;
   setDailyTopics: (topics: TopicId[]) => void;
   setThemePreference: (preference: ThemePreference) => void;
@@ -91,11 +98,13 @@ export const useSettingsStore = create<SettingsState>()(
       nativeLanguage: initialNativeLanguage,
       studyLanguage: defaultStudyLanguage(initialNativeLanguage),
       dailyLevel: 'all',
+      dailyGoal: DAILY_GOAL_DEFAULT,
       dailyTopics: [],
       soundsEnabled: true,
       hapticsEnabled: true,
       reminderEnabled: false,
       reminderTime: 18 * 60,
+      reminderOffered: false,
       quizCountChoice: '10',
       quizCustomCount: QUIZ_CUSTOM_DEFAULT,
       quizTopics: [],
@@ -118,6 +127,8 @@ export const useSettingsStore = create<SettingsState>()(
       setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
       setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
       setReminderTime: (reminderTime) => set({ reminderTime }),
+      setReminderOffered: () => set({ reminderOffered: true }),
+      setDailyGoal: (dailyGoal) => set({ dailyGoal }),
       setDailyLevel: (dailyLevel) => set({ dailyLevel }),
       setDailyTopics: (dailyTopics) => set({ dailyTopics }),
       setThemePreference: (themePreference) => set({ themePreference }),
@@ -138,13 +149,15 @@ export const useSettingsStore = create<SettingsState>()(
       name: 'settings',
       // New fields with a default (like dailyLevel) need no migration:
       // persist fills them from the initial state above.
-      version: 2,
+      version: 3,
       storage: persistStorage,
       // v2: sharing with friends was on by default. Now it starts off and the friends page asks
       // (again) whether to turn it on.
+      // v3: the goal of the day. Who already used the app keeps the 20 words of before.
       migrate: (persisted, version) => {
-        const state = (persisted ?? {}) as Record<string, unknown>;
-        if (version < 2) return { ...state, shareStats: false, privacyNoteSeen: false };
+        let state = (persisted ?? {}) as Record<string, unknown>;
+        if (version < 2) state = { ...state, shareStats: false, privacyNoteSeen: false };
+        if (version < 3) state = { ...state, dailyGoal: 20 };
         return state;
       },
     }

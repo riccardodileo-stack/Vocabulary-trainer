@@ -1,8 +1,8 @@
-// Daily reminder: a local notification ("time to review!") at the time chosen
-// in the settings. Local notifications need no server and work in Expo Go.
+// Daily reminder: local notifications at the time chosen in the settings, one per day for the
+// next two weeks, each with its own words. They need no server and work in Expo Go.
 //
-// The reminder is (re)scheduled by useReminderSync (root layout) whenever the
-// setting or the time changes, so this file only talks to the OS.
+// What they say and when is decided by domain/reminderPlan.ts and hooks/useReminderSync.ts:
+// this file only talks to the OS.
 
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -43,20 +43,21 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return requested.granted;
 }
 
-export type ReminderContent = { title: string; body: string };
+export type ScheduledReminder = { at: Date; title: string; body: string };
 
-/** Replaces any reminder with one every day at `minutes` after midnight. */
-export async function scheduleDailyReminder(minutes: number, content: ReminderContent): Promise<void> {
+/** Replaces the reminders waiting on the phone with these (one per day, domain/reminderPlan.ts). */
+export async function scheduleReminders(reminders: ScheduledReminder[]): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
-  await Notifications.scheduleNotificationAsync({
-    content: { title: content.title, body: content.body, sound: true },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour: Math.floor(minutes / 60),
-      minute: minutes % 60,
-      channelId: Platform.OS === 'android' ? CHANNEL_ID : undefined,
-    },
-  });
+  for (const { at, title, body } of reminders) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, sound: true },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: at,
+        channelId: Platform.OS === 'android' ? CHANNEL_ID : undefined,
+      },
+    });
+  }
 }
 
 export async function cancelReminders(): Promise<void> {
