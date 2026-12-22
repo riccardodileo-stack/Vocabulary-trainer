@@ -177,6 +177,8 @@ Perché così:
 | `profile` | `profileStore` | copia del profilo del server (id nascosto, nick, codice amico, avatar o foto con il suo percorso sul server, ospite o mail) + nome (solo sul telefono), contatori amici e richieste, data di inizio | 5 |
 | `sb-…-auth-token` | supabase-js | la sessione dell'account (si rinnova da sola) | — |
 | `net:…`, `net-index` | `services/netCache.ts` | risposte di Wiktionary, MyMemory e Tatoeba (30 giorni, max 600) | — |
+| `progress-sync` | `progressSyncStore` | i progressi com'erano all'ultima sincronizzazione con il server, per sapere cosa è cambiato da allora | 1 |
+| `app-errors` | `services/errorReports.ts` | errori dell'app in attesa di essere mandati (al massimo 10) | — |
 | `bank-examples` | `services/bankExamples.ts` | le nostre frasi d'esempio della lista integrata già scaricate (30 giorni) | — |
 | `celebrated-challenges` | `services/celebrations.ts` | le sfide finite già festeggiate (suono e coriandoli una volta sola), ultime 200 | — |
 
@@ -437,6 +439,22 @@ File: `src/domain/wordSync.ts`, `src/hooks/useWordSync.ts`, `src/services/words.
 - **Limiti del server**: 10.000 parole per account, 16 KB per parola; oltre, la sincronizzazione si ferma (l'app continua a funzionare).
 - **Dizionario di un amico** (`src/app/friend-words/[id].tsx`): dal profilo di un amico, *Sfoglia il dizionario* (solo se condivide le statistiche) apre le sue parole (al massimo 3.000, in ordine alfabetico; per ognuna parola, traduzioni con nota, categorie, tipo, livello: mai statistiche o esempi) con una ricerca. **+ Aggiungi** copia una parola nel tuo vocabolario (nella stessa coppia, con le sue traduzioni; categorie e tipo vengono ricalcolati); compare solo se le traduzioni sono nella tua lingua madre. Le parole che hai già sono segnate *Ce l'hai*.
 
+## 8 ter. Progressi sul server
+
+File: `src/domain/progressSync.ts` (regole), `src/services/progress.ts`, `src/hooks/useProgressSync.ts` (quando), `src/store/progressSyncStore.ts`; tabella `user_progress` sul server.
+
+Oltre alle parole seguono l'account: **giorni di allenamento** (quindi serie e salvaserie), giorni dei salvaserie vinti, record, **quiz perfetti**, blocchi completati, **date delle medaglie**, parole segnate **"La so già"**. Si inviano all'apertura, al ritorno in primo piano e 5 secondi dopo una modifica; senza rete tutto continua sul telefono e parte la volta dopo.
+
+Il server tiene una sola copia numerata (`rev`) e rifiuta chi parte da una vecchia: il telefono allora la unisce alla sua e riprova. **Come si uniscono due telefoni** (`mergeProgress`, partendo dall'ultima copia che avevano in comune): i giorni si sommano senza doppioni, i conteggi aggiungono solo ciò che è stato fatto da allora, delle medaglie vale la prima data, una parola tolta da "La so già" non torna.
+
+**Aggiungere un dato**: in `Progress` (tipo, `parseProgress`, `mergeProgress`) e in `readLocal`/`writeLocal` di `useProgressSync.ts`. Sul server non serve niente. Impostazioni, lingue e promemoria restano solo sul telefono.
+
+## 8 quater. Errori
+
+Se una schermata si rompe compare *Qualcosa è andato storto* con *Riprova* e *Torna alla Home* (`components/ErrorScreen.tsx`, esportata come `ErrorBoundary` da `app/_layout.tsx`: copre tutte le schermate). Quell'errore, e quelli fuori dalle schermate (un tocco, un timer), vanno al team (`services/errorReports.ts` → `report_app_error`): messaggio, schermata (senza id), versione, aggiornamento, sistema. **Niente utente e niente parole.** Prima si salvano sul telefono, così non si perdono senza rete o se l'app si chiude. Lo stesso errore conta una volta per apertura; ogni notte arriva una mail con quelli nuovi (README del server, `cleanup`). In sviluppo non si manda niente: li mostra Metro.
+
+Limiti: solo errori JavaScript. I crash della parte nativa richiedono un servizio come Sentry, da valutare con la build propria.
+
 ## 9. Utente: profilo, medaglie, amici
 
 File: `src/app/(tabs)/profile/index.tsx` (profilo), `src/app/(tabs)/profile/edit.tsx` (modifica), `src/app/friends.tsx` (amici), `src/store/profileStore.ts`, `src/domain/achievements.ts`.
@@ -689,7 +707,7 @@ Stessi nomi in chiaro e scuro, i componenti usano solo i nomi:
 
 ## 13. Test
 
-`npm test` esegue 194 test, in `src/domain/__tests__/` e `src/services/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick (anche il nick vietato), testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide), iniziale maiuscola o minuscola (tedesco, sigle, *I*), esempi delle sfide (dal dizionario, dal server, parola cercata) e controlli del feedback.
+`npm test` esegue 254 test, in `src/domain/__tests__/`, `src/services/__tests__/` e `src/hooks/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick (anche il nick vietato), testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide), iniziale maiuscola o minuscola (tedesco, sigle, *I*), esempi delle sfide (dal dizionario, dal server, parola cercata) e controlli del feedback.
 Sono test della logica pura: girano in un secondo, senza telefono.
 
 ## 14. Limiti noti e prossimi passi

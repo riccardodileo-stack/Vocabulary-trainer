@@ -622,6 +622,13 @@ export const en = {
     librariesTitle: 'Open source libraries',
     librariesHint: 'All under the MIT licence.',
   },
+  errorScreen: {
+    title: 'Something went wrong',
+    text: 'Your words are safe. The error is sent to us and we will look into it: there is nothing you need to do.',
+    retry: 'Try again',
+    home: 'Back to Home',
+  },
+
   contentReport: {
     button: 'Report a problem',
     title: 'Report a problem',

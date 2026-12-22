@@ -624,6 +624,13 @@ export const it: Translations = {
     librariesTitle: 'Librerie open source',
     librariesHint: 'Tutte con licenza MIT.',
   },
+  errorScreen: {
+    title: 'Qualcosa è andato storto',
+    text: 'Le tue parole sono al sicuro. L’errore viene mandato a noi, che lo controlliamo: non devi fare niente.',
+    retry: 'Riprova',
+    home: 'Torna alla Home',
+  },
+
   contentReport: {
     button: 'Segnala un problema',
     title: 'Segnala un problema',

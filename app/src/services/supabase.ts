@@ -10,7 +10,7 @@ import { AppState, Platform } from 'react-native';
 
 import { SERVER } from './serverConfig';
 
-export const supabase = createClient(SERVER.url, SERVER.anonKey, {
+export const supabase = createClient(SERVER.url, SERVER.publishableKey, {
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,

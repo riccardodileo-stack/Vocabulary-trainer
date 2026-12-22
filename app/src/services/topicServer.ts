@@ -25,8 +25,7 @@ export async function classifyOnServer(
     const response = await fetch(`${SERVER.url}/functions/v1/classify-meaning`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${SERVER.anonKey}`,
-        apikey: SERVER.anonKey,
+        apikey: SERVER.publishableKey,
         'content-type': 'application/json',
       },
       body: JSON.stringify({ sourceLang: source, targetLang: target, term, translation }),

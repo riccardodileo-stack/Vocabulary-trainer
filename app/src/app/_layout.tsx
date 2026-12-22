@@ -3,7 +3,7 @@
 // medal sheet, the medals-per-level sheet, the streak sheet, the friends sheet and a friend's profile). It also mounts the tracker that
 // dates the medal levels and keeps the streak and the summary friends see on the server up to date.
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
@@ -17,12 +17,14 @@ import { useChallengeRealtime } from '@/hooks/useChallengeRealtime';
 import { useChallengeSync } from '@/hooks/useChallengeSync';
 import { useOnboardingCheck, useTourAutoStart } from '@/hooks/useOnboarding';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
+import { useProgressSync } from '@/hooks/useProgressSync';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useServerTopicCheck } from '@/hooks/useServerTopicCheck';
 import { useStreakSync } from '@/hooks/useStreakSync';
 import { useWordSync } from '@/hooks/useWordSync';
 import { useWordKindCheck } from '@/hooks/useWordKindCheck';
 import { useT } from '@/i18n';
+import { flushErrors, installErrorReports, setErrorPlace } from '@/services/errorReports';
 import { configureNotifications } from '@/services/reminders';
 import { useAccountStore } from '@/store/accountStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -31,6 +33,10 @@ import { useStoresHydrated } from '@/store/useStoresHydrated';
 import { useApplyThemePreference, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+installErrorReports();
+
+/** A screen that breaks shows this instead of a white page, and the team knows about it. */
+export { ErrorScreen as ErrorBoundary } from '@/components/ErrorScreen';
 
 if (Platform.OS !== 'web') {
   configureNotifications();
@@ -79,6 +85,15 @@ export default function RootLayout() {
   useChallengeRealtime(hydrated && signedIn ? userId : null);
   // The vocabulary on the server: same words on another phone, friends can browse them
   useWordSync(hydrated && signedIn);
+  // Streak, medals' dates and known words on the server: a new phone gets them back
+  useProgressSync(hydrated && signedIn);
+
+  // For the reports of errors: which screen, and send the ones left from the last time
+  const route = useSegments().join('/');
+  useEffect(() => setErrorPlace(route), [route]);
+  useEffect(() => {
+    if (signedIn) flushErrors();
+  }, [signedIn]);
 
   const loaded = hydrated && account !== 'loading';
   // First launch: the questions and the first words (null = being decided, see useOnboardingCheck)
