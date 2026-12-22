@@ -30,7 +30,7 @@ const mockRpc = jest.fn(async (_name: string, args: { p_ids: string[]; p_langs: 
 jest.mock('../supabase', () => ({ supabase: { rpc: (name: string, args: never) => mockRpc(name, args) } }));
 
 const mockTatoeba = jest.fn(async () => [{ id: 1, text: 'A sentence from Tatoeba.', translation: 'Una frase.' }]);
-jest.mock('../tatoeba', () => ({ fetchExampleSentences: () => mockTatoeba() }));
+jest.mock('../tatoeba', () => ({ fetchExampleForMeanings: async () => (await mockTatoeba())[0] ?? null }));
 
 beforeEach(() => {
   mockStorage.clear();

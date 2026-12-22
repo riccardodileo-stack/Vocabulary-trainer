@@ -25,6 +25,11 @@ function fold(word: string): string {
  * from a short list, so "run" finds "running" but not "runway".
  */
 function isFormOf(token: string, word: string): boolean {
+  // Elided article or preposition: "l'eau", "dell'acqua", "d'ouvrir" -> what follows the apostrophe
+  const elided = token.indexOf("'");
+  if (elided > 0 && !word.includes("'") && isFormOf(token.slice(elided + 1), word)) {
+    return true;
+  }
   // try -> tries, tried: the final y becomes i
   const base = word.endsWith('y') && token.startsWith(`${word.slice(0, -1)}i`) ? `${word.slice(0, -1)}i` : word;
   const stem = base.length >= STEM_MIN_LENGTH ? base.slice(0, -1) : base;

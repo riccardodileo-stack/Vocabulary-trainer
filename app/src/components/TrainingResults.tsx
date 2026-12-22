@@ -20,7 +20,14 @@ import type { ContentReport } from '@/hooks/useContentReport';
 import { useT } from '@/i18n';
 
 /** A wrong answer as listed: what was asked → the right answer, and what was given. */
-export type TrainingMistake = { key: string; text: string; given: string };
+export type TrainingMistake = {
+  key: string;
+  text: string;
+  given: string;
+  /** The answer is another right translation (written quiz): offered here too, if not accepted yet. */
+  synonym?: string;
+  onAcceptSynonym?: () => void;
+};
 
 /** Closes an exercise: back to where it was opened (Train when there is nothing to go back to). */
 export function closeTraining() {
@@ -68,6 +75,12 @@ export function TrainingResults({ total, mistakes, onRetryMistakes, onAgain, rep
                 <AppText variant="small" color="textMuted">
                   {t.quiz.yourAnswer} {mistake.given.trim() || '–'}
                 </AppText>
+                {mistake.synonym && mistake.onAcceptSynonym ? (
+                  <>
+                    <AppText>{t.quiz.synonymOffer(mistake.synonym)}</AppText>
+                    <Button label={t.quiz.synonymAccept} size="sm" tone="secondary" onPress={mistake.onAcceptSynonym} />
+                  </>
+                ) : null}
               </Card>
             ))
           )}

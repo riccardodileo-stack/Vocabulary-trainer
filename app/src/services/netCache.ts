@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const PREFIX = 'net:';
 const INDEX_KEY = 'net-index';
 /** Answers kept at most; the oldest are dropped first. */
-const MAX_ENTRIES = 400;
+const MAX_ENTRIES = 600;
 /** Dictionaries change slowly: an answer is good for a month. */
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -16,8 +16,16 @@ type Entry<T> = { savedAt: number; value: T };
 /** Answers already read in this session (no storage round trip). */
 const memory = new Map<string, Entry<unknown>>();
 
-async function remember(key: string, entry: Entry<unknown>) {
+/** Saves run one at a time: many answers arriving together would overwrite each other's index. */
+let saving: Promise<void> = Promise.resolve();
+
+function remember(key: string, entry: Entry<unknown>): Promise<void> {
   memory.set(key, entry);
+  saving = saving.then(() => save(key, entry));
+  return saving;
+}
+
+async function save(key: string, entry: Entry<unknown>) {
   try {
     await AsyncStorage.setItem(PREFIX + key, JSON.stringify(entry));
     const index: string[] = JSON.parse((await AsyncStorage.getItem(INDEX_KEY)) ?? '[]');
@@ -53,7 +61,7 @@ export async function cached<T>(key: string, load: () => Promise<T>): Promise<T>
   }
   try {
     const value = await load();
-    await remember(key, { savedAt: Date.now(), value });
+    void remember(key, { savedAt: Date.now(), value });
     return value;
   } catch (error) {
     if (entry) {

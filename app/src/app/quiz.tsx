@@ -32,8 +32,11 @@ import { TextField, type TextFieldRef } from '@/components/TextField';
 import { splitExample } from '@/domain/highlight';
 import { ExampleHint } from '@/components/ExampleHint';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
-import { addAcceptedTranslation, useTrainingRound } from '@/hooks/useTrainingRound';
+import { SynonymOffer } from '@/components/SynonymOffer';
+import { useSynonymsReady } from '@/hooks/useSynonyms';
+import { addAcceptedTranslation, useTrainingRound, type RoundMistake } from '@/hooks/useTrainingRound';
 import { loadExample } from '@/services/exampleHint';
+import { findSynonym } from '@/services/synonyms';
 import { TopicBadge } from '@/components/TopicBadge';
 import { closeTraining, TrainingResults } from '@/components/TrainingResults';
 import { useContentReport } from '@/hooks/useContentReport';
@@ -106,6 +109,9 @@ export default function QuizScreen() {
   const round = useTrainingRound<QuizQuestion, QuizOptions>(build, options, dictation ? null : options.direction === 'forward' ? pair.source : pair.target);
   const { questions, index, finished, isLast, mistakes, exampleUsed, examplesReady } = round;
   const question = round.question as QuizQuestion;
+  // Written answers in the user's language: other right translations are recognised
+  const checksSynonyms = !dictation && options.direction === 'forward';
+  const synonymsReady = useSynonymsReady(checksSynonyms ? questions.map((item) => item.word.term) : [], pair.source, pair.target);
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
   // The answer given to the current question and the word's stats before it ("my answer was right")
@@ -147,6 +153,15 @@ export default function QuizScreen() {
     haptic(result === 'wrong' ? 'wrong' : 'right');
     if (result === 'wrong') {
       round.addMistake(question, given);
+      // With a category filter the question asks for one meaning: another one isn't right
+      if (checksSynonyms && !question.topicHint) {
+        findSynonym(question.word, given).then(
+          (synonym) => {
+            if (synonym) round.suggestSynonym(question, synonym);
+          },
+          () => undefined
+        );
+      }
     }
   };
 
@@ -173,6 +188,19 @@ export default function QuizScreen() {
     addAcceptedTranslation(word.id, given, question.answerLanguage);
     setVerdict('correct');
     round.forgive(question);
+  };
+
+  /** "Yes, add it" to a translation found in the dictionaries, during the quiz or at its end. */
+  const acceptSynonym = (mistake: RoundMistake<QuizQuestion>) => {
+    const { question: asked, helped, synonym } = mistake;
+    if (!synonym || !useWordStore.getState().words.some((current) => current.id === asked.word.id)) return;
+    // The wrong answer is undone; with the example a right one doesn't move the word forward
+    useWordStore.getState().updateWord(asked.word.id, { stats: asked.word.stats });
+    if (!helped) recordAnswer(asked.word.id, true);
+    addAcceptedTranslation(asked.word.id, synonym, asked.answerLanguage);
+    haptic('added');
+    round.forgive(asked);
+    if (question === asked) setVerdict('correct');
   };
 
   const check = () => {
@@ -232,12 +260,14 @@ export default function QuizScreen() {
         <Stack.Screen options={{ title: t.quiz.resultTitle, headerLargeTitle: false, headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
-          mistakes={mistakes.map(({ question: wrong, given }) => ({
-            key: wrong.word.id,
+          mistakes={mistakes.map((mistake) => ({
+            key: mistake.question.word.id,
             text: dictation
-              ? show(wrong.correctText, pair.source)
-              : `${show(wrong.prompt, options.direction === 'forward' ? pair.source : pair.target)} → ${show(wrong.correctText, wrong.answerLanguage)}`,
-            given,
+              ? show(mistake.question.correctText, pair.source)
+              : `${show(mistake.question.prompt, options.direction === 'forward' ? pair.source : pair.target)} → ${show(mistake.question.correctText, mistake.question.answerLanguage)}`,
+            given: mistake.given,
+            synonym: mistake.synonym ? show(mistake.synonym, pair.target) : undefined,
+            onAcceptSynonym: () => acceptSynonym(mistake),
           }))}
           onRetryMistakes={() =>
             startRound({ ...options, mode: 'all', count: 0, wordIds: mistakes.map(({ question: wrong }) => wrong.word.id) })
@@ -250,6 +280,7 @@ export default function QuizScreen() {
     );
   }
 
+  const offered = verdict === 'wrong' ? mistakes.find((mistake) => mistake.question === question) : undefined;
   const examples = question.word.meanings.flatMap((meaning) => meaning.examples).slice(0, 3);
 
   return (
@@ -261,7 +292,7 @@ export default function QuizScreen() {
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
       />
-      <LoadingOverlay visible={!examplesReady} label={t.exampleHint.preparing} />
+      <LoadingOverlay visible={!examplesReady || !synonymsReady} label={t.exampleHint.preparing} />
 
       <Screen
         automaticallyAdjustKeyboardInsets={false}
@@ -363,6 +394,10 @@ export default function QuizScreen() {
               </View>
             </Card>
           </Appear>
+        ) : null}
+
+        {offered?.synonym ? (
+          <SynonymOffer text={show(offered.synonym, pair.target)} onAccept={() => acceptSynonym(offered)} />
         ) : null}
 
         {verdict && examples.length > 0 ? (

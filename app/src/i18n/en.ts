@@ -272,6 +272,8 @@ export const en = {
     almostHint: 'Counted as correct. Watch the spelling:',
     wrong: 'Wrong',
     correctAnswer: 'Correct answer:',
+    synonymOffer: (word: string) => `“${word}” can be right too. Add it to the translations?`,
+    synonymAccept: 'Yes, add it',
     examples: 'Examples',
     skip: "I don't know",
     resultTitle: 'Quiz finished',
@@ -589,7 +591,7 @@ export const en = {
     none: 'No example found for this word.',
     training: "If you use it, a right answer doesn't move the word forward.",
     trainingUsed: "Example used: a right answer doesn't move the word forward.",
-    preparing: 'Getting the example sentences ready…',
+    preparing: 'Getting the training ready…',
   },
   legal: {
     sectionTitle: 'About',

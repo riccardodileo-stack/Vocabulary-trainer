@@ -15,7 +15,14 @@ import { playSound, soundsForScreen } from '@/services/sounds';
 import { useActivityStore } from '@/store/activityStore';
 import { useWordStore } from '@/store/wordStore';
 
-export type RoundMistake<Q> = { question: Q; given: string };
+export type RoundMistake<Q> = {
+  question: Q;
+  given: string;
+  /** "Show an example" was used on it. */
+  helped: boolean;
+  /** The answer is another right translation, says a dictionary: offered to the user. */
+  synonym?: string;
+};
 
 /**
  * @param build the questions of a round with these options
@@ -52,7 +59,10 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
     exampleUsed,
     examplesReady,
     markExampleUsed: () => setExampleUsed(true),
-    addMistake: (asked: Q, given: string) => setMistakes((current) => [...current, { question: asked, given }]),
+    addMistake: (asked: Q, given: string) => setMistakes((current) => [...current, { question: asked, given, helped: exampleUsed }]),
+    /** A dictionary knows the wrong answer as another translation (services/synonyms.ts). */
+    suggestSynonym: (asked: Q, synonym: string) =>
+      setMistakes((current) => current.map((mistake) => (mistake.question === asked ? { ...mistake, synonym } : mistake))),
     /** "My answer was right": the question leaves the mistakes. */
     forgive: (asked: Q) => setMistakes((current) => current.filter((mistake) => mistake.question !== asked)),
     /**

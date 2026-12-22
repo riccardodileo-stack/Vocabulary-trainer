@@ -274,6 +274,8 @@ export const it: Translations = {
     almostHint: 'La conto giusta. Attenzione a come si scrive:',
     wrong: 'Sbagliato',
     correctAnswer: 'Risposta corretta:',
+    synonymOffer: (word: string) => `Anche «${word}» può andare bene. La aggiungo alle traduzioni?`,
+    synonymAccept: 'Sì, aggiungila',
     examples: 'Esempi',
     skip: 'Non lo so',
     resultTitle: 'Quiz finito',
@@ -591,7 +593,7 @@ export const it: Translations = {
     none: 'Nessun esempio trovato per questa parola.',
     training: 'Se lo usi, una risposta giusta non fa avanzare la parola.',
     trainingUsed: 'Esempio usato: una risposta giusta non fa avanzare la parola.',
-    preparing: 'Preparo le frasi d’esempio…',
+    preparing: 'Preparo l’allenamento…',
   },
   legal: {
     sectionTitle: 'Informazioni',

@@ -1,7 +1,7 @@
 // The example sentences of a round: chosen by the phone that creates it and saved with the
 // questions, so both players see the same one. A word with an example of its own uses that; a
 // built-in word uses ours (services/bankExamples.ts, from the server); only the other words ask
-// Tatoeba (services/tatoeba.ts). Everything is asked at once and waited for 3 seconds at most:
+// Tatoeba (services/tatoeba.ts), for a sentence with the word's meaning. Everything is asked at once and waited for 3 seconds at most:
 // then the round starts anyway and the questions still without a sentence have no "Example".
 
 import type { BankEntry } from '@/content/wordBank';
@@ -10,7 +10,7 @@ import { EXAMPLE_MAX, questionTerm, type StoredQuestion } from '@/domain/challen
 import type { LanguagePair } from '@/domain/languages';
 
 import { BANK_EXAMPLES_TIMEOUT_MS, bankExample, prefetchBankExamples } from './bankExamples';
-import { fetchExampleSentences } from './tatoeba';
+import { fetchExampleForMeanings } from './tatoeba';
 
 /** The built-in word of a question: its id, or the entry with the same term and translation. */
 function bankIdOf(question: StoredQuestion, bank: BankEntry[], pair: LanguagePair): string | undefined {
@@ -37,9 +37,9 @@ export async function withExamples<Q extends StoredQuestion>(
   const others = questions.map(async (question, i) => {
     if (question.example || bankIds[i]) return;
     const term = questionTerm(question, bank, pair.source);
-    if (!term) return;
+    if (!term || 'bank' in question) return;
     try {
-      const [sentence] = await fetchExampleSentences(pair, term, 1);
+      const sentence = await fetchExampleForMeanings(pair, term, question.meanings);
       const text = sentence?.text.trim();
       if (fits(text)) found.set(i, text);
     } catch {
