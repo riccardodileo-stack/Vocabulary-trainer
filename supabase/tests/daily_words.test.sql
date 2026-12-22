@@ -103,6 +103,21 @@ begin
   w := public.daily_replace('en', 'it', first_ids[4], '{}');
   perform pg_temp.check((w ->> 'replaced')::int = 3 and (w -> 'ids') ? first_ids[4], 'dopo 3 sostituzioni la parola resta');
   perform pg_temp.check(jsonb_array_length(w -> 'ids') = 5, 'sempre 5 parole');
+
+  -- An app that doesn't say which lists it knows gets only words of the first one
+  insert into public.bank_words (id, level, topics, text, list)
+  select 'prova-' || n, 'C2', '{sport}', jsonb_build_object('en', 'test' || n, 'it', 'prova' || n), 99 from generate_series(1, 50) n;
+  perform pg_temp.act_as(pg_temp.new_user());
+  w := public.daily_words('en', 'it', 'advanced', '{sport}', '{}');
+  perform pg_temp.check(jsonb_array_length(w -> 'ids') = 5, 'app vecchia: comunque 5 parole');
+  perform pg_temp.check(not exists (select 1 from jsonb_array_elements_text(w -> 'ids') i join public.bank_words b on b.id = i where b.list > 1),
+                        'app vecchia: nessuna parola che non conosce');
+  w := public.daily_replace('en', 'it', w -> 'ids' ->> 0, '{}');
+  perform pg_temp.check(not exists (select 1 from jsonb_array_elements_text(w -> 'ids') i join public.bank_words b on b.id = i where b.list > 1),
+                        'app vecchia: neanche nelle sostituzioni');
+  perform pg_temp.act_as(pg_temp.new_user());
+  w := public.daily_words('en', 'it', 'advanced', '{sport}', array(select id from public.bank_words where list < 99), 99);
+  perform pg_temp.check(jsonb_array_length(w -> 'ids') = 5 and (w -> 'ids' ->> 0) like 'prova-%', 'app nuova: riceve anche la lista nuova');
 end;
 $t$;
 

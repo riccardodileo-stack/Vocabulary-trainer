@@ -149,7 +149,7 @@ Alcuni file del server **sono generati dall'app** e non vanno modificati qui: `f
 1. Nel branch `porting_app`, cartella `app/`: `npm run server-copies` (scrive i file in `supabase/.temp/server-copies/supabase/`).
 2. Portarli nel branch `server` agli stessi percorsi e fare commit.
 3. Ripubblicare la funzione: `npx supabase functions deploy finish-round`.
-4. Pubblicare la versione nuova dell'app. **Solo quando i tester l'hanno**, eseguire `seed/bank_words.sql` nel SQL Editor (aggiorna solo le righe cambiate, si può rilanciare): le versioni vecchie saltano le parole che non conoscono, quindi chi non ha aggiornato riceverebbe meno di 5 parole del giorno.
+4. Eseguire `seed/bank_words.sql` nel SQL Editor (aggiorna solo le righe cambiate, si può rilanciare). Non serve aspettare che tutti aggiornino: ogni parola ha il numero della sua lista (colonna `list`, `migrations/20261222170000_bank_lists.sql`) e `daily_words` / `daily_replace` danno solo le liste che l'app dice di conoscere (`p_list`; se manca, la 1).
 
 `npm run server-copies -- --check` confronta le copie con il branch `server` (esce con errore se sono diverse) e controlla che `knownWords.ts` usi ancora le stesse `foldForModel` e `fnv1a` di `app/src/domain/topicClassifier.ts`; se cambiano, quel file si aggiorna a mano.
 
