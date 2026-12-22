@@ -10,8 +10,8 @@
 //   when that language is studied, all of them are accepted as translations.
 // - English verbs start with "to", German nouns are capitalized, no articles.
 //
-// To add words, append rows here, in the section of their first category (the id is the first
-// English alternative, so it must be unique). Each category should keep at least 10 words for
+// To add words, write a new list (LIST_3…) at the end and add it to LISTS (the id is the first
+// English alternative, so it must be unique in all of them). Each category should keep at least 10 words for
 // each group of levels (A, B, C): a test checks it. The server has copies of this list (answers of
 // the challenges, words of the day): after a change run `npm run server-copies` (scripts/
 // server-copies.mjs) and bring the files it writes into the `server` branch.
@@ -27,11 +27,14 @@ export type BankEntry = {
   text: Record<LanguageCode, string>;
   /** Categories of the word (empty for general words). */
   topics: TopicId[];
+  /** The list it was added with (1 = the first words), see LISTS. */
+  list: number;
 };
 
 type Row = [CefrLevel, en: string, it: string, es: string, fr: string, de: string, topics?: TopicId[]];
 
-const ROWS: Row[] = [
+/** List 1: the first 802 words. */
+const LIST_1: Row[] = [
   // ── A1 ──────────────────────────────────────────────────────────────
   ['A1', 'house', 'casa', 'casa', 'maison', 'Haus', ['home']],
   ['A1', 'water', 'acqua', 'agua', 'eau', 'Wasser', ['food']],
@@ -871,8 +874,10 @@ const ROWS: Row[] = [
   ['C2', 'smug', 'compiaciuto', 'engreído', 'suffisant', 'selbstgefällig', ['feelings']],
   ['C2', 'wistful', 'malinconico / nostalgico', 'nostálgico', 'mélancolique / nostalgique', 'wehmütig', ['feelings']],
   ['C2', 'elated', 'euforico / esultante', 'eufórico', 'euphorique / transporté', 'überglücklich', ['feelings']],
+];
 
-  // ══ B1-C2 words added in December 2026 (402), by category; examples in the server table bank_examples ══
+/** List 2, December 2026: 402 words from B1 to C2. Examples: table bank_examples on the server. */
+const LIST_2: Row[] = [
   // ── Tecnologia (tech), B1-C2 ──
   ['B1', 'headphones', 'cuffie', 'auriculares', 'casque', 'Kopfhörer', ['tech']],
   ['B1', 'speaker / loudspeaker', 'altoparlante / cassa', 'altavoz', 'haut-parleur / enceinte', 'Lautsprecher', ['tech']],
@@ -1294,9 +1299,32 @@ function firstAlternative(text: string): string {
   return text.split('/')[0].trim();
 }
 
-export const WORD_BANK: BankEntry[] = ROWS.map(([level, en, it, es, fr, de, topics = []]) => ({
-  id: firstAlternative(en).toLowerCase().replace(/\s+/g, '-'),
-  level,
-  text: { en, it, es, fr, de },
-  topics,
-}));
+/**
+ * Every published list, in order. A phone with an older app doesn't know the newer lists: the
+ * server gives it only words of the lists it knows (daily_words, p_list).
+ * New words go in a NEW list at the end, never in one already published.
+ */
+const LISTS: Row[][] = [LIST_1, LIST_2];
+
+/** The newest list this version of the app knows (sent to the server with the daily words). */
+export const BANK_LIST = LISTS.length;
+
+/**
+ * The newest list used to create challenge rounds: the opponent may have an older app, which
+ * would drop the questions it doesn't know. Raise it one release after a new list, when
+ * everybody has the version that brought it.
+ */
+export const CHALLENGE_LIST = 1;
+
+export const WORD_BANK: BankEntry[] = LISTS.flatMap((rows, index) =>
+  rows.map(([level, en, it, es, fr, de, topics = []]) => ({
+    id: firstAlternative(en).toLowerCase().replace(/\s+/g, '-'),
+    level,
+    text: { en, it, es, fr, de },
+    topics,
+    list: index + 1,
+  }))
+);
+
+/** The words both players of a challenge surely have. */
+export const CHALLENGE_BANK: BankEntry[] = WORD_BANK.filter((entry) => entry.list <= CHALLENGE_LIST);

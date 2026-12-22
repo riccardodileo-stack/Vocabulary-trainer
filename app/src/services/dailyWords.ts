@@ -6,8 +6,9 @@
 // same words on the same day, except those he already knows (`exclude`, computed on the phone
 // with dailyExcludedIds: the vocabulary never leaves the phone, only ids of the built-in list).
 // The server sends ids of the built-in list (content/wordBank.ts); the words come from there.
+// `p_list` says which lists this version knows, so newer words don't reach an older app.
 
-import { WORD_BANK } from '@/content/wordBank';
+import { BANK_LIST, WORD_BANK } from '@/content/wordBank';
 import { suggestionFromEntry, type DailyLevel, type DailySuggestion } from '@/domain/dailyWords';
 import type { LanguagePair } from '@/domain/languages';
 import type { TopicId } from '@/domain/topics';
@@ -28,7 +29,7 @@ type RawBatch = { day: string; level: DailyLevel; topics: TopicId[] | null; ids:
 const byId = new Map(WORD_BANK.map((entry) => [entry.id, entry]));
 
 function toBatch(raw: RawBatch, pair: LanguagePair): ServerDailyBatch {
-  // Ids this version of the app doesn't know (words added to the list later) are skipped
+  // Ids this version doesn't know are skipped (a batch made today on another, newer phone)
   const suggestions = (raw.ids ?? []).flatMap((id) => {
     const entry = byId.get(id);
     return entry ? [suggestionFromEntry(entry, pair)] : [];
@@ -44,6 +45,7 @@ export async function fetchDailyBatch(pair: LanguagePair, level: DailyLevel, top
     p_level: level,
     p_topics: topics,
     p_exclude: exclude,
+    p_list: BANK_LIST,
   });
   if (error) throw error;
   return toBatch(data as RawBatch, pair);
@@ -56,6 +58,7 @@ export async function replaceDailyWord(pair: LanguagePair, id: string, exclude: 
     p_target: pair.target,
     p_id: id,
     p_exclude: exclude,
+    p_list: BANK_LIST,
   });
   if (error) throw error;
   return toBatch(data as RawBatch, pair);

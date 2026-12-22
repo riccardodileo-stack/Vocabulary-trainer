@@ -21,7 +21,7 @@ import { ChallengeSymbol, PlayerAvatar, settingsSummary, statusLine } from '@/co
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { TopicIcon } from '@/components/TopicBadge';
-import { WORD_BANK } from '@/content/wordBank';
+import { CHALLENGE_BANK, WORD_BANK } from '@/content/wordBank';
 import { accountProblem } from '@/domain/account';
 import {
   buildBankRound,
@@ -182,7 +182,7 @@ export default function ChallengeScreen() {
       const used = usedWordsOf(challenge.rounds, WORD_BANK, settings.source);
       const built =
         settings.words === 'bank'
-          ? buildBankRound(WORD_BANK, settings, topic, pair.target, used)
+          ? buildBankRound(CHALLENGE_BANK, settings, topic, pair.target, used)
           : buildDictionaryRound(
               useWordStore.getState().words.filter((word) => word.sourceLang === settings.source && word.targetLang === settings.target),
               WORD_BANK,

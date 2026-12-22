@@ -20,7 +20,7 @@ import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { DAILY_LEVEL_LABELS } from '@/components/StudySettings';
 import { TopicIcon } from '@/components/TopicBadge';
-import { WORD_BANK } from '@/content/wordBank';
+import { CHALLENGE_BANK, WORD_BANK } from '@/content/wordBank';
 import { accountProblem, groupFriends, type FriendEntry } from '@/domain/account';
 import {
   buildBankRound,
@@ -119,7 +119,7 @@ export default function NewChallengeScreen() {
     try {
       const topic = roundTopic(effective);
       const built = bank
-        ? buildBankRound(WORD_BANK, effective, topic, pair.target)
+        ? buildBankRound(CHALLENGE_BANK, effective, topic, pair.target)
         : buildDictionaryRound(myWords, WORD_BANK, effective, pair);
       // A sentence for the "Example" help, the same for both players
       const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: effective.source, target: bank ? pair.target : (effective.target ?? pair.target) });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { WORD_BANK } from '../../content/wordBank';
+import { BANK_LIST, CHALLENGE_BANK, CHALLENGE_LIST, WORD_BANK } from '../../content/wordBank';
 import {
   DAILY_LEVELS,
   isSameInBothLanguages,
@@ -30,6 +30,14 @@ describe('word bank', () => {
   it('has unique ids', () => {
     const ids = WORD_BANK.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps the published lists as they are: new words go in a new list', () => {
+    // Changing these numbers means adding words to a list the older apps already have
+    const sizes = Array.from({ length: BANK_LIST }, (_, i) => WORD_BANK.filter((entry) => entry.list === i + 1).length);
+    expect(sizes).toEqual([802, 402]);
+    expect(CHALLENGE_LIST).toBeLessThanOrEqual(BANK_LIST);
+    expect(CHALLENGE_BANK.every((entry) => entry.list <= CHALLENGE_LIST)).toBe(true);
   });
 
   it('has every word in every language', () => {
@@ -133,7 +141,7 @@ describe('pickDailySuggestions', () => {
 });
 
 describe('words written the same in both languages', () => {
-  const entry = (text: Record<string, string>) => ({ id: 'x', level: 'A1' as const, topics: [], text: { en: '', it: '', es: '', fr: '', de: '', ...text } });
+  const entry = (text: Record<string, string>) => ({ id: 'x', level: 'A1' as const, topics: [], list: 1, text: { en: '', it: '', es: '', fr: '', de: '', ...text } });
 
   it('recognises identical words, case, accents and alternatives aside', () => {
     expect(isSameInBothLanguages(entry({ en: 'computer', it: 'computer' }), { source: 'en', target: 'it' })).toBe(true);
