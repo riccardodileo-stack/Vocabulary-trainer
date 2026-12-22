@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, type PersistStorage } from 'zustand/middleware';
 
 import { mergeWords, type MergeResult } from '@/domain/backup';
 import { wordUpdatedAt, type Tombstone } from '@/domain/wordSync';
@@ -20,8 +20,12 @@ import {
   type Word,
 } from '@/domain/word';
 
+import { captureError } from '@/services/errorReports';
+
 import { useActivityStore } from './activityStore';
 import { persistStorage } from './persistStorage';
+import { openWordDatabase } from './wordDatabase';
+import { createWordStorage, type SavedWords } from './wordStorage';
 
 type WordState = {
   words: Word[];
@@ -47,8 +51,8 @@ type WordState = {
  * Saved data of older versions -> current shape. `version` is the number saved
  * with the data; every step upgrades by one version.
  */
-function migrate(persisted: unknown, version: number): Pick<WordState, 'words' | 'tombstones' | 'dirty' | 'syncedAs'> {
-  const state = persisted as Pick<WordState, 'words' | 'tombstones' | 'dirty' | 'syncedAs'>;
+function migrate(persisted: unknown, version: number): SavedWords {
+  const state = persisted as SavedWords;
   // Words saved by older versions miss some of today's fields: they are filled below
 
   if (version < 2) {
@@ -142,6 +146,15 @@ function changed(state: WordState, words: Word[]): Pick<WordState, 'words' | 'to
   return { words: stamped, tombstones, dirty: [...dirty] };
 }
 
+/** One row per word in SQLite (wordStorage.ts); on the web AsyncStorage, like the other stores. */
+const oldStorage = persistStorage as PersistStorage<SavedWords>;
+const storage: PersistStorage<SavedWords> = openWordDatabase
+  ? createWordStorage(openWordDatabase, oldStorage, (error) => {
+      if (__DEV__) console.warn('Words on the phone', error);
+      captureError(error, false);
+    })
+  : oldStorage;
+
 export const useWordStore = create<WordState>()(
   persist(
     (set, get) => ({
@@ -203,7 +216,7 @@ export const useWordStore = create<WordState>()(
       // Increase and extend `migrate` when the saved Word shape changes
       version: 7,
       migrate,
-      storage: persistStorage,
+      storage,
       partialize: ({ words, tombstones, dirty, syncedAs }) => ({ words, tombstones, dirty, syncedAs }),
     }
   )

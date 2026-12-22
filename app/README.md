@@ -32,7 +32,7 @@ Il README ha due parti:
 - **Ripasso spaziato (sistema Leitner)** invece di quiz casuali: l'app chiede le parole quando stai per dimenticarle, non tutte ogni volta.
 - **Parole del giorno = parole nuove**, 5 al giorno, scelte dal server da una lista integrata (le stesse per chi ha le stesse impostazioni), anche solo delle **categorie** che vuoi imparare.
 - **Correzione indulgente ma onesta**: articoli ("la batteria", "to run") e accenti mancanti non sono errori; una lettera sbagliata in una parola lunga vale "Quasi!" e mostra come si scrive.
-- **Local-first**: le parole e i progressi vivono sul telefono (AsyncStorage, backup in un file JSON) e funzionano offline; il server ne tiene una **copia sincronizzata** (sezione 8 bis), così seguono l'account su un altro telefono e gli amici possono sfogliarle. Sul server (Supabase) ci sono anche l'account (ospite o mail), il profilo pubblico (nick unico, codice amico, avatar o foto), gli amici, la serie di giorni (attuale, record, salvaserie), un **riepilogo degli studi** che vedono gli amici (lingue, medaglie, categorie preferite, ultime 20 parole imparate: mai tutto il vocabolario, e si può nascondere) e le categorie delle parole.
+- **Local-first**: le parole e i progressi vivono sul telefono (le parole in SQLite, il resto in AsyncStorage; backup in un file JSON) e funzionano offline; il server ne tiene una **copia sincronizzata** (sezione 8 bis), così seguono l'account su un altro telefono e gli amici possono sfogliarle. Sul server (Supabase) ci sono anche l'account (ospite o mail), il profilo pubblico (nick unico, codice amico, avatar o foto), gli amici, la serie di giorni (attuale, record, salvaserie), un **riepilogo degli studi** che vedono gli amici (lingue, medaglie, categorie preferite, ultime 20 parole imparate: mai tutto il vocabolario, e si può nascondere) e le categorie delle parole.
 - **Accessibile**: tutti i testi hanno contrasto WCAG AA (4.5:1), ogni elemento toccabile è almeno 44 pt, i bottoni-icona hanno un'etichetta per lo screen reader.
 - **Uguale su ogni iPhone**: il testo scala con la larghezza dello schermo, quindi le righe vanno a capo negli stessi punti su un iPhone normale e su un Max.
 - **Le scelte si muovono, non saltano**: cambiando un'opzione l'indicatore scivola, la spunta compare con un piccolo rimbalzo, i contenuti nuovi entrano in dissolvenza. Animazioni brevi (≤ 260 ms) e disattivate se il telefono ha "Riduci movimento".
@@ -83,7 +83,7 @@ npm test            # test della logica (jest)
 npm run server-copies -- --check   # se hai cambiato text.ts, wordBank.ts o topicModel.ts
 ```
 
-> ⚠️ Dopo aver scaricato queste modifiche serve **`npm install`**: sono stati aggiunti `@supabase/supabase-js`, `react-native-url-polyfill` (account e server) ed `expo-image-manipulator` (rimpicciolisce le foto prima di caricarle), tutti funzionano in Expo Go; `expo-audio` (suoni), `expo-haptics` (vibrazione), `expo-notifications` (promemoria) ed `expo-image-picker` (foto profilo), oltre a `jest`, `jest-expo` e `@jest/globals` per i test. Sono tutti inclusi in Expo Go: non serve una development build.
+> ⚠️ Dopo aver scaricato queste modifiche serve **`npm install`**: sono stati aggiunti `expo-sqlite` (le parole sul telefono), `@supabase/supabase-js`, `react-native-url-polyfill` (account e server) ed `expo-image-manipulator` (rimpicciolisce le foto prima di caricarle), tutti funzionano in Expo Go; `expo-audio` (suoni), `expo-haptics` (vibrazione), `expo-notifications` (promemoria) ed `expo-image-picker` (foto profilo), oltre a `jest`, `jest-expo` e `@jest/globals` per i test. Sono tutti inclusi in Expo Go: non serve una development build.
 
 ## "Voglio…" → dove mettere le mani
 
@@ -165,9 +165,9 @@ Perché così:
 
 ### Dati salvati sul telefono
 
-| Chiave AsyncStorage | Store | Contenuto | Versione |
+| Chiave | Store | Contenuto | Versione |
 |---|---|---|---|
-| `words` | `wordStore` | tutte le parole di tutte le coppie + per la sincronizzazione: parole cambiate da mandare (`dirty`), parole cancellate da comunicare (`tombstones`), account e posizione dell'ultima sincronizzazione (`syncedAs`) | 7 |
+| `words` → database `words.db` | `wordStore` | (SQLite, vedi sotto) tutte le parole di tutte le coppie + per la sincronizzazione: parole cambiate da mandare (`dirty`), parole cancellate da comunicare (`tombstones`), account e posizione dell'ultima sincronizzazione (`syncedAs`) | 7 |
 | `settings` | `settingsStore` | tema, lingue, livello parole del giorno, suoni, vibrazione, promemoria (attivo e ora), ultime scelte del quiz (numero di domande, tematiche, tipi) | 1 |
 | `activity` | `activityStore` | giorni in cui ti sei allenato (max 2.000; da qui si calcolano serie e salvaserie), giorni dei **salvaserie vinti** con le sfide, record di giorni di fila, quiz perfetti | 2 |
 | `daily` | `dailyStore` | ultima lista di parole del giorno ricevuta dal server per coppia (giorno, livello, categorie, sostituzioni usate) + parole segnate "la so già" | 1 |
@@ -181,6 +181,15 @@ Perché così:
 | `app-errors` | `services/errorReports.ts` | errori dell'app in attesa di essere mandati (al massimo 10) | — |
 | `bank-examples` | `services/bankExamples.ts` | le nostre frasi d'esempio della lista integrata già scaricate (30 giorni) | — |
 | `celebrated-challenges` | `services/celebrations.ts` | le sfide finite già festeggiate (suono e coriandoli una volta sola), ultime 200 | — |
+
+Tutto è in AsyncStorage, una voce per store, tranne le parole.
+
+**Le parole sono in SQLite** (`src/store/wordStorage.ts`, `expo-sqlite`, inclusa in Expo Go): una riga per parola (`words`: id, parola in JSON) più versione, `dirty`, `tombstones` e `syncedAs` (tabella `state`). Prima erano una voce sola di AsyncStorage, riscritta per intero a ogni risposta e, su Android, illeggibile oltre circa 2 MB (stima: 4.000 parole).
+- **Cosa si scrive**: solo le parole cambiate, riconosciute perché non sono più lo stesso oggetto. Per questo un'azione di `wordStore` non deve mai modificare una parola sul posto né ricreare quelle che non cambia. Parola e segno "da mandare" si salvano insieme o per niente; se una scrittura fallisce si riprova con la modifica dopo.
+- **Passaggio dal vecchio salvataggio**: al primo avvio le parole si copiano dalla voce `words` di AsyncStorage, che resta com'era come copia di sicurezza. Si potrà cancellare quando tutti avranno usato la versione con SQLite.
+- **Se il database non si apre**, per quella volta l'app usa la vecchia voce e la sincronizzazione con il server rimette quello che manca; l'errore arriva al team (sezione 8 quater).
+- **Aggiungere un campo alla parola** funziona come prima: `version` e `migrate` in `wordStore.ts`, niente da cambiare nelle tabelle.
+- **Web** (solo per sviluppare): resta AsyncStorage (`wordDatabase.web.ts`).
 
 All'avvio la splash screen resta visibile finché tutti gli store non sono caricati (`useStoresHydrated`).
 
@@ -707,7 +716,7 @@ Stessi nomi in chiaro e scuro, i componenti usano solo i nomi:
 
 ## 13. Test
 
-`npm test` esegue 254 test, in `src/domain/__tests__/`, `src/services/__tests__/` e `src/hooks/__tests__/`: correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick (anche il nick vietato), testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide), iniziale maiuscola o minuscola (tedesco, sigle, *I*), esempi delle sfide (dal dizionario, dal server, parola cercata) e controlli del feedback.
+`npm test` esegue 262 test, in `src/domain/__tests__/`, `src/services/__tests__/`, `src/hooks/__tests__/` e `src/store/__tests__/` (questi con un vero SQLite, quello di Node 22.13 o successivo): correzione delle risposte, intervalli del ripasso e cambi d'ora legale, costruzione dei quiz e sinonimi, scelta delle parole del giorno e integrità della lista (id unici, ogni parola in tutte le lingue, abbastanza parole per livello e per categoria, filtro per categorie), serie di giorni, salvaserie (guadagnati, usati) e record, dati della serie per il server, medaglie, passaggio fra i livelli e stima delle date, controllo di email e nick (anche il nick vietato), testo della ricerca per nick, formato del codice amico, categorie dalla rete e dai sensi di Wiktionary, lettura degli elenchi di parole da importare, riepilogo per gli amici e lettura del profilo di un amico (valori non validi scartati), serie di un amico portata a oggi, memoria delle risposte dei siti (con un AsyncStorage finto), mezzo trattino della scelta multipla, somiglianza delle risposte e scelta di quelle sbagliate, domande a scelta multipla e dettato, lettura dei parametri del quiz, sfide (round dalla lista integrata e dai dizionari, risposte nella propria madrelingua, chi vince un round, quando mostrare la ruota della categoria, gettoni e attesa del prossimo, sfide tra due amici (bilancio e ultime partite), lettura delle risposte del server, quando si può prendere un salvaserie vinto e come copre un giorno saltato), prime parole del primo avvio e parti del tour, sincronizzazione del vocabolario (cosa mandare, la modifica più recente vince, cancellazioni, due copie della stessa parola, parole del server non valide), iniziale maiuscola o minuscola (tedesco, sigle, *I*), esempi delle sfide (dal dizionario, dal server, parola cercata) e controlli del feedback.
 Sono test della logica pura: girano in un secondo, senza telefono.
 
 ## 14. Limiti noti e prossimi passi

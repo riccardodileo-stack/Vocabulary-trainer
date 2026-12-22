@@ -1,0 +1,12 @@
+// The database of the words on the phone (expo-sqlite, also in Expo Go). Only store/wordStorage.ts
+// uses it. On the web there is no database: see wordDatabase.web.ts.
+
+import type { WordDatabase } from './wordStorage';
+
+const FILE = 'words.db';
+
+/** Loaded only when needed: where the module is missing the words stay where they were. */
+export const openWordDatabase: (() => Promise<WordDatabase>) | null = async () => {
+  const { openDatabaseAsync } = await import('expo-sqlite');
+  return openDatabaseAsync(FILE);
+};
