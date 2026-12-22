@@ -175,9 +175,10 @@ $$;
 
 Il piano gratuito non ne fa: li fa un computer del team, ogni settimana, con `scripts/backup/`.
 
-**Prima volta** (già fatta sul PC di Stefano, cartella `backup/` in cima al repo, ignorata da git perché contiene dati personali): copiare lì i tre file di `scripts/backup/`, scrivere il segreto in `backup/.segreto`, tasto destro su `attiva-backup-settimanale.ps1` → *Esegui con PowerShell*. Da allora parte ogni domenica alle 18, o alla prima accensione dopo.
+**Prima volta** (già fatta sul PC di Stefano, cartella `backup/` in cima al repo, ignorata da git perché contiene dati personali): copiare lì i quattro file di `scripts/backup/`, scrivere il segreto in `backup/.segreto`, tasto destro su `attiva-backup-settimanale.ps1` → *Esegui con PowerShell*. Da allora parte ogni domenica alle 18, o alla prima accensione dopo.
 
-- **A mano**: `node backup.mjs` nella cartella `backup/`. Le copie sono in `backup/copie/` (le ultime 12), gli esiti in `backup/registro.txt`: guardarlo ogni tanto.
+- **A mano**: `node backup.mjs` nella cartella `backup/`. Le copie sono in `backup/copie/` (le ultime 3: la più vecchia si elimina da sola, solo dopo che la nuova è riuscita), gli esiti in `backup/registro.txt`: guardarlo ogni tanto.
+- **Fermarlo**: tasto destro su `ferma-backup-settimanale.ps1` → *Esegui con PowerShell*. Le copie restano; per ripartire si rilancia `attiva-backup-settimanale.ps1`.
 - **Dentro**: account, tutte le tabelle, foto profilo. **Fuori**: screenshot dei feedback e `meaning_topics` (non cambia: `node backup.mjs --categorie`, una volta sola).
 - **Ripristinare** in un progetto nuovo: applicare tutte le migration, poi `node ripristina.mjs copie/echo-AAAA-MM-GG.json.gz` ed eseguire in ordine i file SQL di `ripristino/` nel SQL Editor; caricare le foto in *Storage → avatars*. Chi entra con la mail ritrova tutto; gli ospiti no, perché la loro sessione vale solo sul vecchio progetto. Provato il 22/12/2026 su un database vuoto: dati identici.
 - **Togliere l'accesso** a un computer: cambiare `BACKUP_SECRET` in *Edge Functions → Secrets*.

@@ -2,7 +2,7 @@
 # administrator needed). If the computer is off at that time it runs at the next start.
 # Once: right click > Run with PowerShell, or
 #   powershell -ExecutionPolicy Bypass -File attiva-backup-settimanale.ps1
-# To stop it:  Unregister-ScheduledTask -TaskName 'Echo - backup settimanale'
+# To stop it: ferma-backup-settimanale.ps1
 
 $ErrorActionPreference = 'Stop'
 $node = (Get-Command node.exe).Source

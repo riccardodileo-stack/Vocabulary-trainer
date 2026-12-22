@@ -1,7 +1,7 @@
 // Backup of the server on this computer: every table of the database (accounts included, without
 // passwords) and the profile photos, in one compressed file.
 //
-//   node backup.mjs              saves the backup and checks it, keeps the last 12
+//   node backup.mjs              saves the backup and checks it, keeps the last 3
 //   node backup.mjs --categorie  also saves the table of the word categories (408,000 rows that
 //                                don't change: once is enough), in a file of its own
 //
@@ -18,7 +18,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FILES = join(HERE, 'copie');
 const LOG = join(HERE, 'registro.txt');
 const PROJECT = 'https://siwureexhbcmfznposll.supabase.co';
-const KEEP = 12;
+const KEEP = 3;
 const PAGE = 5000;
 /** Saved apart, on request: static data, 80% of the database. */
 const CATEGORIES = 'meaning_topics';
@@ -100,6 +100,7 @@ async function main() {
   const last = saved.job_runs.map((run) => run.at).sort().at(-1);
   if (!last || Date.now() - Date.parse(last) > 3 * 24 * 60 * 60 * 1000) log('ATTENZIONE: la pulizia notturna del server non gira da più di 3 giorni');
 
+  // Only now that the new one is safe: a failed backup never deletes a good one
   const old = readdirSync(FILES).filter((file) => /^echo-\d{4}-\d{2}-\d{2}\.json\.gz$/.test(file)).sort().slice(0, -KEEP);
   for (const file of old) rmSync(join(FILES, file));
 }
