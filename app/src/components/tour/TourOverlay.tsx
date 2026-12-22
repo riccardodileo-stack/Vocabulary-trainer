@@ -33,7 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { canSkipSection, nextSectionStep, TOUR_STEPS } from '@/domain/onboarding';
+import { canSkipSection, nextSectionStep, tourSteps } from '@/domain/onboarding';
 import { useT } from '@/i18n';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { radius, spacing, useTheme } from '@/theme';
@@ -86,16 +86,27 @@ async function findTarget(id: string, screenHeight: number): Promise<TourRect | 
 }
 
 export function TourOverlay() {
+  const active = useOnboardingStore((state) => state.tourActive);
+  const kind = useOnboardingStore((state) => state.tourKind);
+  // Built anew for each tour: nothing of the one before stays on screen
+  return active ? <Tour key={kind} /> : null;
+}
+
+function Tour() {
   const t = useT();
   const { colors } = useTheme();
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const pathname = usePathname();
-  const active = useOnboardingStore((state) => state.tourActive);
+  const kind = useOnboardingStore((state) => state.tourKind);
+  const steps = tourSteps(kind);
+  // The first launch and "Watch the tour again"; the others are about one section
+  const general = kind === 'start' || kind === 'all';
   const index = useOnboardingStore((state) => state.tourStep);
   const goToStep = useOnboardingStore((state) => state.goToStep);
   const endTour = useOnboardingStore((state) => state.endTour);
+  const skipTour = useOnboardingStore((state) => state.skipTour);
   // The window of the shown step: null for a step without element
   const [rect, setRect] = useState<TourRect | null>(null);
   // The step on screen: until the next one is found, the previous one stays (dimmed)
@@ -103,9 +114,9 @@ export function TourOverlay() {
   const [bubbleHeight, setBubbleHeight] = useState(0);
 
   const moving = shownStep !== index;
-  const shown = TOUR_STEPS[Math.max(shownStep, 0)] ?? TOUR_STEPS[0];
-  const step = TOUR_STEPS[index] ?? TOUR_STEPS[0];
-  const last = shownStep >= TOUR_STEPS.length - 1;
+  const shown = steps[Math.max(shownStep, 0)] ?? steps[0];
+  const step = steps[index] ?? steps[0];
+  const last = shownStep >= steps.length - 1;
 
   // The window (x, y, width, height) moves smoothly from one element to the next. Its start:
   // a point in the middle of the screen (all dark).
@@ -121,7 +132,6 @@ export function TourOverlay() {
   const H = window.height;
 
   useEffect(() => {
-    if (!active) return;
     let cancelled = false;
     (async () => {
       if (pathname !== step.route) {
@@ -166,7 +176,7 @@ export function TourOverlay() {
     };
     // Looks for the element when the step changes (or the window turns)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, index, W, H]);
+  }, [index, W, H]);
 
   // The bubble below the element when it fits, otherwise above it; in the middle without one
   const height = bubbleHeight || 220;
@@ -235,14 +245,11 @@ export function TourOverlay() {
   }));
   const mascotStyle = useAnimatedStyle(() => ({ transform: [{ scale: mascotScale.get() }] }));
 
-  if (!active) {
-    return null;
-  }
-
   const next = () => (last ? endTour() : goToStep(shownStep + 1));
   const back = () => goToStep(Math.max(0, shownStep - 1));
-  const skipSection = () => goToStep(nextSectionStep(TOUR_STEPS, shownStep));
-  const texts = t.tour.steps[shown.id as keyof typeof t.tour.steps];
+  const skipSection = () => goToStep(nextSectionStep(steps, shownStep));
+  // The whole tour doesn't promise the other sections for later
+  const texts = kind === 'all' && shown.id === 'hello' ? t.tour.helloAll : t.tour.steps[shown.id as keyof typeof t.tour.steps];
   // Where to find what a step talks about, when it is not on screen ("Profile › Settings › …")
   const path =
     shown.id === 'settings'
@@ -253,7 +260,7 @@ export function TourOverlay() {
   const panel = { width: W, height: H, backgroundColor: DIM };
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={endTour}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={skipTour}>
       <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
         <Animated.View pointerEvents="none" style={[styles.panel, panel, aboveStyle]} />
         <Animated.View pointerEvents="none" style={[styles.panel, panel, belowStyle]} />
@@ -284,7 +291,7 @@ export function TourOverlay() {
               </Animated.View>
               <Animated.View key={`title-${shown.id}`} entering={reduceMotion ? undefined : FadeIn.duration(200)} style={styles.texts}>
                 <AppText variant="caption" color="textMuted">
-                  {t.tour.counter(shownStep + 1, TOUR_STEPS.length)}
+                  {t.tour.counter(shownStep + 1, steps.length)}
                 </AppText>
                 <AppText variant="bodyBold" accessibilityRole="header">
                   {texts.title}
@@ -292,13 +299,13 @@ export function TourOverlay() {
               </Animated.View>
               {!last ? (
                 <Pressable
-                  onPress={endTour}
+                  onPress={skipTour}
                   accessibilityRole="button"
-                  accessibilityLabel={t.tour.skipAll}
+                  accessibilityLabel={general ? t.tour.skipAll : t.tour.skip}
                   hitSlop={spacing.sm}
                   style={({ pressed }) => [styles.close, { backgroundColor: colors.cardMuted }, pressed && styles.pressed]}>
                   <AppText variant="small" color="textMuted">
-                    {t.tour.skipAll}
+                    {general ? t.tour.skipAll : t.tour.skip}
                   </AppText>
                 </Pressable>
               ) : null}
@@ -332,12 +339,12 @@ export function TourOverlay() {
               {shownStep > 0 && !last ? (
                 <Button label={t.tour.back} tone="secondary" size="sm" onPress={back} disabled={moving} />
               ) : null}
-              {canSkipSection(TOUR_STEPS, shownStep) && shownStep > 0 ? (
+              {kind === 'all' && canSkipSection(steps, shownStep) && shownStep > 0 ? (
                 <Button label={t.tour.skipSection} tone="secondary" size="sm" onPress={skipSection} disabled={moving} />
               ) : null}
               <View style={styles.flex} />
               <Button
-                label={last ? t.tour.finish : shownStep === 0 ? t.tour.start : t.tour.next}
+                label={last ? (general ? t.tour.finish : t.tour.understood) : general && shownStep === 0 ? t.tour.start : t.tour.next}
                 size="sm"
                 onPress={next}
                 disabled={moving}

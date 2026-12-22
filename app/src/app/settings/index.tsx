@@ -85,7 +85,7 @@ export default function SettingsScreen() {
           onPress={() => {
             // Closes the settings, then the tour starts from the Home
             router.back();
-            setTimeout(() => useOnboardingStore.getState().startTour(), 400);
+            setTimeout(() => useOnboardingStore.getState().startTour('all'), 400);
           }}
         />
       </ListGroup>

@@ -1,7 +1,7 @@
 // The end of a training round, the same for the written quiz (app/quiz.tsx) and the multiple
-// choice (app/choice.tsx): how it went (OutcomeCard, confetti for the good ones), the streak on
-// the first training of the day, the offer of the reminder (once), the mistakes, "Go over the
-// mistakes" when they were skipped, "Again", "Done" and "Report a problem" about any word.
+// choice (app/choice.tsx): how it went (OutcomeCard, confetti for the good ones), what was gained
+// (TrainingGains), the streak on the first training of the day, the offer of the reminder (once),
+// the two main actions, the mistakes, and small at the bottom the rest.
 
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -17,10 +17,13 @@ import { ReminderOffer } from '@/components/ReminderOffer';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { StreakCelebration } from '@/components/StreakCelebration';
+import { TrainingGains } from '@/components/TrainingGains';
 import type { ContentItem } from '@/domain/contentReport';
 import { celebrates, trainingOutcome } from '@/domain/outcome';
 import type { ContentReport } from '@/hooks/useContentReport';
+import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
+import { spacing } from '@/theme';
 
 /** A wrong answer as listed: what was asked → the right answer, and what was given. */
 export type TrainingMistake = {
@@ -47,12 +50,14 @@ type Props = {
   onAgain?: () => void;
   /** The first training of today: the streak went up. */
   firstToday: boolean;
+  /** The words of the round as they were before it; missing for practice, which moves nothing. */
+  wordsBefore?: Word[];
   report: ContentReport;
   /** Every word of the round, for "Report a problem" (the wrong ones are listed first). */
   roundItems: () => ContentItem[];
 };
 
-export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, firstToday, report, roundItems }: Props) {
+export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, firstToday, wordsBefore, report, roundItems }: Props) {
   const t = useT();
   const correct = total - mistakes.length;
   const outcome = trainingOutcome(correct, total);
@@ -71,8 +76,22 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, fi
           </View>
         </OutcomeCard>
 
+        {wordsBefore ? <TrainingGains before={wordsBefore} /> : null}
         {firstToday ? <StreakCelebration /> : null}
         <ReminderOffer />
+
+        {/* The two things to do next, before the list of the mistakes: no scrolling to leave */}
+        {offersReview ? (
+          <>
+            <Button label={t.quiz.retryMistakes} onPress={onReviewMistakes} />
+            <Button label={t.quiz.done} tone="secondary" onPress={closeTraining} />
+          </>
+        ) : (
+          <>
+            <Button label={t.quiz.done} onPress={closeTraining} />
+            {onAgain ? <Button label={t.quiz.again} tone="secondary" onPress={onAgain} /> : null}
+          </>
+        )}
 
         <Section title={t.quiz.mistakes}>
           {mistakes.length === 0 ? (
@@ -97,10 +116,10 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, fi
           )}
         </Section>
 
-        {offersReview ? <Button label={t.quiz.retryMistakes} onPress={onReviewMistakes} /> : null}
-        {onAgain ? <Button label={t.quiz.again} tone={offersReview ? 'secondary' : 'primary'} onPress={onAgain} /> : null}
-        <Button label={t.quiz.done} tone={offersReview || onAgain ? 'secondary' : 'primary'} onPress={closeTraining} />
-        <Button label={t.contentReport.button} tone="warning" onPress={() => report.open(roundItems())} />
+        <View style={styles.minor}>
+          {offersReview && onAgain ? <Button label={t.quiz.again} size="sm" tone="secondary" onPress={onAgain} /> : null}
+          <Button label={t.contentReport.button} size="sm" tone="warning" onPress={() => report.open(roundItems())} />
+        </View>
         <ContentReportSheet items={report.items} onClose={report.close} onEdit={report.edit} />
       </Screen>
       {celebrates(outcome) ? <Confetti /> : null}
@@ -111,5 +130,11 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, fi
 const styles = StyleSheet.create({
   fullWidth: {
     alignSelf: 'stretch',
+  },
+  minor: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.md,
   },
 });

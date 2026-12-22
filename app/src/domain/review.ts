@@ -73,6 +73,21 @@ export function compareByUrgency(today: DayKey) {
   };
 }
 
+/** What a training did: words that moved up (even by half a step) and those just learned. */
+export function trainingGains(before: Word[], now: Word[]): { advanced: number; learned: number } {
+  const current = new Map(now.map((word) => [word.id, word]));
+  let advanced = 0;
+  let learned = 0;
+  for (const word of before) {
+    const after = current.get(word.id);
+    if (!after) continue;
+    const steps = (item: Word) => item.stats.streak + (item.stats.halfStep ? 0.5 : 0);
+    if (steps(after) > steps(word)) advanced += 1;
+    if (isMastered(after) && !isMastered(word)) learned += 1;
+  }
+  return { advanced, learned };
+}
+
 /** Words to review in a day, as offered to the user; 0 = all of them. */
 export const DAILY_GOALS = [5, 10, 15, 20, 30, 0] as const;
 export const DAILY_GOAL_DEFAULT = 10;

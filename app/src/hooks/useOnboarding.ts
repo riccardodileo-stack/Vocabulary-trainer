@@ -1,7 +1,10 @@
 // First launch: decides whether it is needed and starts the guided tour.
 
+import { usePathname } from 'expo-router';
 import { useEffect } from 'react';
 
+import { sectionTourAt } from '@/domain/onboarding';
+import { useCelebrationStore } from '@/store/celebrationStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useWordStore } from '@/store/wordStore';
 
@@ -30,7 +33,26 @@ export function useTourAutoStart(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled || tourDone !== false || active) return;
-    const timer = setTimeout(() => useOnboardingStore.getState().startTour(), TOUR_DELAY_MS);
+    const timer = setTimeout(() => useOnboardingStore.getState().startTour('start'), TOUR_DELAY_MS);
     return () => clearTimeout(timer);
   }, [enabled, tourDone, active]);
+}
+
+/** Delay before the tour of a section: the page has to be there first. */
+const SECTION_TOUR_DELAY_MS = 700;
+
+/** The first time a section is opened, its short tour (after the one of the first launch). */
+export function useSectionTours(enabled: boolean) {
+  const pathname = usePathname();
+  const ready = useOnboardingStore((state) => state.tourDone === true && !state.tourActive);
+  const seen = useOnboardingStore((state) => state.toursSeen);
+  // Not together with the window of a medal
+  const celebrating = useCelebrationStore((state) => state.medals.length > 0);
+  const section = enabled && ready && !celebrating ? sectionTourAt(pathname, seen) : null;
+
+  useEffect(() => {
+    if (!section) return;
+    const timer = setTimeout(() => useOnboardingStore.getState().startTour(section), SECTION_TOUR_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [section]);
 }

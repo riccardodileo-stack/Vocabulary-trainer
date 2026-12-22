@@ -73,6 +73,36 @@ export const TOUR_STEPS: TourStep[] = [
   { id: 'done', section: 'end', route: '/' },
 ];
 
+/**
+ * Which tour is on: 'start' is the short one of the first launch (the Home); each other section
+ * explains itself the first time it is opened; 'all' is the whole of it (Settings).
+ */
+export type TourKind = 'start' | 'words' | 'train' | 'challenges' | 'profile' | 'all';
+
+export type SectionTour = Exclude<TourKind, 'start' | 'all'>;
+export const SECTION_TOURS: SectionTour[] = ['words', 'train', 'challenges', 'profile'];
+
+const START_STEPS = ['hello', 'stats', 'add', 'review', 'daily'];
+
+export function tourSteps(kind: TourKind): TourStep[] {
+  switch (kind) {
+    case 'all':
+      return TOUR_STEPS;
+    case 'start':
+      return TOUR_STEPS.filter((step) => START_STEPS.includes(step.id));
+    case 'profile':
+      // The settings open from the profile: explained together
+      return TOUR_STEPS.filter((step) => step.section === 'profile' || step.section === 'settings');
+    default:
+      return TOUR_STEPS.filter((step) => step.section === kind);
+  }
+}
+
+/** The tour of the section on screen, if it is one that has not been seen yet. */
+export function sectionTourAt(pathname: string, seen: readonly SectionTour[]): SectionTour | null {
+  return SECTION_TOURS.find((section) => pathname === `/${section}` && !seen.includes(section)) ?? null;
+}
+
 export type TourStepId = (typeof TOUR_STEPS)[number]['id'];
 
 /** The first step of the next section ("skip this part"); the last step from the last section. */

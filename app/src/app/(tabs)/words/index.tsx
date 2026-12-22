@@ -5,7 +5,7 @@
 import { Stack, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -77,61 +77,82 @@ function openWord(id: string) {
   router.push({ pathname: '/words/[id]', params: { id } });
 }
 
-/** Memoized: a row is drawn again only when its word changes. */
-type WordRowProps = { word: Word; errorsLabel?: string; correctLabel?: string; masteryLabel: string };
+type WordRowProps = {
+  word: Word;
+  /** Ends of the list: rounded corners. */
+  first: boolean;
+  last: boolean;
+  errorsLabel?: string;
+  correctLabel?: string;
+  masteryLabel: string;
+};
 
 const MASTERY_SPARKLE = { ios: 'sparkle', android: 'auto_awesome', web: 'auto_awesome' } as const;
 
-const WordRow = memo(function WordRow({ word, errorsLabel, correctLabel, masteryLabel }: WordRowProps) {
-  const t = useT();
+/**
+ * A row of the one long card: the word and its translation have all the room on the left; the
+ * meter (or the star of a learned word), the counters and the voice are always in the same place.
+ * Memoized: it is drawn again only when its word changes.
+ */
+const WordRow = memo(function WordRow({ word, first, last, errorsLabel, correctLabel, masteryLabel }: WordRowProps) {
   const { colors } = useTheme();
   const show = useDisplayCase();
   const box = reviewBox(word);
   const mastered = box === MASTERED_BOX;
 
   return (
-    <Card
-      onPress={() => openWord(word.id)}
-      accessibilityRole="button"
-      style={mastered ? [styles.masteredCard, { borderColor: colors.gold }] : undefined}>
-      <View style={styles.row}>
-        <AppText variant="bodyBold" style={styles.term}>
-          {show(word.term, word.sourceLang)}
-        </AppText>
-        <SpeakButton text={word.term} language={word.sourceLang} size="sm" />
-        {errorsLabel ? <Pill label={errorsLabel} tone="warning" /> : null}
-        {correctLabel ? <Pill label={correctLabel} /> : null}
-
-        <View style={styles.mastery}>
-          <MasteryMeter box={box} half={word.stats.halfStep} accessibilityLabel={masteryLabel} />
+    <View
+      style={[
+        styles.slice,
+        { backgroundColor: colors.card, borderColor: colors.border },
+        first && styles.first,
+        last && styles.last,
+      ]}>
+      <Pressable
+        onPress={() => openWord(word.id)}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.row,
+          // A learned word keeps its gold frame, inside the list
+          mastered
+            ? [styles.masteredRow, { borderColor: colors.gold }]
+            : !last && { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
+          pressed && { backgroundColor: colors.cardMuted },
+        ]}>
+        <View style={styles.texts}>
+          <AppText variant="bodyBold">{show(word.term, word.sourceLang)}</AppText>
+          <AppText variant="small" color="textMuted" numberOfLines={2}>
+            {word.meanings.map((meaning) => show(meaning.text, word.targetLang)).join(' / ')}
+          </AppText>
+        </View>
+        <View style={styles.side}>
           {mastered ? (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[styles.masteryBadge, { backgroundColor: colors.goldSoft }]}>
+            <View accessible accessibilityLabel={masteryLabel} style={[styles.masteryBadge, { backgroundColor: colors.goldSoft }]}>
               <SymbolView name={MASTERY_SPARKLE} size={spacing.sm} tintColor={colors.gold} />
               <SymbolView
                 name={{ ios: 'star.fill', android: 'star_rate', web: 'star_rate' }}
-                size={iconSize.md}
+                size={iconSize.sm}
                 tintColor={colors.gold}
               />
               <SymbolView name={MASTERY_SPARKLE} size={iconSize.sm / 2} tintColor={colors.gold} />
             </View>
+          ) : (
+            <MasteryMeter box={box} half={word.stats.halfStep} accessibilityLabel={masteryLabel} />
+          )}
+          {errorsLabel ? (
+            <AppText variant="caption" color="warning">
+              {errorsLabel}
+            </AppText>
+          ) : null}
+          {correctLabel ? (
+            <AppText variant="caption" color="textMuted">
+              {correctLabel}
+            </AppText>
           ) : null}
         </View>
-      </View>
-      <View style={styles.wordFooter}>
-        <AppText color="textMuted" numberOfLines={2} style={styles.translation}>
-          {word.meanings.map((meaning) => show(meaning.text, word.targetLang)).join(' / ')}
-        </AppText>
-        {box <= 2 ? (
-          <View>
-            <Pill label={t.words.newBadge} tone="primary" />
-          </View>
-        ) : null}
-      </View>
-    </Card>
+        <SpeakButton text={word.term} language={word.sourceLang} size="sm" />
+      </Pressable>
+    </View>
   );
 });
 
@@ -225,34 +246,31 @@ export default function WordsScreen() {
         maxToRenderPerBatch={8}
         windowSize={5}
         ListHeaderComponent={header}
-        renderItem={({ item, index }) => (
-          <>
-            {showDividers && index > 0 && (visibleWords.length - index) % QUIZ_BLOCK_SIZE === 0 ? (
-              <View style={styles.divider} accessible={false}>
-                {[0, 1, 2, 3, 4].map((dash) => (
-                  <View key={dash} style={[styles.dash, { backgroundColor: colors.track }]} />
-                ))}
-              </View>
-            ) : null}
-            {index === 0 ? (
-              <TourTarget id="words.first">
-                <WordRow
-                  word={item}
-                  errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
-                  correctLabel={rowsWithRight ? t.words.correctCount(item.stats.correct) : undefined}
-                  masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
-                />
-              </TourTarget>
-            ) : (
-              <WordRow
-                word={item}
-                errorsLabel={item.stats.wrong > 0 ? t.words.errorsCount(item.stats.wrong) : undefined}
-                correctLabel={rowsWithRight ? t.words.correctCount(item.stats.correct) : undefined}
-                masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
-              />
-            )}
-          </>
-        )}
+        ItemSeparatorComponent={undefined}
+        renderItem={({ item, index }) => {
+          const row = (
+            <WordRow
+              word={item}
+              first={index === 0}
+              last={index === visibleWords.length - 1}
+              errorsLabel={rowsWithRight ? t.words.errorsCount(item.stats.wrong) : undefined}
+              correctLabel={rowsWithRight ? t.words.correctCount(item.stats.correct) : undefined}
+              masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
+            />
+          );
+          return (
+            <>
+              {showDividers && index > 0 && (visibleWords.length - index) % QUIZ_BLOCK_SIZE === 0 ? (
+                <View style={[styles.slice, styles.divider, { backgroundColor: colors.card, borderColor: colors.border }]} accessible={false}>
+                  {[0, 1, 2, 3, 4].map((dash) => (
+                    <View key={dash} style={[styles.dash, { backgroundColor: colors.textMuted }]} />
+                  ))}
+                </View>
+              ) : null}
+              {index === 0 ? <TourTarget id="words.first">{row}</TourTarget> : row}
+            </>
+          );
+        }}
       />
     </>
   );
@@ -263,23 +281,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: spacing.xs,
-    paddingBottom: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  dash: { width: spacing.sm, height: StyleSheet.hairlineWidth },
+  dash: { width: spacing.sm, height: 2, borderRadius: radius.pill },
 
-  masteredCard: {
-    borderWidth: StyleSheet.hairlineWidth * 2,
+  // The rows together look like one card: each draws its piece of the frame
+  slice: {
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
-  mastery: {
+  first: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  last: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+  },
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+    paddingVertical: spacing.sm + 2,
   },
+  masteredRow: {
+    margin: spacing.xs,
+    paddingLeft: spacing.md,
+    paddingRight: 0,
+    paddingVertical: spacing.sm,
+    borderWidth: 1.5,
+    borderRadius: radius.md + 2,
+  },
+  texts: { flex: 1, minWidth: 0 },
+  side: { alignItems: 'center', gap: spacing.xs / 2 },
   masteryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xs / 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 1,
     borderRadius: radius.pill,
   },
 
@@ -294,22 +339,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-    wordFooter: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-  },
-  translation: {
-    flex: 1,
-    minWidth: 0,
-  },
-  term: {
-    flex: 1,
   },
 });

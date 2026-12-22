@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { addDays, daysBetween } from '../dates';
-import { compareByUrgency, dailyReview, isDue, isMastered, MASTERED_BOX, nextReviewDay, REVIEW_INTERVAL_DAYS, reviewBox } from '../review';
+import { compareByUrgency, dailyReview, isDue, isMastered, MASTERED_BOX, nextReviewDay, REVIEW_INTERVAL_DAYS, reviewBox, trainingGains } from '../review';
 import { statsAfterAnswer } from '../word';
 import { makeWord } from './helpers';
 
@@ -70,6 +70,20 @@ describe('spaced repetition', () => {
       'new',
       'not yet',
     ]);
+  });
+});
+
+describe('what a training did', () => {
+  it('counts the words that moved up and those just learned', () => {
+    const at = (streak: number, halfStep = false) => makeWord(`w${streak}`, ['x'], { streak, halfStep }, TODAY);
+    const before = [at(0), at(2), at(4), at(7), at(3)];
+    const streaks = [0.5, 0, 5, 8, 3];
+    const now = before.map((word, index) => ({
+      ...word,
+      stats: { ...word.stats, streak: Math.floor(streaks[index]), halfStep: streaks[index] % 1 !== 0 },
+    }));
+    expect(trainingGains(before, now)).toEqual({ advanced: 3, learned: 1 });
+    expect(trainingGains(before, [])).toEqual({ advanced: 0, learned: 0 });
   });
 });
 

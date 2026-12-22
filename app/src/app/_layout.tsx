@@ -16,7 +16,7 @@ import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
 import { useChallengeRealtime } from '@/hooks/useChallengeRealtime';
 import { useChallengeSync } from '@/hooks/useChallengeSync';
-import { useOnboardingCheck, useTourAutoStart } from '@/hooks/useOnboarding';
+import { useOnboardingCheck, useSectionTours, useTourAutoStart } from '@/hooks/useOnboarding';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
 import { useProgressSync } from '@/hooks/useProgressSync';
 import { useReminderSync } from '@/hooks/useReminderSync';
@@ -103,6 +103,8 @@ export default function RootLayout() {
   const ready = loaded && setupDone !== null;
   // The guided tour starts by itself the first time the app is open after the setup
   useTourAutoStart(ready && setupDone === true && signedIn);
+  // The other sections explain themselves the first time they are opened
+  useSectionTours(ready && setupDone === true && signedIn);
 
   useEffect(() => {
     if (ready) {

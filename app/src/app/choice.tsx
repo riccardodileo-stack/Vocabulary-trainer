@@ -259,6 +259,7 @@ export default function ChoiceScreen() {
                 }
           }
           firstToday={round.firstToday}
+          wordsBefore={listening ? undefined : questions.map((asked) => asked.word)}
           onAgain={() => startRound(options)}
           report={report}
           roundItems={roundItems}

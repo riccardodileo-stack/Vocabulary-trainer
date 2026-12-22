@@ -324,6 +324,7 @@ export default function QuizScreen() {
           }
           onAgain={quizPool(words, options).length > 0 ? () => startRound(options, blockId) : undefined}
           firstToday={round.firstToday}
+          wordsBefore={dictation ? undefined : questions.map((asked) => asked.word)}
           report={report}
           roundItems={roundItems}
         />

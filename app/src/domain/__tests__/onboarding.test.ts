@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { WORD_BANK } from '../../content/wordBank';
 import { DAILY_LEVELS } from '../dailyWords';
-import { canSkipSection, nextSectionStep, onboardingWords, ONBOARDING_WORDS_COUNT, TOUR_STEPS } from '../onboarding';
+import { canSkipSection, nextSectionStep, onboardingWords, ONBOARDING_WORDS_COUNT, SECTION_TOURS, sectionTourAt, TOUR_STEPS, tourSteps } from '../onboarding';
 
 const pair = { source: 'en' as const, target: 'it' as const };
 const none = new Set<string>();
@@ -42,6 +42,21 @@ describe('guided tour', () => {
     expect(TOUR_STEPS[nextSectionStep(TOUR_STEPS, settings)].id).toBe('done');
     expect(canSkipSection(TOUR_STEPS, 0)).toBe(true);
     expect(canSkipSection(TOUR_STEPS, TOUR_STEPS.length - 1)).toBe(false);
+  });
+
+  it('is short at the first launch, and every section has its own', () => {
+    expect(tourSteps('start').map((step) => step.id)).toEqual(['hello', 'stats', 'add', 'review', 'daily']);
+    expect(tourSteps('words').map((step) => step.route)).toEqual(['/words', '/words']);
+    expect(tourSteps('profile').at(-1)?.id).toBe('feedback');
+    for (const section of SECTION_TOURS) expect(tourSteps(section).length).toBeGreaterThan(0);
+    expect(tourSteps('all')).toHaveLength(TOUR_STEPS.length);
+  });
+
+  it('starts the tour of a section only on its page and only once', () => {
+    expect(sectionTourAt('/words', [])).toBe('words');
+    expect(sectionTourAt('/words', ['words'])).toBeNull();
+    expect(sectionTourAt('/words/abc', [])).toBeNull();
+    expect(sectionTourAt('/', [])).toBeNull();
   });
 
   it('every step has a unique id', () => {
