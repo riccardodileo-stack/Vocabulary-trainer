@@ -10,8 +10,7 @@
 // terms don't allow its free plan with users in the EU, nor apps used by under-18s).
 // Types of request and answer: ../_shared/contract.ts.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-
+import { supabase } from '../_shared/admin.ts';
 import type { ClassifyResponse } from '../_shared/contract.ts';
 import { parseRequest, storageKey } from './classify.ts';
 
@@ -24,9 +23,6 @@ const CORS = {
 function reply(body: ClassifyResponse, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 }
-
-// Provided by Supabase in every Edge Function (locally and online)
-const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {

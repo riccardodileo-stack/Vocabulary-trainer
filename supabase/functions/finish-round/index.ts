@@ -12,8 +12,7 @@
 // (finish_challenge_round_as). `native` is the player's native language: with the built-in list
 // the answers are in it (never the studied language itself, see answerLanguage below).
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-
+import { supabase } from '../_shared/admin.ts';
 import { isKnownWord } from '../_shared/app/knownWords.ts';
 import { evaluateAnswer, splitSlashOptions } from '../_shared/app/text.ts';
 import type { LanguageCode } from '../_shared/app/types.ts';
@@ -30,8 +29,6 @@ const BANK = new Map(WORD_BANK.map((entry) => [entry.id, entry]));
 function reply(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 }
-
-const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 type Settings = { words?: string; source?: LanguageCode; target?: LanguageCode };
 type Question = { bank?: string; term?: string; meanings?: string[]; options?: string[] };

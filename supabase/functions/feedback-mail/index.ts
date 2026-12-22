@@ -15,8 +15,8 @@
 //   SMTP_PASS    its app password (Google account > Security > App passwords), never in the code
 //   FEEDBACK_TO  where the mails go (optional, default SMTP_USER)
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import nodemailer from 'npm:nodemailer@6';
+import { supabase } from '../_shared/admin.ts';
+import { escapeHtml, mailConfigured, sendToTeam as send } from '../_shared/mail.ts';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -28,14 +28,8 @@ function reply(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 }
 
-const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-
 /** Screenshots can be opened from the mail for a week (then from the dashboard). */
 const LINK_SECONDS = 7 * 24 * 60 * 60;
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-}
 
 function block(title: string, text: string | null): string {
   return text ? `<h3 style="margin:16px 0 4px">${title}</h3><p style="white-space:pre-wrap;margin:0">${escapeHtml(text)}</p>` : '';
@@ -51,19 +45,12 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => null);
 
-  const user = Deno.env.get('SMTP_USER');
-  const pass = Deno.env.get('SMTP_PASS');
-  const send = async (subject: string, html: string) => {
-    const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
-    await transport.sendMail({ from: `Echo feedback <${user}>`, to: Deno.env.get('FEEDBACK_TO') || user, subject, html });
-  };
-
   // A report: the team must look at it soon (the stores ask for an answer within a day)
   if (typeof body?.report === 'string') {
     const { data: report } = await supabase.from('reports').select('*').eq('id', body.report).maybeSingle();
     if (!report || report.reporter !== auth.user.id) return reply({ ok: false, error: 'not_found' }, 404);
     if (report.mailed_at) return reply({ ok: true, already: true });
-    if (!user || !pass) return reply({ ok: false, error: 'not_configured' }, 503);
+    if (!mailConfigured) return reply({ ok: false, error: 'not_configured' }, 503);
     const { data: by } = await supabase.from('profiles').select('nickname').eq('id', report.reporter).maybeSingle();
     const reasons: Record<string, string> = { nickname: 'Nick', photo: 'Foto', dictionary: 'Dizionario', behaviour: 'Comportamento', other: 'Altro' };
     const html = `
@@ -90,7 +77,7 @@ Deno.serve(async (req) => {
     const { data: item } = await supabase.from('content_reports').select('*').eq('id', body.content).maybeSingle();
     if (!item || item.reporter !== auth.user.id) return reply({ ok: false, error: 'not_found' }, 404);
     if (item.mailed_at) return reply({ ok: true, already: true });
-    if (!user || !pass) return reply({ ok: false, error: 'not_configured' }, 503);
+    if (!mailConfigured) return reply({ ok: false, error: 'not_configured' }, 503);
     const reasons: Record<string, string> = {
       translation: 'Traduzione sbagliata',
       my_answer: 'La mia risposta era giusta',
@@ -124,7 +111,7 @@ Deno.serve(async (req) => {
   if (!row || row.user_id !== auth.user.id) return reply({ ok: false, error: 'not_found' }, 404);
   if (row.mailed_at) return reply({ ok: true, already: true });
 
-  if (!user || !pass) return reply({ ok: false, error: 'not_configured' }, 503);
+  if (!mailConfigured) return reply({ ok: false, error: 'not_configured' }, 503);
 
   let screenshot = '';
   if (row.screenshot_path) {

@@ -164,13 +164,37 @@ end;
 $$;
 ```
 
+### Progressi, errori e backup
+
+- **`user_progress`** (`migrations/20261222190000_user_progress.sql`): una riga per utente con i progressi che prima stavano solo sul telefono (`data`, il cui formato lo conosce l'app: `domain/progressSync.ts`) e il numero della copia (`rev`). `save_progress(data, rev)` salva solo se `rev` è l'ultimo, altrimenti restituisce la copia del server da unire; con `data` null legge soltanto. Massimo 300.000 caratteri e 300 chiamate all'ora.
+- **`app_errors`** (`migrations/20261222190100_app_errors.sql`): gli errori dell'app, una riga per errore con quante volte (`count`), dove, versione e sistema dell'ultima; **senza utente**. Arrivano da `report_app_error` (con un account, max 20 all'ora). Dopo averne risolto uno si può cancellare la riga: se torna, arriva un'altra mail.
+- **`job_runs`** (stesso file): l'esito vero di ogni pulizia notturna (`ok`, `details`).
+- **`backup`** (`functions/backup/index.ts`, `migrations/20261222190200_backup.sql`): dà tutte le tabelle, una pagina alla volta, a chi ha il segreto `BACKUP_SECRET`. Sola lettura; degli account solo id, mail e date, niente codici né sessioni.
+
+### Backup
+
+Il piano gratuito non ne fa: li fa un computer del team, ogni settimana, con `scripts/backup/`.
+
+**Prima volta** (già fatta sul PC di Stefano, cartella `backup/` in cima al repo, ignorata da git perché contiene dati personali): copiare lì i tre file di `scripts/backup/`, scrivere il segreto in `backup/.segreto`, tasto destro su `attiva-backup-settimanale.ps1` → *Esegui con PowerShell*. Da allora parte ogni domenica alle 18, o alla prima accensione dopo.
+
+- **A mano**: `node backup.mjs` nella cartella `backup/`. Le copie sono in `backup/copie/` (le ultime 12), gli esiti in `backup/registro.txt`: guardarlo ogni tanto.
+- **Dentro**: account, tutte le tabelle, foto profilo. **Fuori**: screenshot dei feedback e `meaning_topics` (non cambia: `node backup.mjs --categorie`, una volta sola).
+- **Ripristinare** in un progetto nuovo: applicare tutte le migration, poi `node ripristina.mjs copie/echo-AAAA-MM-GG.json.gz` ed eseguire in ordine i file SQL di `ripristino/` nel SQL Editor; caricare le foto in *Storage → avatars*. Chi entra con la mail ritrova tutto; gli ospiti no, perché la loro sessione vale solo sul vecchio progetto. Provato il 22/12/2026 su un database vuoto: dati identici.
+- **Togliere l'accesso** a un computer: cambiare `BACKUP_SECRET` in *Edge Functions → Secrets*.
+
+### Chiavi
+
+L'app usa la chiave **publishable** (`sb_publishable_…`, pubblica), le funzioni la **secret** (`SUPABASE_SECRET_KEYS`, data da Supabase, letta in `functions/_shared/admin.ts`). Le vecchie `anon` e `service_role` Supabase le ritira a inizio 2027. **Restano accese finché qualcuno usa un'app di prima del 22/12/2026**; poi si spengono in *Settings → API Keys* (si possono riaccendere, se qualcosa si ferma).
+
 ### `cleanup` (pulizia ogni notte)
 
-`functions/cleanup/index.ts`, chiamata alle 03:17 UTC da `pg_cron` (`migrations/20261220210000_cleanup.sql`) con il segreto `CLEANUP_SECRET` (in *Edge Functions → Secrets* e in *Vault* come `cleanup_secret`: stesso valore, generato a caso, mai scritto da nessuna parte). È pubblica ma senza segreto risponde 401. Fa due cose:
+`functions/cleanup/index.ts`, chiamata alle 03:17 UTC da `pg_cron` (`migrations/20261220210000_cleanup.sql`) con il segreto `CLEANUP_SECRET` (in *Edge Functions → Secrets* e in *Vault* come `cleanup_secret`: stesso valore, generato a caso, mai scritto da nessuna parte). È pubblica ma senza segreto risponde 401. Fa quattro cose:
 1. `cleanup_guests()`: elimina gli **account ospite inattivi da più di un mese** (ultimo accesso o ultimo rinnovo della sessione, cioè ogni apertura dell'app) con tutti i loro dati; i feedback restano anonimi.
 2. `orphan_files()`: cancella da Storage i file a cui non punta più nessuno, più vecchi di un giorno: foto profilo sostituite, tolte dal team o di account eliminati (`avatars`), screenshot di feedback anonimizzati (`feedback`).
+3. `purge_logs()`: errori dell'app non più visti ed esiti più vecchi di 90 giorni.
+4. **Una mail al team** se ci sono errori nuovi nell'app o se uno dei passi non è riuscito.
 
-Risultato nei log della funzione (`cleanup: N guests, M files`) e in `net._http_response`. Per cambiare l'orario: `select cron.alter_job((select jobid from cron.job where jobname = 'nightly-cleanup'), schedule := '…');`.
+L'esito è in `job_runs` (`pg_cron` sa solo che la chiamata è partita). Se la funzione non gira per niente lo segnala il backup settimanale nel suo registro. Per cambiare l'orario: `select cron.alter_job((select jobid from cron.job where jobname = 'nightly-cleanup'), schedule := '…');`.
 
 ### Login
 
@@ -228,7 +252,7 @@ deno test supabase/functions/classify-meaning/classify.test.ts
 
 ## Pubblicare sul progetto online
 
-Stato attuale (20/12/2026): tutte le migrations applicate (fino a `20261221100000_challenge_realtime.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta, cancellazione completa dell'account, blocco e segnalazione degli utenti, filtro dei nick offensivi, limiti contro l'abuso e sospensione per le foto, segnalazione dei contenuti sbagliati, risposte scritte delle sfide controllate sul server, pulizia notturna, frasi d'esempio della lista integrata, parole del giorno scelte dal server (provate online con un ospite di prova, poi cancellato), sfide in tempo reale; provate online con due utenti di prova, poi cancellati), ospiti attivi (al massimo 10 nuovi all'ora per indirizzo IP), `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `finish-round` e `cleanup` pubblicate (v1, 20/12/2026; `cleanup` pubblica, con il suo segreto), `feedback-mail` pubblicata (v6, 20/12/2026, anche per le segnalazioni di utenti e contenuti; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
+Stato attuale (22/12/2026): tutte le migrations applicate (fino a `20261222190200_backup.sql`; le funzioni sono tutte ripubblicate con la chiave nuova. Fino a `20261221100000_challenge_realtime.sql`: profili, amici, foto, ricerca per nick, serie, profilo degli amici, sfide, gettoni e storico delle sfide, controlli di sicurezza, vocabolario sul server e nick accanto alla mail nella dashboard, feedback, numero di round e costo degli esempi nelle sfide, gettone anche per chi accetta, cancellazione completa dell'account, blocco e segnalazione degli utenti, filtro dei nick offensivi, limiti contro l'abuso e sospensione per le foto, segnalazione dei contenuti sbagliati, risposte scritte delle sfide controllate sul server, pulizia notturna, frasi d'esempio della lista integrata, parole del giorno scelte dal server (provate online con un ospite di prova, poi cancellato), sfide in tempo reale; provate online con due utenti di prova, poi cancellati), ospiti attivi (al massimo 10 nuovi all'ora per indirizzo IP), `classify-meaning` pubblicata nella versione senza Gemini (v8, 21/11/2026; la chiave `GEMINI_API_KEY` è stata tolta dai segreti), `apri` pubblicata (v1, 20/12/2026, pubblica), `finish-round` e `cleanup` pubblicate (v1, 20/12/2026; `cleanup` pubblica, con il suo segreto), `feedback-mail` pubblicata (v6, 20/12/2026, anche per le segnalazioni di utenti e contenuti; segreti `SMTP_USER` e `SMTP_PASS` impostati, ma `SMTP_PASS` deve essere una password per le app, vedi sotto), coppie di Wiktionary caricate. L'app (`porting_app`) usa già tutto.
 
 ```powershell
 npx supabase db push                                  # applica le nuove migrations al database online
@@ -237,6 +261,7 @@ npx supabase functions deploy feedback-mail
 npx supabase functions deploy apri --no-verify-jwt
 npx supabase functions deploy finish-round
 npx supabase functions deploy cleanup --no-verify-jwt
+npx supabase functions deploy backup --no-verify-jwt
 ```
 `seed.sql` online **non** viene caricato.
 
@@ -263,7 +288,7 @@ Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 - **Richieste di amicizia**: max 50 mandate in attesa per utente e max 100 ricevute in attesa per utente (contro i flood da tanti account ospite).
 - **Limiti per utente** (`rate_events`): vedi sopra. **Moderazione**: segnalazioni, blocchi, nick vietati, foto tolte con sospensione al secondo avviso (sezione *Moderazione*).
 - **Login**: codice di 6 cifre valido 15 minuti, limiti di Supabase per IP (10 ospiti/ora, 30 mail/ora per tutto il progetto, 30 verifiche); password non usate (minimo 8 caratteri e riautenticazione per cambiarla, nel caso).
-- **Segreti**: nel repo e nella sua storia ci sono solo la chiave `anon` (pubblica) e segnaposto; il token personale sta solo in `supabase/.temp` (ignorato da git).
+- **Segreti**: nel repo e nella sua storia ci sono solo la chiave pubblica (`anon`, ora *publishable*) e segnaposto; il token personale sta solo in `supabase/.temp` (ignorato da git).
 
 **Da fare prima della pubblicazione**
 1. Togliere `set_challenge_unlimited` e la colonna `unlimited` (debug) e la sezione Debug dell'app.
@@ -276,7 +301,7 @@ Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 ## Regole
 
 - **Mai modificare una migration già pubblicata** (`db push`): per cambiare lo schema si crea un nuovo file con `npx supabase migration new nome-modifica`.
-- La chiave **service_role** non va mai nel repo né nell'app. Nell'app va solo la **anon key**, che è pubblica: la proteggono le regole di accesso (*Row Level Security*), da attivare su **ogni** tabella nuova.
+- La chiave **secret** (`sb_secret_…`, prima `service_role`) non va mai nel repo né nell'app. Nell'app va solo la **publishable key**, che è pubblica: la proteggono le regole di accesso (*Row Level Security*), da attivare su **ogni** tabella nuova.
 - `functions/.env` non va nel repo (è in `.gitignore`); `.env.example` sì.
 - Se `supabase start` dice che una porta è *forbidden* (Windows la tiene riservata): `net stop winnat` e `net start winnat` da PowerShell amministratore, oppure cambia le porte in `config.toml`.
 - Il progetto gratuito **si mette in pausa dopo 7 giorni senza traffico**: si riattiva dal pannello di Supabase.
