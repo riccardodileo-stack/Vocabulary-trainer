@@ -54,9 +54,11 @@ type TopicBadgeProps = {
   topic: TopicId;
   label: string;
   centered?: boolean;
+  /** Only proposed: a colour halfway to the one of a chosen category. */
+  suggested?: boolean;
 };
 
-export function TopicBadge({ topic, label, centered = false }: TopicBadgeProps) {
+export function TopicBadge({ topic, label, centered = false, suggested = false }: TopicBadgeProps) {
   const { colors } = useTheme();
 
   return (
@@ -64,6 +66,7 @@ export function TopicBadge({ topic, label, centered = false }: TopicBadgeProps) 
       style={[
         styles.badge,
         { backgroundColor: colors.cardMuted, borderColor: colors.border },
+        suggested && { backgroundColor: colors.primaryHalf, borderColor: `${colors.primary}80` },
         centered && styles.centered,
       ]}>
       <TopicIcon topic={topic} compact />
@@ -131,4 +134,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs + 2,
   },
-});
+});

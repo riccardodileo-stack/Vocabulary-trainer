@@ -1,5 +1,6 @@
 // Categories of one meaning, inside its card in the word form: the chosen ones as small
-// labels; "Change" opens all the categories to tick.
+// labels; "Change" opens all the categories to tick. When none is sure, the likely one is
+// proposed (halfway color) and counts only once tapped.
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -16,6 +17,8 @@ import { ChoiceChips } from './ChoiceChips';
 
 type MeaningTopicsProps = {
   topics: TopicId[];
+  /** With no topics: one that is likely but not sure, to confirm with a tap. */
+  likely: TopicId | null;
   /** true = chosen by the user; false = suggested (by the network or by Wiktionary). */
   byUser: boolean;
   onChange: (topics: TopicId[]) => void;
@@ -23,7 +26,7 @@ type MeaningTopicsProps = {
   onReset: () => void;
 };
 
-export function MeaningTopics({ topics, byUser, onChange, onReset }: MeaningTopicsProps) {
+export function MeaningTopics({ topics, likely, byUser, onChange, onReset }: MeaningTopicsProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
@@ -33,13 +36,19 @@ export function MeaningTopics({ topics, byUser, onChange, onReset }: MeaningTopi
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={t.wordForm.meaningTopicsAccessibility(topics.map((topic) => t.topics[topic]).join(', '))}
+        accessibilityLabel={
+          likely
+            ? t.wordForm.likelyTopicAccessibility(t.topics[likely])
+            : t.wordForm.meaningTopicsAccessibility(topics.map((topic) => t.topics[topic]).join(', '))
+        }
         style={styles.row}>
         <AppText variant="small" color="textMuted">
           {t.wordForm.topicsTitle}:
         </AppText>
         <View style={styles.labels}>
-          {topics.length === 0 ? (
+          {likely ? (
+            <TopicBadge topic={likely} label={t.wordForm.likelyTopic(t.topicsShort[likely])} suggested />
+          ) : topics.length === 0 ? (
             <AppText variant="small" color="textMuted">
               {t.wordForm.noTopics}
             </AppText>
@@ -63,11 +72,20 @@ export function MeaningTopics({ topics, byUser, onChange, onReset }: MeaningTopi
               icon: <TopicIcon topic={topic} />,
             }))}
             value={topics}
+            suggested={likely}
             onChange={onChange}
-            accessibilityLabelFor={(option) => t.topics[option.value]}
+            accessibilityLabelFor={(option) =>
+              option.value === likely ? t.wordForm.likelyTopic(t.topics[option.value]) : t.topics[option.value]
+            }
           />
           <AppText variant="small" color="textMuted">
-            {byUser ? t.wordForm.topicsHintUser : t.wordForm.topicsHintAuto}
+            {byUser
+              ? t.wordForm.topicsHintUser
+              : likely
+                ? t.wordForm.topicsHintLikely
+                : topics.length > 0
+                  ? t.wordForm.topicsHintAuto
+                  : t.wordForm.topicsHintNone}
           </AppText>
           {byUser ? <Button label={t.wordForm.topicsSuggest} tone="secondary" size="sm" onPress={onReset} /> : null}
         </Appear>

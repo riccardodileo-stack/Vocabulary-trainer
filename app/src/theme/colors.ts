@@ -39,6 +39,8 @@ export const palette = {
     primary: '#167a46',
     primaryStrong: '#11633a',
     primarySoft: 'rgba(47, 191, 113, 0.13)',
+    /** Between `card` and `primarySoft`: proposed, not chosen (components/ChoiceChips.tsx). */
+    primaryHalf: '#ecf9f2',
     onPrimary: '#ffffff',
 
     danger: '#d70015',
@@ -96,6 +98,7 @@ export const palette = {
     primary: '#34d17f',
     primaryStrong: '#5ee29b',
     primarySoft: 'rgba(52, 209, 127, 0.16)',
+    primaryHalf: '#1b3527',
     onPrimary: '#06210f',
 
     danger: '#ff453a',

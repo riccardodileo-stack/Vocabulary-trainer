@@ -95,7 +95,7 @@ function WordPage({ word }: { word: Word }) {
       <Section title={t.wordForm.meanings}>
         {word.meanings.map((meaning, index) => (
           <Card key={`${index}-${meaning.text}`}>
-            <AppText variant="title">{show(meaning.text, word.targetLang)}</AppText>
+            <AppText variant="large">{show(meaning.text, word.targetLang)}</AppText>
             {meaning.note ? <AppText color="textMuted">{meaning.note}</AppText> : null}
             {meaning.topics && meaning.topics.length > 0 ? <TopicBadges topics={meaning.topics} /> : null}
           </Card>

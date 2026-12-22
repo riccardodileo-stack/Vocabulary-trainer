@@ -10,10 +10,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { LanguagePair } from '@/domain/languages';
 import { guessPartOfSpeech, PARTS_OF_SPEECH, type PartOfSpeech } from '@/domain/partOfSpeech';
 import { normalizeText } from '@/domain/text';
-import { suggestMeaningTopics } from '@/domain/topicClassifier';
+import { likelyMeaningTopic, suggestMeaningTopics } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
 import { createId, type NewWordInput, type Word } from '@/domain/word';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
+import { serverTopicsOf, useServerTopics, type ServerTopics } from '@/hooks/useServerTopics';
 import { useT } from '@/i18n';
 import type { ExampleSentence } from '@/services/tatoeba';
 import { fetchPartOfSpeech } from '@/services/wiktionary';
@@ -86,17 +87,34 @@ function draftsFromWord(word: Word | undefined): MeaningDraft[] {
 }
 
 /**
- * Topics shown for a meaning: the user's choice; the ones given for this very translation
- * (Wiktionary, saved word); otherwise the network's suggestion for the current text.
+ * Topics found on the phone for a meaning: the user's choice; the ones given for this very
+ * translation (Wiktionary, saved word); otherwise the network's suggestion for the current text.
  */
-function draftTopics(draft: MeaningDraft, term: string, pair: LanguagePair, onlyMeaning: boolean): TopicId[] {
+function phoneTopics(draft: MeaningDraft, term: string, pair: LanguagePair, onlyMeaning: boolean): TopicId[] {
   if (draft.topicsByUser || (draft.topicsFor && draft.topicsFor === draft.text.trim())) {
     return draft.topics;
   }
   return draft.text.trim() ? suggestMeaningTopics(term, draft.text, pair, onlyMeaning) : [];
 }
 
-function inputFromDrafts(term: string, drafts: MeaningDraft[], pair: LanguagePair): NewWordInput {
+/** Those, or the server's when the phone finds none. */
+function draftTopics(
+  draft: MeaningDraft,
+  term: string,
+  pair: LanguagePair,
+  onlyMeaning: boolean,
+  server: ServerTopics
+): TopicId[] {
+  const topics = phoneTopics(draft, term, pair, onlyMeaning);
+  return topics.length > 0 || draft.topicsByUser ? topics : (serverTopicsOf(server, term, draft.text) ?? []);
+}
+
+function inputFromDrafts(
+  term: string,
+  drafts: MeaningDraft[],
+  pair: LanguagePair,
+  server: ServerTopics
+): NewWordInput {
   const filled = drafts.filter((draft) => draft.text.trim());
   return {
     term: term.trim(),
@@ -107,8 +125,10 @@ function inputFromDrafts(term: string, drafts: MeaningDraft[], pair: LanguagePai
         .split('\n')
         .map((example) => example.trim())
         .filter(Boolean),
-      topics: draftTopics(draft, term, pair, filled.length === 1),
+      topics: draftTopics(draft, term, pair, filled.length === 1, server),
       topicsByUser: draft.topicsByUser || undefined,
+      // Already asked here: the check in the background doesn't ask again
+      topicsChecked: serverTopicsOf(server, term, draft.text) !== undefined || undefined,
     })),
   };
 }
@@ -225,6 +245,17 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
 
 
   const meaningTexts = drafts.map((draft) => draft.text.trim()).filter(Boolean);
+  const onlyMeaning = meaningTexts.length <= 1;
+
+  // The meanings the phone has no topics for: asked to the server a moment after typing
+  const server = useServerTopics(
+    pair,
+    term,
+    drafts
+      .filter((draft) => draft.text.trim() && !draft.topicsByUser && phoneTopics(draft, term, pair, onlyMeaning).length === 0)
+      .map((draft) => draft.text),
+    initialWord
+  );
 
   const key = lookupKey(term, meaningTexts);
   const fromDictionary = dictionaryKind?.key === key ? dictionaryKind.kind : null;
@@ -273,11 +304,9 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
   };
 
 
-  const filledCount = drafts.filter((draft) => draft.text.trim()).length;
-
   const save = () => {
     const input: NewWordInput = {
-      ...inputFromDrafts(term, drafts, pair),
+      ...inputFromDrafts(term, drafts, pair, server),
       partOfSpeech: kind,
       partOfSpeechSource: kindSource,
     };
@@ -313,6 +342,11 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
       <Section title={t.wordForm.meanings}>
         {drafts.map((draft) => {
           const onRemove = drafts.length > 1 ? () => removeDraft(draft.id) : undefined;
+          const topics = draftTopics(draft, term, pair, onlyMeaning, server);
+          const likely =
+            topics.length === 0 && !draft.topicsByUser && draft.text.trim()
+              ? likelyMeaningTopic(term, draft.text, pair, onlyMeaning)
+              : null;
 
           return (
             <SwipeableTranslation key={draft.id} removeLabel={t.wordForm.removeMeaning} onRemove={onRemove}>
@@ -353,7 +387,8 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
                   />
                 </CollapsibleField>
                 <MeaningTopics
-                  topics={draftTopics(draft, term, pair, filledCount <= 1)}
+                  topics={topics}
+                  likely={likely}
                   byUser={draft.topicsByUser}
                   onChange={(topics) => updateDraft(draft.id, { topics, topicsByUser: true })}
                   onReset={() => updateDraft(draft.id, { topicsByUser: false, topicsFor: '' })}

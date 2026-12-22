@@ -1,6 +1,6 @@
 // Word list of the active language pair, with search and sorting.
 // "Mistakes" is also a filter: it shows only the words answered wrong at least once,
-// the most mistaken first, each with its wrong / right counters.
+// the most mistaken first, each with how many times.
 
 import { Stack, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -83,7 +83,6 @@ type WordRowProps = {
   first: boolean;
   last: boolean;
   errorsLabel?: string;
-  correctLabel?: string;
   masteryLabel: string;
 };
 
@@ -94,7 +93,7 @@ const MASTERY_SPARKLE = { ios: 'sparkle', android: 'auto_awesome', web: 'auto_aw
  * meter (or the star of a learned word), the counters and the voice are always in the same place.
  * Memoized: it is drawn again only when its word changes.
  */
-const WordRow = memo(function WordRow({ word, first, last, errorsLabel, correctLabel, masteryLabel }: WordRowProps) {
+const WordRow = memo(function WordRow({ word, first, last, errorsLabel, masteryLabel }: WordRowProps) {
   const { colors } = useTheme();
   const show = useDisplayCase();
   const box = reviewBox(word);
@@ -144,11 +143,6 @@ const WordRow = memo(function WordRow({ word, first, last, errorsLabel, correctL
               {errorsLabel}
             </AppText>
           ) : null}
-          {correctLabel ? (
-            <AppText variant="caption" color="textMuted">
-              {correctLabel}
-            </AppText>
-          ) : null}
         </View>
         <SpeakButton text={word.term} language={word.sourceLang} size="sm" />
       </Pressable>
@@ -180,7 +174,7 @@ export default function WordsScreen() {
 
   const showingMistakes = sortOrder === 'mistakes';
   // The rows follow the deferred order: with the other one they were all drawn twice at a switch
-  const rowsWithRight = deferredSortOrder === 'mistakes';
+  const showErrors = deferredSortOrder === 'mistakes';
   const showDividers = deferredSortOrder === 'recent' && !deferredSearch.trim();
   const mistakenCount = words.filter(hasMistakes).length;
 
@@ -253,8 +247,7 @@ export default function WordsScreen() {
               word={item}
               first={index === 0}
               last={index === visibleWords.length - 1}
-              errorsLabel={rowsWithRight ? t.words.errorsCount(item.stats.wrong) : undefined}
-              correctLabel={rowsWithRight ? t.words.correctCount(item.stats.correct) : undefined}
+              errorsLabel={showErrors ? t.words.errorsCount(item.stats.wrong) : undefined}
               masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
             />
           );

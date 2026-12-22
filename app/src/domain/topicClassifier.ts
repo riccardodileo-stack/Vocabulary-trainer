@@ -317,6 +317,48 @@ export function suggestMeaningTopics(
   return termTopics(term, pair.source);
 }
 
+/**
+ * From this probability a topic is worth proposing (never given by itself): right ~7 times out of
+ * 10 on the built-in list (all the pairs together; English-Italian a little more than 5). */
+export const LIKELY_THRESHOLD = 0.7;
+/** Never proposed: measured on the built-in list, when unsure these two are wrong most of the time. */
+const NEVER_LIKELY: readonly TopicId[] = ['feelings', 'work'];
+
+/**
+ * For a meaning left without topics: the most likely one, only to be proposed, or null. The word
+ * and its translation count together (the translation alone when the word has several meanings).
+ * The threshold is high on purpose: with a lower one most proposals would be wrong.
+ */
+export function likelyMeaningTopic(
+  term: string,
+  meaning: string,
+  pair: LanguagePair,
+  onlyMeaning: boolean
+): TopicId | null {
+  const texts: [string, LanguageCode][] = [[meaning, pair.target]];
+  if (onlyMeaning) texts.push([term, pair.source]);
+
+  for (const [text, language] of texts) {
+    const topic = dictionaryWordTopics(text, language)?.[0];
+    if (topic) return NEVER_LIKELY.includes(topic) ? null : topic;
+  }
+
+  // Probability that at least one of the two texts has the topic
+  const missing = TOPIC_IDS.map(() => 1);
+  for (const [text, language] of texts) {
+    const parts = splitSlashOptions(text)
+      .map((part) => foldForModel(stripLeadingWord(part.toLowerCase(), language)))
+      .filter((part) => part.length >= 2)
+      .map(studentProbabilities);
+    missing.forEach((value, i) => {
+      missing[i] = value * (1 - Math.max(0, ...parts.map((scores) => scores[i])));
+    });
+  }
+  const best = missing.indexOf(Math.min(...missing));
+  const topic = TOPIC_IDS[best];
+  return 1 - missing[best] >= LIKELY_THRESHOLD && !NEVER_LIKELY.includes(topic) ? topic : null;
+}
+
 /** Topics of the studied word alone: network if it knows it, then Wiktionary. */
 function termTopics(term: string, language: LanguageCode): TopicId[] {
   const fromTerm = textResult(term, language);

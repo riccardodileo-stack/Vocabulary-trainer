@@ -2,7 +2,7 @@ import { Text, type TextProps, type TextStyle } from 'react-native';
 
 import { fontSize, fontWeight, useTextScale, useTheme, type ThemeColors } from '@/theme';
 
-type Variant = 'display' | 'hero' | 'title' | 'body' | 'bodyBold' | 'small' | 'caption';
+type Variant = 'display' | 'hero' | 'title' | 'large' | 'body' | 'bodyBold' | 'small' | 'caption';
 
 export type AppTextProps = TextProps & {
   variant?: Variant;
@@ -21,6 +21,7 @@ const VARIANTS: Record<Variant, TextStyle> = {
   display: { fontSize: fontSize.display, fontWeight: fontWeight.heavy, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
   hero: { fontSize: fontSize.hero, fontWeight: fontWeight.heavy, letterSpacing: -0.8 },
   title: { fontSize: fontSize.title, fontWeight: fontWeight.heavy, letterSpacing: -0.4 },
+  large: { fontSize: fontSize.large, fontWeight: fontWeight.regular, lineHeight: 25 },
   body: { fontSize: fontSize.body, fontWeight: fontWeight.regular, lineHeight: 22 },
   bodyBold: { fontSize: fontSize.body, fontWeight: fontWeight.bold, lineHeight: 22 },
   small: { fontSize: fontSize.small, fontWeight: fontWeight.regular, lineHeight: 20 },

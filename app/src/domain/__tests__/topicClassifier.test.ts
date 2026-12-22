@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { SENSE_TOPICS } from '@/content/senseTopics';
 import { TOPIC_MODEL, TOPIC_MODEL_REFERENCE } from '@/content/topicModel';
+import { WORD_BANK } from '@/content/wordBank';
 
 import {
   dictionaryPairTopics,
@@ -9,6 +10,7 @@ import {
   featureStrings,
   fnv1a,
   foldForModel,
+  likelyMeaningTopic,
   studentProbabilities,
   suggestMeaningTopics,
   suggestTopics,
@@ -33,6 +35,30 @@ describe('topic model', () => {
     for (const [word, expected] of Object.entries(TOPIC_MODEL_REFERENCE)) {
       studentProbabilities(word).forEach((p, i) => expect(p).toBeCloseTo(expected[i], 3));
     }
+  });
+});
+
+const LANGUAGE_CODES = ['en', 'it', 'es', 'fr', 'de'] as const;
+
+describe('the likely topic, only to be proposed', () => {
+  it('finds one for words left without', () => {
+    expect(suggestMeaningTopics('candle', 'candela', EN_IT, true)).toEqual([]);
+    expect(likelyMeaningTopic('candle', 'candela', EN_IT, true)).toBe('home');
+    expect(likelyMeaningTopic('always', 'sempre', EN_IT, true)).toBeNull();
+  });
+
+  it('is right much more often than not, and never one of the weak topics', () => {
+    const proposed = LANGUAGE_CODES.flatMap((source) =>
+      LANGUAGE_CODES.filter((target) => target !== source).flatMap((target) =>
+        WORD_BANK.filter((entry) => suggestMeaningTopics(entry.text[source], entry.text[target], { source, target }, true).length === 0)
+          .map((entry) => ({ entry, topic: likelyMeaningTopic(entry.text[source], entry.text[target], { source, target }, true) }))
+          .filter(({ topic }) => topic !== null)
+      )
+    );
+    const right = proposed.filter(({ entry, topic }) => entry.topics.includes(topic!)).length;
+    expect(proposed.length).toBeGreaterThan(1000);
+    expect(right / proposed.length).toBeGreaterThan(0.7);
+    expect(proposed.some(({ topic }) => topic === 'feelings' || topic === 'work')).toBe(false);
   });
 });
 

@@ -1,6 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { motion, radius, spacing, touchTarget, useTheme } from '@/theme';
 
@@ -19,6 +26,8 @@ type ChoiceChipsProps<T extends string> = {
   /** Chosen values. With allLabel, an empty list means "all". */
   value: T[];
   onChange: (value: T[]) => void;
+  /** Not chosen but likely: coloured halfway, with a soft flash when it appears. */
+  suggested?: T | null;
   /** 'many' toggles each chip; 'one' keeps exactly one chosen. */
   select?: 'many' | 'one';
   /** First chip "All": chosen when the list is empty, tapping it clears the list. */
@@ -32,6 +41,7 @@ export function ChoiceChips<T extends string>({
   options,
   value,
   onChange,
+  suggested,
   select = 'many',
   allLabel,
   accessibilityLabelFor,
@@ -54,6 +64,7 @@ export function ChoiceChips<T extends string>({
           icon={option.icon}
           count={option.count}
           selected={value.includes(option.value)}
+          suggested={option.value === suggested}
           onPress={() => toggle(option.value)}
           accessibilityLabel={accessibilityLabelFor?.(option)}
         />
@@ -67,22 +78,32 @@ type ChipProps = {
   icon?: ReactNode;
   count?: number;
   selected: boolean;
+  suggested?: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
 };
 
-function Chip({ label, icon, count, selected, onPress, accessibilityLabel }: ChipProps) {
+/** Halfway between not chosen (0) and chosen (1), and the top of its flash. */
+const SUGGESTED = 0.5;
+const FLASH = 0.95;
+
+function Chip({ label, icon, count, selected, suggested = false, onPress, accessibilityLabel }: ChipProps) {
   const { colors } = useTheme();
-  // 0 = not chosen, 1 = chosen: the colors fade between the two
+  // 0 = not chosen, 1 = chosen: the colors fade between the two, a proposed one stays halfway
   const chosen = useSharedValue(selected ? 1 : 0);
 
   useEffect(() => {
-    chosen.set(withTiming(selected ? 1 : 0, { duration: motion.fast }));
-  }, [selected, chosen]);
+    if (selected || !suggested) {
+      chosen.set(withTiming(selected ? 1 : 0, { duration: motion.fast }));
+      return;
+    }
+    const step = (value: number) => withTiming(value, { duration: motion.normal });
+    chosen.set(withDelay(motion.normal, withSequence(step(FLASH), step(SUGGESTED), step(FLASH), step(SUGGESTED))));
+  }, [selected, suggested, chosen]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(chosen.get(), [0, 1], [colors.card, colors.primarySoft]),
-    borderColor: interpolateColor(chosen.get(), [0, 1], [colors.border, colors.primary]),
+    backgroundColor: interpolateColor(chosen.get(), [0, SUGGESTED, 1], [colors.card, colors.primaryHalf, colors.primarySoft]),
+    borderColor: interpolateColor(chosen.get(), [0, SUGGESTED, 1], [colors.border, `${colors.primary}80`, colors.primary]),
   }));
 
   const dimmed = count === 0 && !selected;
@@ -96,7 +117,7 @@ function Chip({ label, icon, count, selected, onPress, accessibilityLabel }: Chi
       {({ pressed }) => (
         <Animated.View style={[styles.chip, animatedStyle, pressed && styles.pressed, dimmed && styles.dimmed]}>
           {typeof icon === 'string' ? <AppText accessible={false}>{icon}</AppText> : icon}
-          <AppText variant={selected ? 'bodyBold' : 'body'} color={selected ? 'primaryStrong' : 'text'}>
+          <AppText variant={selected ? 'bodyBold' : 'body'} color={selected || suggested ? 'primaryStrong' : 'text'}>
             {label}
           </AppText>
           {count !== undefined ? (
