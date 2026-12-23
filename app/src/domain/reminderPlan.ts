@@ -4,7 +4,7 @@
 
 import { streakStatus } from './activity';
 import { addDays, dayKey, type DayKey } from './dates';
-import { isDue } from './review';
+import { nextReviewDay } from './review';
 import type { Word } from './word';
 
 export type ReminderMessage =
@@ -37,6 +37,8 @@ type PlanInput = {
 export function planReminders({ now, minutes, days, bonusDays, words, goal }: PlanInput): PlannedReminder[] {
   const today = dayKey(now);
   const plan: PlannedReminder[] = [];
+  // The day of each word is found once, not again for each of the 14 days ('' = never asked, always due)
+  const dueDays = words.map((word) => nextReviewDay(word) ?? '');
   for (let offset = 0; offset < REMINDER_DAYS; offset += 1) {
     const day = addDays(today, offset);
     const [year, month, date] = day.split('-').map(Number);
@@ -44,7 +46,7 @@ export function planReminders({ now, minutes, days, bonusDays, words, goal }: Pl
     // Already trained today, or too late for today
     if (days.includes(day) || at.getTime() <= now.getTime()) continue;
     const { streak, saves } = streakStatus(days, day, bonusDays);
-    const due = words.filter((word) => isDue(word, day)).length;
+    const due = dueDays.filter((next) => next <= day).length;
     const count = goal > 0 ? Math.min(goal, due) : due;
     const message: ReminderMessage =
       streak >= MIN_STREAK && saves === 0 ? { kind: 'streak', days: streak } : count > 0 ? { kind: 'words', count } : { kind: 'daily' };

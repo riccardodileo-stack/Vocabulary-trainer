@@ -13,8 +13,8 @@
 //    of words ("court" = "campo" -> sport) and, for many translations, their usual topics.
 // Topics belong to each meaning, decided mainly by its translation (see suggestMeaningTopics).
 
-import { SENSE_TOPICS } from '@/content/senseTopics';
-import { TOPIC_MODEL } from '@/content/topicModel';
+import type { SENSE_TOPICS } from '@/content/senseTopics';
+import type { TOPIC_MODEL } from '@/content/topicModel';
 
 import type { LanguageCode, LanguagePair } from './languages';
 import { splitSlashOptions, stripLeadingWord } from './text';
@@ -59,70 +59,68 @@ export function featureStrings(folded: string): string[] {
   return features;
 }
 
-type Model = {
-  lexicon: Map<string, number>;
-  known: Set<number>;
-  w1: Int8Array;
-  w1Scale: number[];
-  b1: number[];
-  w2: number[];
-  b2: number[];
-  hidden: number;
-  buckets: number;
-};
+// The two files of data are 2 MB of text: they are read only when a word is really looked up, not
+// when the app starts.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const topicModel = (): typeof TOPIC_MODEL => require('@/content/topicModel').TOPIC_MODEL;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const senseTopics = (): typeof SENSE_TOPICS => require('@/content/senseTopics').SENSE_TOPICS;
 
-let model: Model | null = null;
-
-function decodeBase64(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-/** Unpacks the model the first time it's needed (a few ms), then keeps it. */
-function loadModel(): Model {
-  if (model) {
-    return model;
-  }
-  // Keys are "lang:word": the same spelling can be two different words (it/es "burro")
-  const lexicon = new Map<string, number>();
-  for (const [language, groups] of Object.entries(TOPIC_MODEL.lexicon)) {
-    for (const group of groups.split(';').filter(Boolean)) {
-      const [mask, words] = group.split(':');
-      const bits = Number.parseInt(mask, 16);
-      for (const word of words.split(',')) {
-        lexicon.set(`${language}:${word}`, bits);
-      }
+/**
+ * Looks a word up in "mask:word,word;mask:word…" without unpacking it. Building a Map of the 75,000
+ * words stopped an old phone for more than a second, at the first answer of a quiz; searching the text
+ * takes less than a millisecond. The word must be whole: a separator before and after it.
+ */
+function maskOf(text: string, word: string): number | undefined {
+  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) {
+    const before = at === 0 ? '' : text[at - 1];
+    const after = text[at + word.length] ?? ';';
+    if ((before === ',' || before === ':') && (after === ',' || after === ';')) {
+      return Number.parseInt(text.slice(text.lastIndexOf(';', at) + 1, text.indexOf(':', text.lastIndexOf(';', at) + 1)), 16);
     }
   }
+  return undefined;
+}
 
-  const knownBytes = decodeBase64(TOPIC_MODEL.known);
-  const known = new Set<number>();
-  for (let i = 0; i < knownBytes.length; i += 3) {
-    known.add((knownBytes[i] << 16) | (knownBytes[i + 1] << 8) | knownBytes[i + 2]);
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Is a 24-bit hash in the sorted list? Four letters of base64 are three bytes, one hash: it is searched as it is. */
+function isKnownHash(hash: number): boolean {
+  const text = topicModel().known;
+  let low = 0;
+  let high = text.length / 4 - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    let value = 0;
+    for (let i = 0; i < 4; i++) value = value * 64 + BASE64.indexOf(text[middle * 4 + i]);
+    if (value === hash) return true;
+    if (value < hash) low = middle + 1;
+    else high = middle - 1;
   }
+  return false;
+}
 
-  const w1Bytes = decodeBase64(TOPIC_MODEL.w1);
-  model = {
-    lexicon,
-    known,
-    w1: new Int8Array(w1Bytes.buffer, w1Bytes.byteOffset, w1Bytes.length),
-    w1Scale: TOPIC_MODEL.w1Scale,
-    b1: TOPIC_MODEL.b1,
-    w2: TOPIC_MODEL.w2,
-    b2: TOPIC_MODEL.b2,
-    hidden: TOPIC_MODEL.hidden,
-    buckets: 1 << TOPIC_MODEL.bits,
-  };
-  return model;
+const isKnownText = (language: LanguageCode, folded: string) => isKnownHash(fnv1a(`K:${language}:${folded}`) & 0xffffff);
+
+const lexiconMask = (language: LanguageCode, folded: string) => maskOf(topicModel().lexicon[language], folded);
+
+let weights: Int8Array | null = null;
+
+/** The weights of the student network, unpacked the first time a word is in no list. */
+function studentWeights(): Int8Array {
+  if (!weights) {
+    const binary = atob(topicModel().w1);
+    weights = new Int8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) weights[i] = binary.charCodeAt(i);
+  }
+  return weights;
 }
 
 /** Student network: probability of each topic (TOPIC_IDS order) for one folded word or phrase. */
 export function studentProbabilities(folded: string): number[] {
-  const { w1, w1Scale, b1, w2, b2, hidden, buckets } = loadModel();
+  const { w1Scale, b1, w2, b2, hidden, bits } = topicModel();
+  const w1 = studentWeights();
+  const buckets = 1 << bits;
 
   // Letter groups -> buckets with their counts, normalised to length 1
   const counts = new Map<number, number>();
@@ -156,28 +154,9 @@ export function studentProbabilities(folded: string): number[] {
   return out.map((logit) => 1 / (1 + Math.exp(-logit)));
 }
 
-/**
- * Wiktionary topics, unpacked one language (words) or one language pair (pairs) at a time,
- * the first time it's needed: a phone only ever needs the pair being studied.
- */
-const dictionaryParts = new Map<string, Map<string, number>>();
-
-function dictionaryPart(kind: 'words' | 'pairs', key: string): Map<string, number> {
-  const id = `${kind}:${key}`;
-  let part = dictionaryParts.get(id);
-  if (!part) {
-    part = new Map();
-    const text: string = (SENSE_TOPICS[kind] as Record<string, string>)[key] ?? '';
-    for (const group of text.split(';').filter(Boolean)) {
-      const [mask, entries] = group.split(':');
-      const bits = Number.parseInt(mask, 16);
-      for (const entry of entries.split(',')) {
-        part.set(entry, bits);
-      }
-    }
-    dictionaryParts.set(id, part);
-  }
-  return part;
+/** Wiktionary topics of a word of a language, or of a pair "word=translation". */
+function dictionaryMask(kind: 'words' | 'pairs', key: string, entry: string): number | undefined {
+  return maskOf((senseTopics()[kind] as Record<string, string>)[key] ?? '', entry);
 }
 
 /** Same form as the dictionary file: no leading article, lower case, no accents. */
@@ -195,14 +174,14 @@ function topicsOfBits(bits: number): TopicId[] {
  */
 export function dictionaryPairTopics(term: string, meaning: string, { source, target }: LanguagePair): TopicId[] | null {
   // Languages in alphabetical order, as in the file
-  const pairs = dictionaryPart('pairs', source < target ? `${source}-${target}` : `${target}-${source}`);
+  const key = source < target ? `${source}-${target}` : `${target}-${source}`;
   let bits = 0;
   let found = false;
   for (const termPart of splitSlashOptions(term)) {
     for (const meaningPart of splitSlashOptions(meaning)) {
       const a = dictionaryForm(termPart, source);
       const b = dictionaryForm(meaningPart, target);
-      const value = pairs.get(source < target ? `${a}=${b}` : `${b}=${a}`);
+      const value = a && b ? dictionaryMask('pairs', key, source < target ? `${a}=${b}` : `${b}=${a}`) : undefined;
       if (value !== undefined) {
         bits |= value;
         found = true;
@@ -214,11 +193,11 @@ export function dictionaryPairTopics(term: string, meaning: string, { source, ta
 
 /** Usual Wiktionary topics of a word in any of its meanings ("ictus" -> health); null if unknown. */
 export function dictionaryWordTopics(text: string, language: LanguageCode): TopicId[] | null {
-  const words = dictionaryPart('words', language);
   let bits = 0;
   let found = false;
   for (const part of splitSlashOptions(text)) {
-    const value = words.get(dictionaryForm(part, language));
+    const form = dictionaryForm(part, language);
+    const value = form ? dictionaryMask('words', language, form) : undefined;
     if (value !== undefined) {
       bits |= value;
       found = true;
@@ -245,8 +224,7 @@ export function isKnownWord(text: string, language: LanguageCode): boolean {
   if (folded.length < 2) {
     return false;
   }
-  const { lexicon, known } = loadModel();
-  return lexicon.has(`${language}:${folded}`) || known.has(fnv1a(`K:${language}:${folded}`) & 0xffffff);
+  return isKnownText(language, folded) || lexiconMask(language, folded) !== undefined;
 }
 
 /** Topics of one word or phrase: lexicon first, the student network for unknown words. */
@@ -255,13 +233,11 @@ function pieceResult(text: string, language: LanguageCode): PieceResult {
   if (folded.length < 2) {
     return { known: false, scores: NO_SCORES };
   }
-  const { lexicon, known } = loadModel();
-
-  const mask = lexicon.get(`${language}:${folded}`);
+  const mask = lexiconMask(language, folded);
   if (mask !== undefined) {
     return { known: true, scores: TOPIC_IDS.map((_, i) => (mask & (1 << i) ? 1 : 0)) };
   }
-  if (known.has(fnv1a(`K:${language}:${folded}`) & 0xffffff)) {
+  if (isKnownText(language, folded)) {
     return { known: true, scores: NO_SCORES };
   }
   const scores = studentProbabilities(folded);

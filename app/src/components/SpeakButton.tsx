@@ -1,5 +1,5 @@
 import { SymbolView } from '@/components/SymbolView';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
@@ -31,15 +31,6 @@ export function SpeakButton({ text, language, size = 'md' }: SpeakButtonProps) {
   const t = useT();
   const { colors } = useTheme();
   const [speaking, setSpeaking] = useState(false);
-  const pulse = useSharedValue(1);
-
-  useEffect(() => {
-    pulse.set(
-      speaking
-        ? withRepeat(withSequence(withTiming(1.12, { duration: motion.normal }), withTiming(1, { duration: motion.normal })), -1)
-        : withTiming(1, { duration: motion.fast })
-    );
-  }, [speaking, pulse]);
 
   // Leaving the screen stops the voice. In a list only the row that is speaking does it: every
   // row that scrolls away would ask the phone to stop, for nothing
@@ -54,8 +45,6 @@ export function SpeakButton({ text, language, size = 'md' }: SpeakButtonProps) {
     [size]
   );
 
-  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.get() }] }));
-
   const onPress = () => {
     setSpeaking(true);
     speak(text, language, () => setSpeaking(false));
@@ -65,6 +54,7 @@ export function SpeakButton({ text, language, size = 'md' }: SpeakButtonProps) {
   // Small icons keep a 44 pt touch area around them (Apple and Google guidelines)
   const area = large ? LARGE : touchTarget;
   const slop = size === 'sm' ? 0 : 4;
+  const symbol = <SymbolView name={SPEAKER} size={ICON[size]} tintColor={speaking || large ? colors.primary : colors.textMuted} />;
 
   return (
     <Pressable
@@ -82,13 +72,22 @@ export function SpeakButton({ text, language, size = 'md' }: SpeakButtonProps) {
             large && { backgroundColor: colors.primarySoft, borderRadius: radius.pill },
             pressed && styles.pressed,
           ]}>
-          <Animated.View style={pulseStyle}>
-            <SymbolView name={SPEAKER} size={ICON[size]} tintColor={speaking || large ? colors.primary : colors.textMuted} />
-          </Animated.View>
+          {speaking ? <Pulse>{symbol}</Pulse> : symbol}
         </View>
       )}
     </Pressable>
   );
+}
+
+/** Mounted only while the voice speaks: an animation ready in every row made long lists slow. */
+function Pulse({ children }: { children: ReactNode }) {
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    scale.set(withRepeat(withSequence(withTiming(1.12, { duration: motion.normal }), withTiming(1, { duration: motion.normal })), -1));
+  }, [scale]);
+
+  return <Animated.View style={useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }))}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

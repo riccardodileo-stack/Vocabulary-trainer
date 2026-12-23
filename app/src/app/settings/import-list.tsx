@@ -3,7 +3,7 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Appear } from '@/components/Appear';
 import { AppText } from '@/components/AppText';
@@ -17,6 +17,7 @@ import { createWord } from '@/domain/word';
 import { parseWordList } from '@/domain/wordList';
 import { useT } from '@/i18n';
 import { pickBackupText } from '@/services/backupFiles';
+import { showDialog } from '@/services/dialog';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { radius, spacing, useTheme } from '@/theme';
@@ -43,7 +44,7 @@ export default function ImportListScreen() {
       }
     } catch (error) {
       console.error('List file error:', error);
-      Alert.alert(t.settings.importError);
+      showDialog(t.settings.importError);
     }
   };
 
@@ -52,7 +53,7 @@ export default function ImportListScreen() {
       createWord(pair, { term: entry.term, meanings: entry.meanings.map((meaning) => ({ text: meaning, examples: [] })) })
     );
     const { added, updated, skipped } = useWordStore.getState().importWords(words);
-    Alert.alert(t.settings.importDoneTitle, t.settings.importDone(added, updated, skipped));
+    showDialog(t.settings.importDoneTitle, t.settings.importDone(added, updated, skipped));
     router.back();
   };
 

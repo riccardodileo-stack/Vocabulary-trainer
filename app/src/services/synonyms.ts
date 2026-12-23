@@ -4,8 +4,8 @@
 // limit (3 s at most, see prefetchBankExamples); what is late goes on in the background.
 // The answers of the two sites stay on the phone for a month (services/netCache.ts).
 
-import { WORD_BANK } from '@/content/wordBank';
-import type { LanguagePair } from '@/domain/languages';
+import { WORD_BANK, type BankEntry } from '@/content/wordBank';
+import type { LanguageCode, LanguagePair } from '@/domain/languages';
 import { matchingSynonym } from '@/domain/synonyms';
 import { normalizeText, splitSlashOptions } from '@/domain/text';
 import type { Word } from '@/domain/word';
@@ -22,11 +22,25 @@ const PARALLEL = 4;
 /** Requests of this session, by pair and word: the quiz and the check of an answer share them. */
 const requests = new Map<string, Promise<string[]>>();
 
+/** Our list by word, one language at a time: read once instead of whole for every word of a quiz. */
+const ownWords = new Map<LanguageCode, Map<string, BankEntry[]>>();
+
+function ownEntries(language: LanguageCode): Map<string, BankEntry[]> {
+  let byWord = ownWords.get(language);
+  if (!byWord) {
+    byWord = new Map();
+    for (const entry of WORD_BANK) {
+      for (const text of new Set(splitSlashOptions(entry.text[language]).map(normalizeText))) {
+        byWord.set(text, [...(byWord.get(text) ?? []), entry]);
+      }
+    }
+    ownWords.set(language, byWord);
+  }
+  return byWord;
+}
+
 function ownList({ source, target }: LanguagePair, term: string): string[] {
-  const wanted = normalizeText(term);
-  return WORD_BANK.filter((entry) => splitSlashOptions(entry.text[source]).some((text) => normalizeText(text) === wanted)).flatMap(
-    (entry) => splitSlashOptions(entry.text[target])
-  );
+  return (ownEntries(source).get(normalizeText(term)) ?? []).flatMap((entry) => splitSlashOptions(entry.text[target]));
 }
 
 async function load(pair: LanguagePair, term: string): Promise<string[]> {

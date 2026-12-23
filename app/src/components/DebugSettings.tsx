@@ -3,7 +3,7 @@
 // first launch again (questions, first words, tour; the words already there are kept).
 
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+
 
 import { ChallengeSymbol } from '@/components/ChallengeParts';
 import { ListGroup, ListRow } from '@/components/ListGroup';
@@ -12,6 +12,7 @@ import { accountProblem } from '@/domain/account';
 import { refreshChallengeRewards } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { setChallengeUnlimited } from '@/services/challenges';
+import { showDialog } from '@/services/dialog';
 import { useChallengeStore } from '@/store/challengeStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProfileStore } from '@/store/profileStore';
@@ -31,7 +32,7 @@ export function DebugSettings() {
       await setChallengeUnlimited(on);
     } catch (error) {
       useChallengeStore.getState().setUnlimited(!on);
-      Alert.alert(t.account.problems[accountProblem(error)]);
+      showDialog(t.account.problems[accountProblem(error)]);
     }
     refreshChallengeRewards();
   };

@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { HeaderButton } from '@/components/HeaderButton';
@@ -14,6 +14,7 @@ import { MedalCelebration } from '@/components/MedalCelebration';
 import { ModerationNotice } from '@/components/ModerationNotice';
 import { StreakCelebration } from '@/components/StreakCelebration';
 import { TourOverlay } from '@/components/tour/TourOverlay';
+import { AppDialog } from '@/components/AppDialog';
 import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
 import { useChallengeRealtime } from '@/hooks/useChallengeRealtime';
@@ -27,7 +28,7 @@ import { useStreakSync } from '@/hooks/useStreakSync';
 import { useWordSync } from '@/hooks/useWordSync';
 import { useWordKindCheck } from '@/hooks/useWordKindCheck';
 import { useT } from '@/i18n';
-import { pageHeader } from '@/navigation/androidHeader';
+import { headerOptions } from '@/navigation/AndroidHeader';
 import { AndroidSheet, FULL_SHEET, SHEET_RADIUS, sheetContent } from '@/navigation/AndroidSheet';
 import { flushErrors, installErrorReports, setErrorPlace } from '@/services/errorReports';
 import { configureNotifications } from '@/services/reminders';
@@ -35,7 +36,7 @@ import { useAccountStore } from '@/store/accountStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { useProfileStore } from '@/store/profileStore';
 import { useStoresHydrated } from '@/store/useStoresHydrated';
-import { useApplyThemePreference, useTheme } from '@/theme';
+import { appFontsLoaded, LookProvider, useApplyThemePreference, useCurrentLook } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 installErrorReports();
@@ -47,8 +48,7 @@ if (Platform.OS !== 'web') {
   configureNotifications();
 }
 
-function useNavigationTheme() {
-  const { scheme, colors } = useTheme();
+function useNavigationTheme({ scheme, colors }: ReturnType<typeof useCurrentLook>) {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
   return {
@@ -66,7 +66,10 @@ function useNavigationTheme() {
 
 export default function RootLayout() {
   const hydrated = useStoresHydrated();
-  const navigationTheme = useNavigationTheme();
+  const look = useCurrentLook();
+  const navigationTheme = useNavigationTheme(look);
+  const [fonts, setFonts] = useState(false);
+  useEffect(() => void appFontsLoaded.then(() => setFonts(true)), []);
   const t = useT();
   const account = useAccountStore((state) => state.status);
   // The app needs an account (guest or registered); without one only the welcome screens exist
@@ -109,7 +112,7 @@ export default function RootLayout() {
   // First launch: the questions and the first words (null = being decided, see useOnboardingCheck)
   const setupDone = useOnboardingStore((state) => state.setupDone);
   useOnboardingCheck(loaded, signedIn);
-  const ready = loaded && setupDone !== null;
+  const ready = loaded && fonts && setupDone !== null;
   // The guided tour starts by itself the first time the app is open after the setup
   useTourAutoStart(ready && setupDone === true && signedIn);
   // The other sections explain themselves the first time they are opened
@@ -126,6 +129,7 @@ export default function RootLayout() {
   }
 
   return (
+    <LookProvider look={look}>
     <ThemeProvider value={navigationTheme}>
       {/* Its color is what shows for a moment while a page opens or closes on Android */}
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: navigationTheme.colors.background }}>
@@ -135,7 +139,7 @@ export default function RootLayout() {
       {signedIn && setupDone ? <MedalCelebration /> : null}
       {/* Back button: just the arrow (otherwise iOS writes the name of the previous route, e.g. "(tabs)") */}
       <Stack
-        screenOptions={{ headerBackButtonDisplayMode: 'minimal', ...pageHeader }}
+        screenOptions={{ headerBackButtonDisplayMode: 'minimal', ...headerOptions }}
         screenLayout={({ children, options }) =>
           Platform.OS === 'android' && options.presentation === 'formSheet' ? <AndroidSheet>{children}</AndroidSheet> : children
         }>
@@ -315,7 +319,9 @@ export default function RootLayout() {
         </Stack.Protected>
       </Stack>
       {signedIn && setupDone ? <TourOverlay /> : null}
+      <AppDialog />
       </GestureHandlerRootView>
     </ThemeProvider>
+    </LookProvider>
   );
 }

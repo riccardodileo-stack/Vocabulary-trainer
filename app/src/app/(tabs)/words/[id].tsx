@@ -4,7 +4,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from '@/components/SymbolView';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -22,6 +22,7 @@ import { isMastered } from '@/domain/review';
 import type { Word } from '@/domain/word';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
 import { useT } from '@/i18n';
+import { showDialog } from '@/services/dialog';
 import { loadExample } from '@/services/exampleHint';
 import { useWord, useWordStore } from '@/store/wordStore';
 import { iconSize, spacing, useTheme } from '@/theme';
@@ -62,7 +63,7 @@ function WordPage({ word }: { word: Word }) {
   const mastered = isMastered(word);
 
   const confirmDelete = () =>
-    Alert.alert(t.wordForm.deleteConfirmTitle, t.wordForm.deleteConfirmMessage, [
+    showDialog(t.wordForm.deleteConfirmTitle, t.wordForm.deleteConfirmMessage, [
       { text: t.common.cancel, style: 'cancel' },
       {
         text: t.common.delete,

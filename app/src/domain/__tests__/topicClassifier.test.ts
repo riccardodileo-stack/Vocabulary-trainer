@@ -10,6 +10,7 @@ import {
   featureStrings,
   fnv1a,
   foldForModel,
+  isKnownWord,
   likelyMeaningTopic,
   studentProbabilities,
   suggestMeaningTopics,
@@ -35,6 +36,16 @@ describe('topic model', () => {
     for (const [word, expected] of Object.entries(TOPIC_MODEL_REFERENCE)) {
       studentProbabilities(word).forEach((p, i) => expect(p).toBeCloseTo(expected[i], 3));
     }
+  });
+});
+
+describe('looking a word up in the lists', () => {
+  it('finds whole words only, also the first and the last of a list', () => {
+    const first = TOPIC_MODEL.lexicon.it.split(':')[1].split(',')[0];
+    const last = TOPIC_MODEL.lexicon.it.split(',').at(-1)!.split(';')[0];
+    for (const word of [first, last, 'nano', 'mano', 'sempre']) expect(isKnownWord(word, 'it')).toBe(true);
+    expect(isKnownWord('ospedal', 'it')).toBe(false);
+    expect(isKnownWord('xqzw', 'it')).toBe(false);
   });
 });
 

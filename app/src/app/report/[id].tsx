@@ -4,8 +4,9 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppSwitch } from '@/components/AppSwitch';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -85,7 +86,7 @@ export default function ReportScreen() {
           </Section>
           <View style={styles.switchRow}>
             <AppText style={styles.switchLabel}>{t.safety.alsoBlock}</AppText>
-            <Switch value={alsoBlock} onValueChange={setAlsoBlock} accessibilityLabel={t.safety.alsoBlock} />
+            <AppSwitch value={alsoBlock} onValueChange={setAlsoBlock} accessibilityLabel={t.safety.alsoBlock} />
           </View>
           {problem ? <AppText color="danger">{problem}</AppText> : null}
           <Button label={sending ? t.safety.sending : t.safety.send} tone="danger" onPress={send} disabled={sending} />

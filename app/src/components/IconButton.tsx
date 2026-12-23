@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { iconSize, radius, touchTarget, useTheme } from '@/theme';
 
@@ -9,8 +9,8 @@ type IconButtonProps = {
   onPress: () => void;
   /** What screen readers say, e.g. "Settings". Required: the icon alone says nothing. */
   accessibilityLabel: string;
-  /** 'plain' has no background, 'soft' sits on a tinted circle. */
-  tone?: 'plain' | 'soft';
+  /** 'plain' has no background, 'soft' sits on a tinted circle, 'header' looks like the other buttons of the header. */
+  tone?: 'plain' | 'soft' | 'header';
 };
 
 /** Round, icon-only button with a full 44pt touch area. */
@@ -26,6 +26,7 @@ export function IconButton({ icon, onPress, accessibilityLabel, tone = 'plain' }
       style={({ pressed }) => [
         styles.button,
         tone === 'soft' && { backgroundColor: colors.primarySoft },
+        tone === 'header' && Platform.OS === 'android' && [styles.header, { backgroundColor: colors.card, borderColor: colors.border }],
         pressed && styles.pressed,
       ]}>
       <Icon name={icon} size={iconSize.lg - 2} color="primary" />
@@ -40,6 +41,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  header: {
+    width: 40,
+    height: 40,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   pressed: {
     opacity: 0.6,

@@ -1,6 +1,6 @@
 // Backup: export the words to a file, import them back (also from the old web app).
 
-import { Alert } from 'react-native';
+
 
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
@@ -8,6 +8,7 @@ import { Section } from '@/components/Section';
 import { parseBackup } from '@/domain/backup';
 import { useT } from '@/i18n';
 import { pickBackupText, shareBackup } from '@/services/backupFiles';
+import { showDialog } from '@/services/dialog';
 import { useWordStore } from '@/store/wordStore';
 
 export default function BackupSettingsScreen() {
@@ -17,7 +18,7 @@ export default function BackupSettingsScreen() {
     const { words } = useWordStore.getState();
 
     if (words.length === 0) {
-      Alert.alert(t.settings.exportEmpty);
+      showDialog(t.settings.exportEmpty);
       return;
     }
 
@@ -37,15 +38,15 @@ export default function BackupSettingsScreen() {
 
       const backup = parseBackup(text);
       if (!backup || backup.words.length === 0) {
-        Alert.alert(t.settings.importInvalid);
+        showDialog(t.settings.importInvalid);
         return;
       }
 
       const { added, updated, skipped } = useWordStore.getState().importWords(backup.words);
-      Alert.alert(t.settings.importDoneTitle, t.settings.importDone(added, updated, skipped + backup.invalidCount));
+      showDialog(t.settings.importDoneTitle, t.settings.importDone(added, updated, skipped + backup.invalidCount));
     } catch (error) {
       console.error('Import error:', error);
-      Alert.alert(t.settings.importError);
+      showDialog(t.settings.importError);
     }
   };
 

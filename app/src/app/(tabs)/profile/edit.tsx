@@ -6,7 +6,7 @@
 
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
@@ -21,6 +21,7 @@ import { NicknameField, type NicknameStatus } from '@/components/NicknameField';
 import { accountProblem } from '@/domain/account';
 import { useT } from '@/i18n';
 import { deleteOldPhotos, updateServerProfile, uploadProfilePhoto } from '@/services/account';
+import { showDialog } from '@/services/dialog';
 import { deleteProfilePhoto, pickProfilePhoto } from '@/services/profilePhoto';
 import { useProfileStore, type ProfileAvatar } from '@/store/profileStore';
 import { spacing } from '@/theme';
@@ -54,7 +55,7 @@ export default function EditProfileScreen() {
       }
     } catch (pickError) {
       console.error('Photo error:', pickError);
-      Alert.alert(t.editProfile.photoError);
+      showDialog(t.editProfile.photoError);
     }
   };
 

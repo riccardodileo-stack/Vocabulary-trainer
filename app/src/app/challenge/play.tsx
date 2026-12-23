@@ -48,9 +48,9 @@ import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { useT } from '@/i18n';
-import { titleOptions } from '@/navigation/titleOptions';
 import { fetchChallenge, finishChallengeRound, startChallengeRound } from '@/services/challenges';
 import { haptic } from '@/services/haptics';
+import { LIGHT_GRAPHICS } from '@/services/lightGraphics';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
@@ -90,7 +90,6 @@ export default function ChallengeRoundScreen() {
   const [picked, setPicked] = useState<number | null>(null);
   const [flash, setFlash] = useState<boolean | null>(null);
   const [startedAt, setStartedAt] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
   const [result, setResult] = useState<Result | null>(null);
   const [added, setAdded] = useState<string[]>([]);
   const [reportItems, setReportItems] = useState<ContentItem[] | null>(null);
@@ -161,13 +160,6 @@ export default function ChallengeRoundScreen() {
       cancelled = true;
     };
   }, [phase, params.id, n, pair.target, t]);
-
-  // The clock on screen (the one that counts is the server's)
-  useEffect(() => {
-    if (!loaded || result) return;
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [loaded, result]);
 
   const questions = loaded?.questions ?? [];
   const question = questions[index];
@@ -314,7 +306,7 @@ export default function ChallengeRoundScreen() {
   if (problem && !result) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false }} />
+        <Stack.Screen options={{ title, headerLargeTitle: false }} />
         <Screen>
           <AppText color="danger">{problem}</AppText>
           <Button label={t.challenges.backToChallenge} tone="secondary" onPress={() => router.back()} />
@@ -326,7 +318,7 @@ export default function ChallengeRoundScreen() {
   if (phase === 'draw' && wheel) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false }} />
+        <Stack.Screen options={{ title, headerLargeTitle: false }} />
         <RoundWheel topics={wheel.topics} topic={wheel.topic} drawn={drawn} onLanded={() => setDrawn(true)} onStart={() => setPhase('go')} />
       </>
     );
@@ -335,7 +327,7 @@ export default function ChallengeRoundScreen() {
   if (!loaded || (done && !result)) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false }} />
+        <Stack.Screen options={{ title, headerLargeTitle: false }} />
         <Screen>
           <ActivityIndicator color={colors.primary} />
           <AppText color="textMuted" style={styles.centered}>
@@ -349,7 +341,7 @@ export default function ChallengeRoundScreen() {
   if (result) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false, headerBackVisible: false }} />
+        <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
         <RoundResult
           result={result}
           questions={questions}
@@ -368,12 +360,11 @@ export default function ChallengeRoundScreen() {
 
   // Each example used adds its seconds, as the server does
   const examplesUsed = answers.filter((item) => item.example).length + (exampleShown ? 1 : 0);
-  const elapsed = Math.max(0, now - startedAt) + examplesUsed * EXAMPLE_PENALTY_SECONDS * 1000;
   const choice = loaded.settings.quiz === 'choice' && question?.options;
 
   return (
     <>
-      <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false, headerBackVisible: false }} />
+      <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
       <Screen keyboardReveal={72} keepVisible={promptRef} contentContainerStyle={compact && styles.compact}>
         <View style={styles.top}>
           <AppText variant="bodyBold">
@@ -389,9 +380,7 @@ export default function ChallengeRoundScreen() {
           ) : null}
           <View style={[styles.time, styles.clock]}>
             <ChallengeSymbol name="timer" color="textMuted" />
-            <AppText variant="bodyBold" color="textMuted" style={styles.tabular}>
-              {formatRoundTime(elapsed)}
-            </AppText>
+            <Clock startedAt={startedAt} extraMs={examplesUsed * EXAMPLE_PENALTY_SECONDS * 1000} />
           </View>
         </View>
         <ProgressBar progress={index / questions.length} />
@@ -460,6 +449,28 @@ export default function ChallengeRoundScreen() {
         </AppText>
       </Screen>
     </>
+  );
+}
+
+/** How often the time changes: every tenth of a second, half as often on an old phone. */
+const TICK_MS = LIGHT_GRAPHICS ? 200 : 100;
+
+/**
+ * The time on screen (the one that counts is the server's). On its own: when it was in the page, the
+ * whole page was drawn again ten times a second, and writing the answer became slow.
+ */
+function Clock({ startedAt, extraMs }: { startedAt: number; extraMs: number }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <AppText variant="bodyBold" color="textMuted" style={styles.tabular}>
+      {formatRoundTime(Math.max(0, now - startedAt) + extraMs)}
+    </AppText>
   );
 }
 

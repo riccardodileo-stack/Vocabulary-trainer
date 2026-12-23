@@ -3,9 +3,10 @@
 // on in Settings. The permission of the phone is asked only after "Yes".
 
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
+import { showDialog } from '@/services/dialog';
 import { ensureNotificationPermission, formatTime } from '@/services/reminders';
 import { useSettingsStore } from '@/store/settingsStore';
 import { spacing } from '@/theme';
@@ -39,7 +40,7 @@ export function ReminderOffer() {
       setAccepted(true);
     } else {
       setVisible(false);
-      Alert.alert(t.settings.notificationsDenied);
+      showDialog(t.settings.notificationsDenied);
     }
   };
 

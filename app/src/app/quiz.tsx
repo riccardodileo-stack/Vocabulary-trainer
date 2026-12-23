@@ -61,7 +61,6 @@ import { WORD_BANK } from '@/content/wordBank';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { useT } from '@/i18n';
-import { titleOptions } from '@/navigation/titleOptions';
 import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
@@ -305,7 +304,7 @@ export default function QuizScreen() {
   if (finished) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(t.quiz.resultTitle), headerLargeTitle: false, headerRight: () => null }} />
+        <Stack.Screen options={{ title: t.quiz.resultTitle, headerLargeTitle: false, headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
           mistakes={mistakes.map((mistake) => ({
@@ -346,7 +345,7 @@ export default function QuizScreen() {
     <>
       <Stack.Screen
         options={{
-          ...titleOptions(t.quiz.progress(index + 1, count)),
+          title: t.quiz.progress(index + 1, count),
           headerLargeTitle: false,
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}

@@ -1,7 +1,7 @@
 // Settings > Blocked users: who you blocked, with "Unblock".
 
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
@@ -12,6 +12,7 @@ import { AVATAR_PRESETS, isAvatarId } from '@/content/avatars';
 import { accountProblem } from '@/domain/account';
 import { useT } from '@/i18n';
 import { photoUrl } from '@/services/account';
+import { showDialog } from '@/services/dialog';
 import { fetchBlockedUsers, unblockUser, type BlockedUser } from '@/services/safety';
 import { spacing, useTheme } from '@/theme';
 
@@ -33,7 +34,7 @@ export default function BlockedUsersScreen() {
   useEffect(load, [load]);
 
   const unblock = (user: BlockedUser) => {
-    Alert.alert(t.safety.unblockConfirm(user.nickname), undefined, [
+    showDialog(t.safety.unblockConfirm(user.nickname), undefined, [
       { text: t.common.cancel, style: 'cancel' },
       {
         text: t.safety.unblock,
@@ -42,7 +43,7 @@ export default function BlockedUsersScreen() {
             await unblockUser(user.id);
             setUsers((list) => list?.filter((entry) => entry.id !== user.id) ?? null);
           } catch (unblockError) {
-            Alert.alert(t.account.problems[accountProblem(unblockError)]);
+            showDialog(t.account.problems[accountProblem(unblockError)]);
           }
         },
       },
