@@ -28,6 +28,7 @@ import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useBlockUser } from '@/hooks/useBlockUser';
 import { syncProfileStats } from '@/hooks/useProfileStatsSync';
 import { useT } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { photoUrl, removeFriend } from '@/services/account';
 import { showDialog } from '@/services/dialog';
 import { fetchFriendProfile } from '@/services/profileStats';
@@ -39,6 +40,7 @@ type Params = { id: string; nickname?: string; avatar?: string; photo?: string }
 type Loaded = { profile: FriendProfile } | { error: string } | null;
 
 export default function FriendProfileSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<Params>();
@@ -109,9 +111,9 @@ export default function FriendProfileSheet() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic">
       <View style={styles.heading}>
         <Avatar

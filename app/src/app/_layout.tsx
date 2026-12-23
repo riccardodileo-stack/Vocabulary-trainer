@@ -31,7 +31,7 @@ import { useWordSync } from '@/hooks/useWordSync';
 import { useWordKindCheck } from '@/hooks/useWordKindCheck';
 import { useT } from '@/i18n';
 import { headerOptions } from '@/navigation/AndroidHeader';
-import { AndroidSheet, FULL_SHEET, SHEET_RADIUS, sheetContent } from '@/navigation/AndroidSheet';
+import { AndroidSheet, SHEET_RADIUS, sheetContent, sheetHeights } from '@/navigation/AndroidSheet';
 import { flushErrors, installErrorReports, setErrorPlace } from '@/services/errorReports';
 import { configureNotifications } from '@/services/reminders';
 import { useAccountStore } from '@/store/accountStore';
@@ -147,7 +147,7 @@ export default function RootLayout() {
         screenOptions={{ headerBackButtonDisplayMode: 'minimal', ...headerOptions }}
         screenLayout={({ children, options, navigation }) =>
           Platform.OS === 'android' && options.presentation === 'formSheet' ? (
-            <AndroidSheet detents={options.sheetAllowedDetents} navigation={navigation}>
+            <AndroidSheet options={options} navigation={navigation}>
               {children}
             </AndroidSheet>
           ) : (
@@ -169,7 +169,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -183,7 +183,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -201,7 +201,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -213,7 +213,7 @@ export default function RootLayout() {
               ...sheetContent,
               sheetGrabberVisible: true,
               // Android: the handle takes some room
-              sheetAllowedDetents: [Platform.OS === 'android' ? 0.56 : 0.5, FULL_SHEET],
+              ...sheetHeights(Platform.OS === 'android' ? 0.56 : 0.5),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -224,7 +224,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -235,7 +235,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -247,7 +247,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -259,7 +259,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -270,7 +270,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, FULL_SHEET],
+              ...sheetHeights(0.75),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -281,7 +281,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [FULL_SHEET],
+              ...sheetHeights(),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -292,7 +292,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [FULL_SHEET],
+              ...sheetHeights(),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -303,7 +303,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [FULL_SHEET],
+              ...sheetHeights(),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
@@ -314,7 +314,7 @@ export default function RootLayout() {
               presentation: 'formSheet',
               ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.6, FULL_SHEET],
+              ...sheetHeights(0.6),
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}

@@ -9,6 +9,7 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { DAYS_PER_SAVE, MAX_SAVES } from '@/domain/activity';
 import { addDays, dayKey } from '@/domain/dates';
 import { useT, useUiLanguage } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { useActivityStore, useStreakStatus } from '@/store/activityStore';
 import { fontSize, iconSize, radius, spacing, useTheme } from '@/theme';
 
@@ -25,6 +26,7 @@ const SYMBOLS = {
 } as const;
 
 export default function StreakSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const language = useUiLanguage();
   const { colors, scheme } = useTheme();
@@ -54,9 +56,9 @@ export default function StreakSheet() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic">
       <View style={styles.heading}>
         <View

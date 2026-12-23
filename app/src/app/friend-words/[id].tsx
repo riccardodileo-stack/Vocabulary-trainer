@@ -22,6 +22,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { spacing, useTheme } from '@/theme';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 
 type Params = { id: string; nickname?: string };
 
@@ -32,6 +33,7 @@ function keyOf(source: string, target: string, term: string): string {
 }
 
 export default function FriendWordsSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<Params>();
@@ -140,9 +142,9 @@ export default function FriendWordsSheet() {
 
   return (
     <FlatList
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       data={shown}

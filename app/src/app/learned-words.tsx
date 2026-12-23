@@ -13,10 +13,12 @@ import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 
 const STAR = { ios: 'star.fill', android: 'star_rate', web: 'star_rate' } as const;
 
 export default function LearnedWordsSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const pair = useActivePair();
@@ -32,9 +34,9 @@ export default function LearnedWordsSheet() {
       data={learnedWords}
       keyExtractor={(word) => word.id}
       style={[styles.list, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, sheetPage]}
       contentInsetAdjustmentBehavior="automatic"
-      nestedScrollEnabled
+      {...sheetScroll}
       stickyHeaderIndices={[0]}
       ListHeaderComponent={
         <View style={[styles.header, { backgroundColor: colors.background }]}>

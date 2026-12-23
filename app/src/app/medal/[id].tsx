@@ -10,10 +10,12 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { MEDAL_TIERS, missingFor, tierKey } from '@/domain/achievements';
 import { useAchievements } from '@/hooks/useAchievements';
 import { useT, useUiLanguage } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { useAchievementStore } from '@/store/achievementStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
 
 export default function MedalSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const language = useUiLanguage();
   const { colors, scheme } = useTheme();
@@ -41,9 +43,9 @@ export default function MedalSheet() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic">
       <View style={styles.hero}>
         <View

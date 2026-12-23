@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useKeyboardSpace, useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { setHeaderScrolled } from '@/navigation/AndroidHeader';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { TabBarSpace } from '@/navigation/tabBarSpace';
 import { useTabSwipe, type TabRoute } from '@/navigation/tabSwipe';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -141,6 +142,7 @@ export function Screen({
   // In a sheet the room for the keyboard is made by the sheet, but the field must come into view too
   const writing = useWritingRoom();
 
+  const sheetScroll = useSheetScroll();
   const tellHeader = useHeaderScroll();
 
   // Android: with the keyboard open the page is shorter; the field being written is brought into view
@@ -183,8 +185,8 @@ export function Screen({
 
   const scrollView = (
     <ScrollView
-      // In a sheet the finger scrolls the page (navigation/AndroidSheet.tsx)
-      nestedScrollEnabled={sheet}
+      // In a sheet the finger scrolls the page (navigation/sheetScroll.ts)
+      {...(sheet ? sheetScroll : null)}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
@@ -192,6 +194,7 @@ export function Screen({
       contentContainerStyle={[
         styles.content,
         contentContainerStyle,
+        sheet && sheetPage,
         space.top > 0 && { paddingTop: space.top + spacing.lg },
         space.bottom > 0 && { paddingBottom: (keyboard > 0 ? 0 : space.bottom) + spacing.lg },
       ]}
@@ -202,6 +205,7 @@ export function Screen({
       onScroll={ANDROID || trackViewport ? (event) => {
         offset.current = event.nativeEvent.contentOffset.y;
         if (ANDROID) tellHeader(offset.current);
+        if (sheet) sheetScroll.onScroll?.(event);
         onScroll?.(event);
         if (trackViewport) notifyViewport();
       } : onScroll}

@@ -17,12 +17,14 @@ import { TextField } from '@/components/TextField';
 import { accountProblem } from '@/domain/account';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useT } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { blockUser, REPORT_REASONS, reportUser, type ReportReason } from '@/services/safety';
 import { spacing, useTheme } from '@/theme';
 
 type Params = { id: string; nickname?: string; reason?: ReportReason };
 
 export default function ReportScreen() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<Params>();
@@ -59,9 +61,9 @@ export default function ReportScreen() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       keyboardShouldPersistTaps="handled">
       <AppText variant="title" accessibilityRole="header" numberOfLines={1}>
         {t.safety.reportTitle(nickname)}

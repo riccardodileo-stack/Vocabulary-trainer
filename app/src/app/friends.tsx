@@ -21,6 +21,7 @@ import { accountProblem, groupFriends, type FriendEntry, type FriendLists } from
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useBlockUser } from '@/hooks/useBlockUser';
 import { useT } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { fetchFriends, removeFriend, respondFriendRequest } from '@/services/account';
 import { showDialog } from '@/services/dialog';
 import { useProfileStore } from '@/store/profileStore';
@@ -30,6 +31,7 @@ import { radius, spacing, useTheme } from '@/theme';
 const NO_LISTS: FriendLists = { friends: [], incoming: [], outgoing: [] };
 
 export default function FriendsSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const friendCode = useProfileStore((state) => state.friendCode);
@@ -84,9 +86,9 @@ export default function FriendsSheet() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled">
       <ProfileSheetHero kind="friends" title={t.friends.title}>

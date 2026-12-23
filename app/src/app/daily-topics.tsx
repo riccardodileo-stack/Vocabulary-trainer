@@ -16,12 +16,14 @@ import { normalizeText } from '@/domain/text';
 import { TOPIC_IDS, type TopicId } from '@/domain/topics';
 import { TopicIcon } from '@/components/TopicBadge';
 import { useT } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { useKnownIds } from '@/store/dailyStore';
 import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { spacing, useTheme } from '@/theme';
 
 export default function DailyTopicsSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const pair = useActivePair();
@@ -35,9 +37,9 @@ export default function DailyTopicsSheet() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic">
       <View style={styles.heading}>
         <AppText variant="title" accessibilityRole="header">

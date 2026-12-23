@@ -15,11 +15,13 @@ import { QUIZ_MODES, quizPool, type QuizMode } from '@/domain/quiz';
 import { TOPIC_IDS, type TopicId } from '@/domain/topics';
 import { TopicIcon } from '@/components/TopicBadge';
 import { useT } from '@/i18n';
+import { sheetPage, useSheetScroll } from '@/navigation/sheetScroll';
 import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { spacing, useTheme } from '@/theme';
 
 export default function QuizFiltersSheet() {
+  const sheetScroll = useSheetScroll();
   const t = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -42,9 +44,9 @@ export default function QuizFiltersSheet() {
 
   return (
     <ScrollView
-      nestedScrollEnabled
+      {...sheetScroll}
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, sheetPage]}
       contentInsetAdjustmentBehavior="automatic">
       <View style={styles.heading}>
         <AppText variant="title" accessibilityRole="header">
