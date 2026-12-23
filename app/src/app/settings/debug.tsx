@@ -18,6 +18,7 @@ import { ACHIEVEMENT_RULES, MEDAL_TIERS, type AchievementId, type MedalTier } fr
 import { LANGUAGE_CODES, LANGUAGES, type LanguageCode } from '@/domain/languages';
 import { SECTION_TOURS, type TourKind } from '@/domain/onboarding';
 import { celebrates, outcomeHaptic, outcomeSound, type Outcome } from '@/domain/outcome';
+import { STREAK_PARTIES, type StreakParty } from '@/domain/streakParty';
 import { useT } from '@/i18n';
 import { haptic, type HapticName } from '@/services/haptics';
 import { ensureNotificationPermission, sendTestReminder } from '@/services/reminders';
@@ -30,7 +31,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { spacing } from '@/theme';
 
 const SOUNDS: SoundName[] = ['correct', 'wrong', 'finish', 'win', 'perfect', 'lose', 'fire'];
-const HAPTICS: HapticName[] = ['tick', 'landed', 'refresh', 'right', 'wrong', 'added', 'neutral', 'down', 'success', 'perfect', 'medal', 'fire'];
+const HAPTICS: HapticName[] = ['tick', 'landed', 'refresh', 'right', 'wrong', 'added', 'neutral', 'down', 'success', 'perfect', 'medal', 'fire', ...STREAK_PARTIES];
 const OUTCOMES: Outcome[] = ['perfect', 'great', 'ok', 'review', 'won', 'lost', 'tie', 'waiting'];
 const TOURS: TourKind[] = ['start', ...SECTION_TOURS, 'all'];
 const SAMPLES: Record<LanguageCode, string> = { en: 'weather', it: 'bicicletta', es: 'mañana', fr: 'fenêtre', de: 'Frühstück' };
@@ -41,6 +42,8 @@ function overTheTabs(run: () => void) {
   if (router.canGoBack()) router.back();
   setTimeout(run, 500);
 }
+
+const PARTY_DAYS: Record<StreakParty, number> = { week: 7, fortnight: 14, month: 30, hundred: 100, year: 365 };
 
 export default function DebugScreen() {
   const t = useT();
@@ -90,6 +93,14 @@ export default function DebugScreen() {
               }}
             />
           </ListGroup>
+        </Section>
+
+        <Section title={t.debug.streakParties}>
+          <Buttons
+            names={STREAK_PARTIES}
+            label={(party) => t.debug.streakParty[party]}
+            onPress={(party) => overTheTabs(() => useCelebrationStore.getState().celebrateStreak(PARTY_DAYS[party]))}
+          />
         </Section>
 
         <Section title={t.debug.medals}>

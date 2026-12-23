@@ -24,6 +24,7 @@ import {
 } from 'expo-audio';
 import { Platform } from 'react-native';
 
+import type { StreakParty } from '@/domain/streakParty';
 import { useSettingsStore } from '@/store/settingsStore';
 
 const SOURCES = {
@@ -211,18 +212,37 @@ const WHEEL_SOURCES: Record<number, number> = {
 /** Longest wait for the sound to load: after that the wheel starts anyway (without it). */
 const WHEEL_LOAD_TIMEOUT_MS = 800;
 
-export type WheelSound = {
+/** A long sound made to the times of an animation, loaded before it starts. */
+export type PreparedSound = {
   /** Resolves when the sound is ready to start at once (or never will be). */
   ready: Promise<void>;
-  play: () => void;
+  /** False when it can't play (not loaded in time): nothing is heard. */
+  play: () => boolean;
   release: () => void;
 };
 
 /** Prepares the sound of a wheel with `count` topics (a silent one with the sounds off). */
-export function prepareWheelSound(count: number): WheelSound {
-  const source = WHEEL_SOURCES[count];
+export function prepareWheelSound(count: number): PreparedSound {
+  return prepareSound(WHEEL_SOURCES[count]);
+}
+
+// The milestones of the streak (components/StreakCelebration.tsx): the fire with its flares, one file
+// each (design/sounds/streak.py). Not among SOURCES: they are heard a few times a year.
+const PARTY_SOURCES: Record<StreakParty, number> = {
+  week: require('../../assets/sounds/streak-week.wav'),
+  fortnight: require('../../assets/sounds/streak-fortnight.wav'),
+  month: require('../../assets/sounds/streak-month.wav'),
+  hundred: require('../../assets/sounds/streak-hundred.wav'),
+  year: require('../../assets/sounds/streak-year.wav'),
+};
+
+export function preparePartySound(party: StreakParty): PreparedSound {
+  return prepareSound(PARTY_SOURCES[party]);
+}
+
+function prepareSound(source: number | undefined): PreparedSound {
   if (!source || !useSettingsStore.getState().soundsEnabled) {
-    return { ready: Promise.resolve(), play: () => {}, release: () => {} };
+    return { ready: Promise.resolve(), play: () => false, release: () => {} };
   }
   try {
     preloadSounds();
@@ -249,11 +269,14 @@ export function prepareWheelSound(count: number): WheelSound {
     return {
       ready,
       // Not loaded in time: silence, rather than a sound out of step with the wheel
-      play: () => usable && player.play(),
+      play: () => {
+        if (usable) player.play();
+        return usable;
+      },
       release: () => player.remove(),
     };
   } catch (error) {
-    console.warn('Wheel sound error:', error);
-    return { ready: Promise.resolve(), play: () => {}, release: () => {} };
+    console.warn('Sound error:', error);
+    return { ready: Promise.resolve(), play: () => false, release: () => {} };
   }
 }

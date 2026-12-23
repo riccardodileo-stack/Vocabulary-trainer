@@ -141,6 +141,26 @@ export function reachedTiers(achievement: Achievement): MedalTier[] {
   return MEDAL_TIERS.filter((_, index) => achievement.value >= achievement.targets[index]);
 }
 
+/**
+ * What the user does moves a value by one (an answer, a word, a day, a friend). A bigger jump is data
+ * that arrived from another phone or from an import.
+ */
+const MAX_STEP = 3;
+
+/**
+ * Was the new value reached by the user, here and now (a window celebrates it), or did it arrive with
+ * other data (only its date is saved)? The categories explored are few: a whole vocabulary that arrives
+ * moves them by two or three, so the learned words tell the difference.
+ */
+export function reachedNow(
+  id: AchievementId,
+  values: ReadonlyMap<AchievementId, number>,
+  before: ReadonlyMap<AchievementId, number>
+): boolean {
+  const step = (of: AchievementId) => (values.get(of) ?? 0) - (before.get(of) ?? 0);
+  return step(id) <= MAX_STEP && (id !== 'explorer' || step('learned') <= MAX_STEP);
+}
+
 /** How many more are needed for a target (0 if already reached). */
 export function missingFor(achievement: Achievement, target: number): number {
   return Math.max(target - achievement.value, 0);

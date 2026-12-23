@@ -1,6 +1,7 @@
 """The sound of the flame that catches fire (components/StreakCelebration.tsx): a breath of air that
 grows while the flame fills, the whoosh when it is lit, then a few crackles that die away.
-LIT_S is FLAME_LIT_MS - FLAME_FILL_MS there: sound and picture start together.
+LIT_S is FIRE_LIT_MS in src/domain/streakParty.ts: sound and picture start together.
+The milestones of the streak (streak.py) start from this same fire.
 
     python3 design/sounds/fire.py      # writes assets/sounds/fire.wav
 """
@@ -17,9 +18,10 @@ TOTAL_S = 2.9
 OUT = Path(__file__).resolve().parents[2] / 'assets' / 'sounds' / 'fire.wav'
 
 
-def main():
+def flame(total_s):
+    """The samples of the fire, `total_s` long, before the fade and the volume."""
     rng = random.Random(7)
-    count = int(TOTAL_S * RATE)
+    count = int(total_s * RATE)
     samples = [0.0] * count
 
     # Air: noise through a low-pass filter that opens until the flame is lit, then closes
@@ -45,7 +47,7 @@ def main():
 
     # Crackles: tiny dry clicks, thinner and thinner
     t = LIT_S + 0.12
-    while t < TOTAL_S - 0.15:
+    while t < total_s - 0.15:
         strength = rng.uniform(0.3, 0.8) * math.exp(-(t - LIT_S) * 0.75)
         tone = rng.uniform(1400, 3800)
         start = int(t * RATE)
@@ -54,16 +56,22 @@ def main():
             samples[start + i] += strength * math.exp(-s * 420) * (0.6 * rng.uniform(-1, 1) + 0.5 * math.sin(2 * math.pi * tone * s))
         t += rng.expovariate(1 / (0.075 + (t - LIT_S) * 0.05))
 
-    # Out to silence, and the same loudness as the other sounds
+    return samples
+
+
+def save(samples, out):
+    """Out to silence, and the same loudness as the other sounds."""
+    count = len(samples)
     fade = int(0.35 * RATE)
     for i in range(fade):
         samples[count - fade + i] *= 1 - i / fade
     peak = max(abs(v) for v in samples)
-    with wave.open(str(OUT), 'wb') as file:
+    with wave.open(str(out), 'wb') as file:
         file.setnchannels(1)
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes(b''.join(struct.pack('<h', int(v / peak * 0.72 * 32767)) for v in samples))
 
 
-main()
+if __name__ == '__main__':
+    save(flame(TOTAL_S), OUT)

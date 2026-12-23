@@ -22,7 +22,6 @@ import {
 
 import { captureError } from '@/services/errorReports';
 
-import { useActivityStore } from './activityStore';
 import { persistStorage } from './persistStorage';
 import { openWordDatabase } from './wordDatabase';
 import { createWordStorage, type SavedWords } from './wordStorage';
@@ -201,14 +200,12 @@ export const useWordStore = create<WordState>()(
         set((state) =>
           changed(state, state.words.map((word) => (word.id === id ? { ...word, stats: statsAfterAnswer(word.stats, correct) } : word)))
         );
-        useActivityStore.getState().markToday();
       },
 
       recordChoiceAnswer: (id, correct) => {
         set((state) =>
           changed(state, state.words.map((word) => (word.id === id ? { ...word, stats: statsAfterChoice(word.stats, correct) } : word)))
         );
-        useActivityStore.getState().markToday();
       },
     }),
     {

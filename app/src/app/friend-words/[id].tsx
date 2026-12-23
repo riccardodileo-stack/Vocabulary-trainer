@@ -1,5 +1,5 @@
 // Sheet with the dictionary of a friend, opened from their profile ("Browse the dictionary").
-// The words come from friend_words() (services/words.ts): only if the friend shares their studies
+// The words come from friend_words() (services/words.ts): only if both share their studies
 // (Settings > Privacy). A word whose translations are in the user's native language can be added
 // to their own vocabulary with one tap; the words already there are marked.
 
@@ -54,6 +54,8 @@ export default function FriendWordsSheet() {
         setLoaded({
           error: text.includes('not_friends')
             ? t.friendProfile.notFriends
+            : text.includes('viewer_hidden')
+              ? t.friendProfile.showYours(params.nickname ?? '')
             : text.includes('hidden')
               ? t.friendWords.hidden(params.nickname ?? '')
               : problem === 'unknown'

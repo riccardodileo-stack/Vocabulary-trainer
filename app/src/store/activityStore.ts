@@ -1,4 +1,4 @@
-// Training activity: days with at least one answer (for the streak),
+// Training activity: days with a quiz answered to the end or a round of a challenge (for the streak),
 // best streak ever and perfect quizzes (for the medals).
 
 import { create } from 'zustand';
@@ -40,7 +40,7 @@ export const useActivityStore = create<ActivityState>()(
       bonusSaveDays: [],
 
       markToday: () => {
-        // The first answer of the day: the streak goes up (its window waits for the end of the quiz)
+        // The first quiz completed today: the streak goes up (its window waits for the end screen)
         if (!get().days.includes(dayKey())) useCelebrationStore.getState().celebrateStreak();
         set((state) => {
           const days = withDay(state.days, dayKey());

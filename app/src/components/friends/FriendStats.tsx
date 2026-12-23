@@ -41,10 +41,10 @@ export function FriendStats({ stats }: { stats: NonNullable<FriendProfile['stats
                   key={language.code}
                   style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
                   <AppText style={styles.flag}>{LANGUAGES[language.code].flag}</AppText>
-                  <AppText variant="bodyBold" style={styles.flex}>
+                  <AppText variant="bodyBold">
                     {LANGUAGES[language.code].nativeName}
                   </AppText>
-                  <AppText variant="small" color="textMuted">
+                  <AppText variant="small" color="textMuted" style={[styles.flex, styles.right]}>
                     {t.friendProfile.languageWords(language.words, language.learned)}
                   </AppText>
                 </View>
@@ -104,6 +104,9 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  right: {
+    textAlign: 'right',
   },
   medals: {
     flexDirection: 'row',

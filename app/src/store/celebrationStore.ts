@@ -15,7 +15,9 @@ type CelebrationState = {
   medals: WonMedal[];
   /** Today became a training day: the streak went up. Shown before the medals. */
   streakDay: boolean;
-  celebrateStreak: () => void;
+  /** Only to try the window (Settings > Debug): the number to show instead of the real one. */
+  streakPreview: number | null;
+  celebrateStreak: (preview?: number) => void;
   streakSeen: () => void;
   /** Screens in the middle of something. */
   busy: number;
@@ -28,7 +30,9 @@ type CelebrationState = {
 export const useCelebrationStore = create<CelebrationState>()((set) => ({
   medals: [],
   streakDay: false,
-  celebrateStreak: () => set({ streakDay: true }),
+  streakPreview: null,
+  celebrateStreak: (preview) => set({ streakDay: true, streakPreview: preview ?? null }),
+  // The number stays until the next one: the window is still fading out
   streakSeen: () => set({ streakDay: false }),
   busy: 0,
   addMedals: (won) =>

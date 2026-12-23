@@ -17,14 +17,16 @@
 //   perfect   end: perfect quiz                                     "success", then a heavy tap
 //   medal     a medal level reached                                 heavy tap, then "success"
 //   fire      the flame of the streak                               taps closer and stronger, then two soft ones
+//   week, fortnight, month, hundred, year   "fire", then a double tap at every flare; "success" at the last
 //
 // expo-haptics: an app built before it was added has no native part; calls then do nothing.
 
 import * as Haptics from 'expo-haptics';
 
+import { FIRE_LIT_MS, flareMs, partyLevel, type StreakParty } from '@/domain/streakParty';
 import { useSettingsStore } from '@/store/settingsStore';
 
-export type HapticName = 'tick' | 'landed' | 'refresh' | 'right' | 'wrong' | 'added' | 'neutral' | 'down' | 'success' | 'perfect' | 'medal' | 'fire';
+export type HapticName = 'tick' | 'landed' | 'refresh' | 'right' | 'wrong' | 'added' | 'neutral' | 'down' | 'success' | 'perfect' | 'medal' | 'fire' | StreakParty;
 
 type Step = { at: number; play: () => Promise<void> };
 
@@ -32,6 +34,27 @@ const impact = (style: Haptics.ImpactFeedbackStyle) => () => Haptics.impactAsync
 const notify = (type: Haptics.NotificationFeedbackType) => () => Haptics.notificationAsync(type);
 const { Light, Medium, Heavy, Soft, Rigid } = Haptics.ImpactFeedbackStyle;
 const { Success } = Haptics.NotificationFeedbackType;
+
+/** The flame that fills: closer and stronger until it is lit (components/StreakFlame.tsx). */
+const FLAME: Step[] = [
+  { at: 0, play: impact(Soft) },
+  { at: 260, play: impact(Light) },
+  { at: 480, play: impact(Light) },
+  { at: 660, play: impact(Medium) },
+  { at: 800, play: impact(Medium) },
+  { at: FIRE_LIT_MS, play: impact(Heavy) },
+];
+
+/** A milestone of the streak: the flame, then its flares. */
+function partyPattern(party: StreakParty): { steps: Step[]; length: number } {
+  const level = partyLevel(party);
+  const steps = [...FLAME];
+  for (let flare = 1; flare <= level; flare += 1) {
+    const at = flareMs(flare);
+    steps.push({ at, play: impact(Heavy) }, { at: at + 90, play: flare === level ? notify(Success) : impact(Medium) });
+  }
+  return { steps, length: flareMs(level) + 400 };
+}
 
 /** The steps of each pattern (ms from its start) and how long it lasts. */
 const PATTERNS: Record<HapticName, { steps: Step[]; length: number }> = {
@@ -45,20 +68,12 @@ const PATTERNS: Record<HapticName, { steps: Step[]; length: number }> = {
   down: { steps: [{ at: 0, play: impact(Soft) }], length: 120 },
   success: { steps: [{ at: 0, play: notify(Success) }], length: 250 },
   perfect: { steps: [{ at: 0, play: notify(Success) }, { at: 320, play: impact(Heavy) }], length: 400 },
-  // The flame is lit at 950 ms (components/StreakFlame.tsx)
-  fire: {
-    steps: [
-      { at: 0, play: impact(Soft) },
-      { at: 260, play: impact(Light) },
-      { at: 480, play: impact(Light) },
-      { at: 660, play: impact(Medium) },
-      { at: 800, play: impact(Medium) },
-      { at: 950, play: impact(Heavy) },
-      { at: 1180, play: impact(Soft) },
-      { at: 1420, play: impact(Soft) },
-    ],
-    length: 1500,
-  },
+  fire: { steps: [...FLAME, { at: 1180, play: impact(Soft) }, { at: 1420, play: impact(Soft) }], length: 1500 },
+  week: partyPattern('week'),
+  fortnight: partyPattern('fortnight'),
+  month: partyPattern('month'),
+  hundred: partyPattern('hundred'),
+  year: partyPattern('year'),
   medal: { steps: [{ at: 0, play: impact(Heavy) }, { at: 180, play: notify(Success) }], length: 430 },
 };
 

@@ -42,7 +42,6 @@ import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
 import { loadExample } from '@/services/exampleHint';
-import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
@@ -134,8 +133,7 @@ export default function ChoiceScreen() {
     if (reviewing) {
       // A mistake asked once more: only to remember it, nothing changes
     } else if (listening || (exampleUsed && correct)) {
-      // Practice (or helped by the example): a training day, the word's box doesn't change
-      useActivityStore.getState().markToday();
+      // Practice (or helped by the example): the word's box doesn't change
     } else {
       const current = words.find((word) => word.id === question.word.id) ?? question.word;
       statsBefore.current = current.stats;
@@ -143,6 +141,7 @@ export default function ChoiceScreen() {
       const after = useWordStore.getState().words.find((word) => word.id === current.id);
       if (after) setMastery({ from: masteryOf(current), to: masteryOf(after) });
     }
+    round.markAnswered();
     playSound(correct ? 'correct' : 'wrong');
     haptic(correct ? 'right' : 'wrong');
     if (correct) {
@@ -246,6 +245,7 @@ export default function ChoiceScreen() {
         <Stack.Screen options={{ title: t.quiz.resultTitle, headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
+          incomplete={round.incomplete}
           mistakes={mistakes.map(({ question: wrong, given }) => ({
             key: wrong.word.id,
             text: `${show(wrong.word.term, pair.source)} → ${show(meaningsToText(wrong.word), pair.target)}`,

@@ -13,15 +13,17 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
+import { LIGHT_GRAPHICS } from '@/services/lightGraphics';
 import { useTheme } from '@/theme';
 
+/** A usual shower; bigger occasions ask for more (modest phones keep these). */
 const PIECES = 42;
 const DURATION_MS = 2600;
 
 type Piece = { x: number; delay: number; speed: number; sway: number; phase: number; spin: number; color: number; width: number; height: number };
 
-function makePieces(width: number): Piece[] {
-  return Array.from({ length: PIECES }, () => ({
+function makePieces(width: number, count: number): Piece[] {
+  return Array.from({ length: count }, () => ({
     x: Math.random() * width,
     delay: Math.random() * 0.25,
     speed: 0.75 + Math.random() * 0.5,
@@ -49,11 +51,11 @@ function ConfettiPiece({ piece, progress, height, color }: { piece: Piece; progr
   return <Animated.View style={[styles.piece, { width: piece.width, height: piece.height, backgroundColor: color }, style]} />;
 }
 
-export function Confetti() {
+export function Confetti({ pieces: wanted = PIECES }: { pieces?: number }) {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
-  const [pieces] = useState(() => makePieces(width));
+  const [pieces] = useState(() => makePieces(width, LIGHT_GRAPHICS ? Math.min(wanted, PIECES) : wanted));
   const progress = useSharedValue(0);
   const palette = [colors.gold, colors.accent, colors.outcomePerfect, colors.danger, colors.diamond];
 

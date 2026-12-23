@@ -89,6 +89,14 @@ describe('parseFriendProfile', () => {
     expect(profile.stats).toBeNull();
   });
 
+  it('says who hides the stats: the friend or the user', () => {
+    const answer = { id: 'u1', nickname: 'bruno', shared: false, streak: null, stats: null };
+    expect(parseFriendProfile({ ...answer, friend_shares: true, viewer_shares: false })).toMatchObject({ friendShares: true, viewerShares: false });
+    expect(parseFriendProfile({ ...answer, friend_shares: false, viewer_shares: true })).toMatchObject({ friendShares: false, viewerShares: true });
+    // A server without the two fields: only the friend can be the one who hides them
+    expect(parseFriendProfile(answer)).toMatchObject({ friendShares: false, viewerShares: true });
+  });
+
   it('refuses an answer without id or nickname', () => {
     expect(() => parseFriendProfile({ nickname: 'x' })).toThrow();
     expect(() => parseFriendProfile(null)).toThrow();

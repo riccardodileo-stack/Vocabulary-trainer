@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { longestStreak } from '../activity';
-import { computeAchievements, estimateReachedAt, missingFor, reachedTiers, tierCounts, tierKey, tiersEarned } from '../achievements';
+import { computeAchievements, estimateReachedAt, missingFor, reachedNow, reachedTiers, tierCounts, tierKey, tiersEarned } from '../achievements';
 import { MASTERED_BOX } from '../review';
 import { TOPIC_IDS } from '../topics';
 import { createWord } from '../word';
@@ -125,5 +125,19 @@ describe('Compagnia and Esploratore', () => {
 
     expect(medals.explorer.value).toBe(2);
     expect(medals.explorer.tier).toBe('bronze');
+  });
+});
+
+describe('window of a new level', () => {
+  const values = (entries: Record<string, number>) => new Map(Object.entries(entries)) as Parameters<typeof reachedNow>[1];
+
+  it('opens for the fifth friend and for the second category explored', () => {
+    expect(reachedNow('company', values({ company: 5 }), values({ company: 4 }))).toBe(true);
+    expect(reachedNow('explorer', values({ explorer: 2, learned: 99 }), values({ explorer: 1, learned: 98 }))).toBe(true);
+  });
+
+  it('stays closed when friends or words arrive from another phone or a backup', () => {
+    expect(reachedNow('company', values({ company: 20 }), values({}))).toBe(false);
+    expect(reachedNow('explorer', values({ explorer: 2, learned: 120 }), values({}))).toBe(false);
   });
 });

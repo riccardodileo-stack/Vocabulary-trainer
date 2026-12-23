@@ -53,6 +53,8 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
   const [reviewDone, setReviewDone] = useState(false);
   // "Show an example" used on this question: a right answer then doesn't move the word forward
   const [exampleUsed, setExampleUsed] = useState(false);
+  /** "End" with questions still to answer: the round doesn't count for the streak. */
+  const [incomplete, setIncomplete] = useState(false);
   const recorded = useRef(false);
 
   // Our example sentences of the built-in words of the round: asked for once at the start and
@@ -67,6 +69,14 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
 
   // The streak of the day and the medals won meanwhile wait for the end screen (store/celebrationStore.ts)
   useBusy(!finished && questions.length > 0);
+
+  /** Every question was answered: the round counts, once. */
+  const complete = (blockId?: string) => {
+    if (recorded.current) return false;
+    recorded.current = true;
+    recordQuizFinished(questions.length, mistakes.length, blockId);
+    return true;
+  };
 
   const showResults = () => {
     const outcome = trainingOutcome(questions.length - mistakes.length, questions.length);
@@ -97,7 +107,15 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
     count: reviewing ? reviewed.length : questions.length,
     /** Every mistake was already asked again: the end screen doesn't offer it. */
     reviewDone,
+    incomplete,
     markExampleUsed: () => setExampleUsed(true),
+    /**
+     * The current question has its answer. With the last one the quiz is done and today counts for
+     * the streak, however the user leaves from there; leaving before doesn't.
+     */
+    markAnswered: () => {
+      if (!reviewing && isLast) useActivityStore.getState().markToday();
+    },
     addMistake: (asked: Q, given: string) => setMistakes((current) => [...current, { question: asked, given, helped: exampleUsed }]),
     /** A dictionary knows the wrong answer as another translation (services/synonyms.ts). */
     suggestSynonym: (asked: Q, synonym: string) =>
@@ -121,9 +139,7 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
         return true;
       }
       if (isLast) {
-        if (recorded.current) return false;
-        recorded.current = true;
-        recordQuizFinished(questions.length, mistakes.length, blockId);
+        if (!complete(blockId)) return false;
         if (mistakes.length > 0) startReview();
         else showResults();
       } else {
@@ -145,9 +161,16 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
       setReviewDone(false);
       setExampleUsed(false);
       setMistakes([]);
+      setIncomplete(false);
     },
-    /** "End" now: the results count only the questions already answered. */
-    endAfter: (answered: number) => {
+    /** "End" now: the results count only the questions already answered (all of them: it is complete). */
+    endAfter: (answered: number, blockId?: string) => {
+      if (answered >= questions.length) {
+        complete(blockId);
+        showResults();
+        return;
+      }
+      setIncomplete(true);
       setQuestions((current) => current.slice(0, answered));
       setPhase('results');
     },

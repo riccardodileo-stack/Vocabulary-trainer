@@ -1,6 +1,8 @@
 // The end of a training round, the same for the written quiz (app/quiz.tsx) and the multiple
 // choice (app/choice.tsx): how it went (OutcomeCard, confetti for the good ones), what was gained
-// (TrainingGains), the offer of the reminder (once), the two main actions, the mistakes, and small at the bottom the rest.
+// (TrainingGains), the two main actions, the mistakes, and small at the bottom the rest.
+// The offer of the reminder (once, after a complete round) is a window of its own, after the ones of the
+// streak and medals.
 
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -17,10 +19,12 @@ import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { TrainingGains } from '@/components/TrainingGains';
 import type { ContentItem } from '@/domain/contentReport';
+import { dayKey } from '@/domain/dates';
 import { celebrates, trainingOutcome } from '@/domain/outcome';
 import type { ContentReport } from '@/hooks/useContentReport';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
+import { useActivityStore } from '@/store/activityStore';
 import { spacing } from '@/theme';
 
 /** A wrong answer as listed: what was asked → the right answer, and what was given. */
@@ -41,6 +45,8 @@ export function closeTraining() {
 
 type Props = {
   total: number;
+  /** Ended before the last question: today doesn't count for the streak yet. */
+  incomplete?: boolean;
   mistakes: TrainingMistake[];
   /** Asks the mistakes once more; missing when it was already done. */
   onReviewMistakes?: () => void;
@@ -53,10 +59,11 @@ type Props = {
   roundItems: () => ContentItem[];
 };
 
-export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, wordsBefore, report, roundItems }: Props) {
+export function TrainingResults({ total, incomplete, mistakes, onReviewMistakes, onAgain, wordsBefore, report, roundItems }: Props) {
   const t = useT();
   const correct = total - mistakes.length;
   const outcome = trainingOutcome(correct, total);
+  const trainedToday = useActivityStore((state) => state.days.includes(dayKey()));
   const offersReview = mistakes.length > 0 && onReviewMistakes !== undefined;
 
   return (
@@ -73,7 +80,11 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, wo
         </OutcomeCard>
 
         {wordsBefore ? <TrainingGains before={wordsBefore} /> : null}
-        <ReminderOffer />
+        {incomplete && !trainedToday ? (
+          <AppText variant="small" color="textMuted" style={styles.note}>
+            {t.quiz.streakNeedsAll}
+          </AppText>
+        ) : null}
 
         {/* The two things to do next, before the list of the mistakes: no scrolling to leave */}
         {offersReview ? (
@@ -118,6 +129,7 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, wo
         <ContentReportSheet items={report.items} onClose={report.close} onEdit={report.edit} />
       </Screen>
       {celebrates(outcome) ? <Confetti /> : null}
+      {incomplete ? null : <ReminderOffer />}
     </>
   );
 }
@@ -125,6 +137,9 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, wo
 const styles = StyleSheet.create({
   fullWidth: {
     alignSelf: 'stretch',
+  },
+  note: {
+    textAlign: 'center',
   },
   minor: {
     flexDirection: 'row',

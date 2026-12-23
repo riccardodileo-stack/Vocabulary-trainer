@@ -46,6 +46,7 @@ export const SYMBOL_GLYPHS = {
   memory: 0xe322,
   menu_book: 0xea19,
   military_tech: 0xea3f,
+  notifications: 0xe7f4,
   palette: 0xe40a,
   person: 0xe7fd,
   replay: 0xe042,

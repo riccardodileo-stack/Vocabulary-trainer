@@ -64,7 +64,6 @@ import { useT } from '@/i18n';
 import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
-import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
 import { spacing } from '@/theme';
@@ -166,13 +165,13 @@ export default function QuizScreen() {
     if (reviewing) {
       // A mistake asked once more: only to remember it, nothing changes
     } else if (dictation || (exampleUsed && result !== 'wrong')) {
-      // Practice (or helped by the example): a training day, the word's box doesn't change
-      useActivityStore.getState().markToday();
+      // Practice (or helped by the example): the word's box doesn't change
     } else {
       recordAnswer(question.word.id, result !== 'wrong');
       const after = masteryOf(question.word.id);
       if (before && after) setMastery({ from: before, to: after });
     }
+    round.markAnswered();
     setVerdict(result);
     playSound(result === 'wrong' ? 'wrong' : 'correct');
     haptic(result === 'wrong' ? 'wrong' : 'right');
@@ -278,11 +277,7 @@ export default function QuizScreen() {
       closeTraining();
       return;
     }
-    if (roundBlockId && answeredCount === questions.length) {
-      next();
-      return;
-    }
-    round.endAfter(answeredCount);
+    round.endAfter(answeredCount, roundBlockId);
     setVerdict(null);
   };
 
@@ -307,6 +302,7 @@ export default function QuizScreen() {
         <Stack.Screen options={{ title: t.quiz.resultTitle, headerLargeTitle: false, headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
+          incomplete={round.incomplete}
           mistakes={mistakes.map((mistake) => ({
             key: mistake.question.word.id,
             text: dictation

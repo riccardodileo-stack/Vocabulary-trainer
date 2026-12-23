@@ -105,8 +105,12 @@ export type FriendProfile = {
   avatar: string | null;
   photoPath: string | null;
   friendsSince: string | null;
-  /** false = the friend hides their stats. */
+  /** Both show their stats: only then the two see each other's. */
   shared: boolean;
+  /** false = the friend hides theirs. */
+  friendShares: boolean;
+  /** false = the user hides theirs, and so doesn't see the friend's. */
+  viewerShares: boolean;
   /** Challenges between the two played to the end, won / lost by the user and drawn (always visible to friends). */
   record: { played: number; won: number; lost: number; draws: number };
   /** The last 5 of them, the latest first. */
@@ -196,6 +200,7 @@ export function parseFriendProfile(data: unknown): FriendProfile {
     throw new Error('Unexpected friend profile');
   }
   const shared = data.shared !== false;
+  const viewerShares = data.viewer_shares !== false;
   return {
     id: data.id as string,
     nickname: data.nickname as string,
@@ -203,6 +208,8 @@ export function parseFriendProfile(data: unknown): FriendProfile {
     photoPath: text(data.photo_path),
     friendsSince: text(data.friends_since),
     shared,
+    friendShares: typeof data.friend_shares === 'boolean' ? data.friend_shares : shared,
+    viewerShares,
     record: parseRecord(data.record),
     history: Array.isArray(data.history) ? data.history.map(parseMatch).filter((match): match is FriendMatch => match !== null).slice(0, 5) : [],
     streak: shared ? parseStreak(data.streak) : null,

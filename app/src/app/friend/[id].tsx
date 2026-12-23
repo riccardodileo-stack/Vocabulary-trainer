@@ -1,5 +1,5 @@
 // Sheet opened by tapping a friend in the friends sheet: their picture, nickname, last training
-// day and, if they share them (Settings > Privacy), streak, languages, medals, favourite topics
+// day and, if both share theirs (Settings > Privacy: who hides them doesn't see the others'), streak, languages, medals, favourite topics
 // and last learned words. Everything comes from friend_profile() (services/profileStats.ts);
 // what the friend sends is a summary worked out on their phone (hooks/useProfileStatsSync.ts).
 // Then the challenges between the two (played, won, lost and the last 5 matches, always shown:
@@ -26,10 +26,12 @@ import { dayKey } from '@/domain/dates';
 import { daysSinceTraining, friendStreakToday, type FriendProfile } from '@/domain/friendProfile';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useBlockUser } from '@/hooks/useBlockUser';
+import { syncProfileStats } from '@/hooks/useProfileStatsSync';
 import { useT } from '@/i18n';
 import { photoUrl, removeFriend } from '@/services/account';
 import { showDialog } from '@/services/dialog';
 import { fetchFriendProfile } from '@/services/profileStats';
+import { useSettingsStore } from '@/store/settingsStore';
 import { iconSize, spacing, useTheme } from '@/theme';
 
 type Params = { id: string; nickname?: string; avatar?: string; photo?: string };
@@ -75,6 +77,16 @@ export default function FriendProfileSheet() {
   const lastDays = profile ? daysSinceTraining(profile.streak, today) : undefined;
 
   const block = useBlockUser();
+
+  /** Turns the user's own stats on (for every friend), then asks for this profile again. */
+  const showMine = async () => {
+    const settings = useSettingsStore.getState();
+    settings.setShareStats(true);
+    settings.setPrivacyNoteSeen();
+    setLoaded(null);
+    await syncProfileStats();
+    setRound((current) => current + 1);
+  };
 
   const confirmRemove = useCallback(() => {
     showDialog(t.friends.removeConfirm(nickname), undefined, [
@@ -130,10 +142,21 @@ export default function FriendProfileSheet() {
         </Card>
       ) : null}
 
-      {profile && !profile.shared ? (
+      {profile && !profile.friendShares ? (
         <Card style={styles.message}>
           <Icon name="lock" size={iconSize.md} color="textMuted" />
           <AppText color="textMuted">{t.friendProfile.private(profile.nickname)}</AppText>
+        </Card>
+      ) : null}
+
+      {profile && profile.friendShares && !profile.viewerShares ? (
+        <Card style={styles.message}>
+          <Icon name="lock" size={iconSize.md} color="textMuted" />
+          <AppText>{t.friendProfile.showYours(profile.nickname)}</AppText>
+          <AppText variant="small" color="textMuted">
+            {t.friendProfile.showYoursNote}
+          </AppText>
+          <Button label={t.friendProfile.showYoursYes} size="sm" onPress={showMine} />
         </Card>
       ) : null}
 
