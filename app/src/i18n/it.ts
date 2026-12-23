@@ -107,7 +107,8 @@ export const it: Translations = {
     practise: (count: number, more: boolean) =>
       count === 1 ? 'Allenati su questa parola' : more ? `Allenati sulle prime ${count} parole` : `Allenati su queste ${count} parole`,
     errorsCount: (count: number) => (count === 1 ? '1 errore' : `${count} errori`),
-    noMistakes: 'Nessun errore 🎉 Se sbagli una parola, la ritrovi qui finché non la impari.',
+    mistakenWords: (count: number) => (count === 1 ? '1 parola sbagliata' : `${count} parole sbagliate`),
+    noMistakes: 'Nessun errore. Se sbagli una parola, la ritrovi qui finché non la impari.',
     mastery: (box: number, max: number) => (box === 1 ? `1 trattino su ${max}` : `${box} trattini su ${max}`),
   },
   wordStats: {
@@ -311,7 +312,8 @@ export const it: Translations = {
     score: (correct: number, total: number) => `${correct} giuste su ${total}`,
     mistakes: 'Errori',
     yourAnswer: 'La tua risposta:',
-    perfect: 'Nessun errore. Quiz perfetto 🎉',
+    perfect: 'Quiz perfetto',
+    perfectDetail: 'Nessun errore',
     retryMistakes: 'Rivedi gli errori',
     reviewTitle: 'Rivediamo gli errori',
     reviewHint: 'Solo per ricordarli: il risultato non cambia.',

@@ -105,7 +105,8 @@ export const en = {
     practise: (count: number, more: boolean) =>
       count === 1 ? 'Practise this word' : more ? `Practise the first ${count} words` : `Practise these ${count} words`,
     errorsCount: (count: number) => (count === 1 ? '1 mistake' : `${count} mistakes`),
-    noMistakes: 'No mistakes to fix 🎉 The words you get wrong stay here until you learn them.',
+    mistakenWords: (count: number) => (count === 1 ? '1 word you got wrong' : `${count} words you got wrong`),
+    noMistakes: 'No mistakes to fix. The words you get wrong stay here until you learn them.',
     mastery: (box: number, max: number) => `Learned ${box} of ${max}`,
   },
   wordStats: {
@@ -308,7 +309,8 @@ export const en = {
     score: (correct: number, total: number) => `${correct} correct out of ${total}`,
     mistakes: 'Mistakes',
     yourAnswer: 'Your answer:',
-    perfect: 'No mistakes. Perfect quiz 🎉',
+    perfect: 'Perfect quiz',
+    perfectDetail: 'No mistakes',
     retryMistakes: 'Go over the mistakes',
     reviewTitle: "Let's go over the mistakes",
     reviewHint: 'Only to remember them: the result stays the same.',
