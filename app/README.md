@@ -74,6 +74,8 @@ npm run pubblica -- "cosa c'è di nuovo"
 
 **Chi ha quale versione**: a ogni apertura (al massimo una volta all'ora) l'app dice al server quale aggiornamento sta usando (`services/appVersion.ts`, `hooks/useVersionReport.ts`). Si legge su Supabase → *Table Editor* → vista **`versions_in_use`**: una riga per telefono, con nick, piattaforma, quando è stata pubblicata la versione, prima e ultima apertura, e `up_to_date`. L'app non sa quando un aggiornamento è stato scaricato: vale la prima apertura. In sviluppo e sul web non si manda niente.
 
+**Statistiche d'uso anonime**: durata delle sessioni e conteggio di poche azioni (`domain/usage.ts`, `services/usage.ts`, `hooks/useUsageStats.ts`), con un codice casuale non collegato all'account; si spengono da Impostazioni → Privacy. Si leggono su Supabase → *Table Editor* → viste **`usage_daily`**, **`usage_retention`**, **`usage_frequency`**, **`usage_actions`** (migrazione `20261223170000_usage_stats.sql`). Il piano è per ora sempre `free`. In sviluppo e sul web non si manda niente.
+
 Limiti: funziona finché l'app usa solo librerie incluse in Expo Go (come ora); con la development build si useranno gli stessi aggiornamenti dentro la build. Il piano gratuito di EAS ha un tetto di utenti al mese per gli aggiornamenti, ampio per qualche tester.
 
 ## Prima di fare commit

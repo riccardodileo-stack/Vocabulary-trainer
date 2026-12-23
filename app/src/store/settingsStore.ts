@@ -52,6 +52,8 @@ type SettingsState = {
   quizPartsOfSpeech: PartOfSpeech[];
   /** Friends see languages, streak, medals and last learned words (off = only nick and photo). */
   shareStats: boolean;
+  /** Anonymous usage statistics for the team (services/usage.ts). */
+  usageStats: boolean;
   /** Words and translations shown with initial uppercase or lowercase (saved words don't change). */
   letterCase: LetterCase;
   /** The note "your friends now see…" was read (shown once, with the first friend: app/friends.tsx). */
@@ -60,6 +62,7 @@ type SettingsState = {
   setPrivacyNoteSeen: () => void;
   setLetterCase: (letterCase: LetterCase) => void;
   setShareStats: (share: boolean) => void;
+  setUsageStats: (on: boolean) => void;
   setQuizTopics: (topics: TopicId[]) => void;
   setQuizPartsOfSpeech: (kinds: PartOfSpeech[]) => void;
 
@@ -111,12 +114,14 @@ export const useSettingsStore = create<SettingsState>()(
       quizPartsOfSpeech: [],
       // Off until the user turns it on (privacy by default, GDPR art. 25): asked with the first friend
       shareStats: false,
+      usageStats: true,
       letterCase: 'upper',
       privacyNoteSeen: false,
 
       setPrivacyNoteSeen: () => set({ privacyNoteSeen: true }),
       setLetterCase: (letterCase) => set({ letterCase }),
       setShareStats: (shareStats) => set({ shareStats }),
+      setUsageStats: (usageStats) => set({ usageStats }),
       setQuizTopics: (quizTopics) => set({ quizTopics }),
       setQuizPartsOfSpeech: (quizPartsOfSpeech) => set({ quizPartsOfSpeech }),
 

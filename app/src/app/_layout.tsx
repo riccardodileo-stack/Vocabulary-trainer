@@ -22,6 +22,7 @@ import { useChallengeSync } from '@/hooks/useChallengeSync';
 import { useOnboardingCheck, useSectionTours, useTourAutoStart } from '@/hooks/useOnboarding';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
 import { useProgressSync } from '@/hooks/useProgressSync';
+import { useUsageStats } from '@/hooks/useUsageStats';
 import { useVersionReport } from '@/hooks/useVersionReport';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useServerTopicCheck } from '@/hooks/useServerTopicCheck';
@@ -106,6 +107,8 @@ export default function RootLayout() {
   // For the reports of errors: which screen, and send the ones left from the last time
   const route = useSegments().join('/');
   useEffect(() => setErrorPlace(route), [route]);
+  // Anonymous usage statistics: time in the app and what gets opened
+  useUsageStats(hydrated && signedIn, route);
   useEffect(() => {
     if (signedIn) flushErrors();
   }, [signedIn]);

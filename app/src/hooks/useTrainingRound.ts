@@ -14,6 +14,7 @@ import { bankIdsOfWords, useBankExamplesReady } from '@/hooks/useBankExamples';
 import { useBusy } from '@/store/celebrationStore';
 import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
+import { countUsage } from '@/services/usage';
 import { useActivityStore } from '@/store/activityStore';
 import { useWordStore } from '@/store/wordStore';
 
@@ -75,6 +76,7 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
     if (recorded.current) return false;
     recorded.current = true;
     recordQuizFinished(questions.length, mistakes.length, blockId);
+    countUsage('quiz_done');
     return true;
   };
 

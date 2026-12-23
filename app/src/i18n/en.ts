@@ -470,6 +470,7 @@ export const en = {
       count === 1 ? 'Suggest again 1 word marked as known' : `Suggest again ${count} words marked as known`,
     backup: 'Backup',
     privacy: 'Privacy',
+    usageStats: 'Send anonymous usage statistics',
     shareStats: 'Show my stats to friends',
     shareStatsOn: 'Friends see your languages, streak, medals, favourite topics, last learned words and the day you last trained, and they can browse your dictionary and copy its words.',
     shareStatsOff: 'Friends see only your nickname and picture. While yours are hidden, you don\'t see their stats and dictionaries either.',

@@ -473,6 +473,7 @@ export const it: Translations = {
       count === 1 ? 'Suggerisci di nuovo 1 parola segnata come conosciuta' : `Suggerisci di nuovo ${count} parole segnate come conosciute`,
     backup: 'Backup',
     privacy: 'Privacy',
+    usageStats: 'Invia statistiche d\'uso anonime',
     shareStats: 'Mostra le mie statistiche agli amici',
     shareStatsOn: 'Gli amici vedono lingue, serie, medaglie, categorie preferite, ultime parole imparate e il giorno dell\'ultimo allenamento, e possono sfogliare il tuo dizionario e copiarne le parole.',
     shareStatsOff: 'Gli amici vedono solo il tuo nick e la tua immagine. Finché le nascondi, neanche tu vedi le loro statistiche e i loro dizionari.',
