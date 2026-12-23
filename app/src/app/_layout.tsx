@@ -230,6 +230,28 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="word-filters"
+            options={{
+              presentation: 'formSheet',
+              ...sheetContent,
+              sheetGrabberVisible: true,
+              ...sheetHeights(0.75),
+              sheetCornerRadius: SHEET_RADIUS,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="word-order"
+            options={{
+              presentation: 'formSheet',
+              ...sheetContent,
+              sheetGrabberVisible: true,
+              ...sheetHeights(0.6),
+              sheetCornerRadius: SHEET_RADIUS,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
             name="streak"
             options={{
               presentation: 'formSheet',
