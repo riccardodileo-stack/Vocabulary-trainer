@@ -23,6 +23,7 @@ import { TopicIcon } from '@/components/TopicBadge';
 import { CHALLENGE_BANK, WORD_BANK } from '@/content/wordBank';
 import { accountProblem, groupFriends, type FriendEntry } from '@/domain/account';
 import {
+  answerLanguageFor,
   buildBankRound,
   buildDictionaryRound,
   CHALLENGE_ROUND_CHOICES,
@@ -122,7 +123,7 @@ export default function NewChallengeScreen() {
         ? buildBankRound(CHALLENGE_BANK, effective, topic, pair.target)
         : buildDictionaryRound(myWords, WORD_BANK, effective, pair);
       // A sentence for the "Example" help, the same for both players
-      const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: effective.source, target: bank ? pair.target : (effective.target ?? pair.target) });
+      const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: effective.source, target: answerLanguageFor(effective, pair.target) });
       const id = await createChallenge(friend.id, effective, questions, topic);
       refreshChallenges();
       router.replace({ pathname: '/challenge/play', params: { id, n: '1' } });
@@ -228,6 +229,11 @@ export default function NewChallengeScreen() {
                 value={settings.source}
                 onChange={(source) => change({ source })}
               />
+              {friend && friendLanguages?.native === settings.source ? (
+                <AppText variant="small" color="warning">
+                  {t.challenges.friendOwnLanguage(friend.nickname, t.languages[answerLanguageFor(settings, friendLanguages.native)])}
+                </AppText>
+              ) : null}
             </Section>
 
             <Section title={t.challenges.level}>

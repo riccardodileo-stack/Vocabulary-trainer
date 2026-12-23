@@ -140,6 +140,20 @@ describe('settings and server answers', () => {
     expect(answerLanguageFor({ ...settings, words: 'dictionaries' }, 'es')).toBe('it');
   });
 
+  it('makes a full round also for who has the language of the words as their own', () => {
+    for (const quiz of ['written', 'choice'] as const) {
+      const own = { ...settings, level: 'all', quiz, source: 'en', count: 8 } as const;
+      const round = buildBankRound(WORD_BANK, own, null, 'en');
+      expect(round).toHaveLength(8);
+      // Played by both: different options, never the word itself as the answer
+      for (const native of ['en', 'it'] as const) {
+        const questions = playQuestions(round, own, native, WORD_BANK);
+        expect(questions).toHaveLength(8);
+        expect(questions.every((question) => question.answerLanguage === 'it' && question.prompt !== question.correctText)).toBe(true);
+      }
+    }
+  });
+
   it('reads the list and a match, dropping invalid values', () => {
     const list = parseChallengeList([
       {

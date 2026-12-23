@@ -26,6 +26,7 @@ import { CHALLENGE_BANK, WORD_BANK } from '@/content/wordBank';
 import { accountProblem } from '@/domain/account';
 import {
   buildBankRound,
+  answerLanguageFor,
   buildDictionaryRound,
   usedWordsOf,
   canStartChallenge,
@@ -173,6 +174,8 @@ export default function ChallengeScreen() {
   const accepting = !challenge.challenger && next === 'play' && nextN === 1 && lastRound?.mine === null;
   const canAccept = canStartChallenge({ tokens, unlimited });
   const tokenWait = timeUntil(nextTokenAt);
+  // The words are in the user's own language: the answers are in another one, better to say it before
+  const ownLanguageWords = challenge.settings.words === 'bank' && challenge.settings.source === pair.target;
 
   const play = async () => {
     if (next === 'play') {
@@ -195,7 +198,7 @@ export default function ChallengeScreen() {
               { source: settings.source, target: settings.target ?? pair.target },
               used
             );
-      const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: settings.source, target: settings.target ?? pair.target });
+      const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: settings.source, target: answerLanguageFor(settings, pair.target) });
       await createChallengeRound(challenge.id, nextN, questions, topic);
       router.push({ pathname: '/challenge/play', params: { id: challenge.id, n: String(nextN) } });
     } catch (error) {
@@ -281,6 +284,16 @@ export default function ChallengeScreen() {
                   : `${t.challenges.acceptNoTokens} ${tokenWait ? t.challenges.tokenNext(tokenWait.hours, tokenWait.minutes) : ''}`.trim()}
               </AppText>
             ) : null}
+            {ownLanguageWords ? (
+              <View style={styles.ownLanguage}>
+                <AppText variant="small" color="textMuted" style={styles.centered}>
+                  {t.challenges.ownLanguage(t.languages[pair.target], t.languages[answerLanguageFor(challenge.settings, pair.target)])}
+                </AppText>
+                <View style={styles.ownLanguageButton}>
+                  <Button label={t.challenges.changeLanguage} size="sm" tone="secondary" onPress={() => router.push('/languages')} />
+                </View>
+              </View>
+            ) : null}
           </Appear>
         ) : null}
 
@@ -314,6 +327,8 @@ export default function ChallengeScreen() {
 }
 
 const styles = StyleSheet.create({
+  ownLanguage: { gap: spacing.sm, marginTop: spacing.md },
+  ownLanguageButton: { flexDirection: 'row', justifyContent: 'center' },
   flex: { flex: 1 },
   resultLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   centered: { textAlign: 'center' },

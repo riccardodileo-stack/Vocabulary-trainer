@@ -362,6 +362,10 @@ export const it: Translations = {
     wordsDictionaries: 'Dizionari alternati',
     wordsBankHint: 'Parole della lista dell\'app: ognuno risponde nella sua lingua.',
     wordsDictionariesHint: (pair: string) => `Un round con le tue parole, uno con le sue (${pair}). Servono le stesse lingue.`,
+    ownLanguage: (words: string, answers: string) =>
+      `Le parole di questa sfida sono in ${words.toLowerCase()}, che ora è la tua lingua: risponderai in ${answers.toLowerCase()}.`,
+    changeLanguage: 'Cambia la tua lingua',
+    friendOwnLanguage: (nick: string, answers: string) => `È già la lingua di @${nick}: risponderà in ${answers.toLowerCase()}.`,
     differentLanguages: (nick: string) => `@${nick} sembra studiare altre lingue: le sue parole potrebbero non andare bene.`,
     quiz: 'Risposte',
     quizChoice: 'Scelta multipla',

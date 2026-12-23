@@ -359,6 +359,10 @@ export const en = {
     wordsDictionaries: 'Vocabularies in turn',
     wordsBankHint: 'Words from the app\'s list: each player answers in their own language.',
     wordsDictionariesHint: (pair: string) => `One round with your words, one with theirs (${pair}). You need the same languages.`,
+    ownLanguage: (words: string, answers: string) =>
+      `The words of this challenge are in ${words}, which is now your language: you will answer in ${answers}.`,
+    changeLanguage: 'Change your language',
+    friendOwnLanguage: (nick: string, answers: string) => `This is already @${nick}'s own language: they will answer in ${answers}.`,
     differentLanguages: (nick: string) => `@${nick} seems to study other languages: their words may not fit.`,
     quiz: 'Answers',
     quizChoice: 'Multiple choice',

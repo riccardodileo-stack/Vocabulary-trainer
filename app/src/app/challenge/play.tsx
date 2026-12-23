@@ -32,6 +32,7 @@ import { WORD_BANK } from '@/content/wordBank';
 import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
 import { accountProblem } from '@/domain/account';
 import {
+  answerLanguageFor,
   EXAMPLE_PENALTY_SECONDS,
   findOwnWord,
   formatRoundTime,
@@ -164,7 +165,7 @@ export default function ChallengeRoundScreen() {
   const questions = loaded?.questions ?? [];
   const question = questions[index];
   const done = loaded !== null && index >= questions.length;
-  const ownPair = loaded ? { source: loaded.settings.source, target: loaded.settings.words === 'dictionaries' ? loaded.settings.target ?? pair.target : pair.target } : pair;
+  const ownPair = loaded ? { source: loaded.settings.source, target: answerLanguageFor(loaded.settings, pair.target) } : pair;
 
   // All answered: send them (once)
   useEffect(() => {

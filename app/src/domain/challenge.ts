@@ -206,9 +206,11 @@ export function buildBankRound(
   bank: BankEntry[],
   settings: ChallengeSettings,
   topic: TopicId | null,
-  answerLanguage: LanguageCode,
+  native: LanguageCode,
   used: UsedWords = NO_USED_WORDS
 ): BankQuestion[] {
+  // Never the studied language itself: every word would be "the same in both", and the round empty
+  const answerLanguage = answerLanguageFor(settings, native);
   // Words written the same in the two languages are never asked (nothing to learn)
   const pair = { source: settings.source, target: answerLanguage };
   const learnable = (entries: BankEntry[]) => entries.filter((entry) => !isSameInBothLanguages(entry, pair));
