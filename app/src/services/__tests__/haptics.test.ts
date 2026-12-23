@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import * as Haptics from 'expo-haptics';
+import { Platform, Vibration } from 'react-native';
 
 import { haptic, resetHapticsForTests } from '../haptics';
 
-const settings = { hapticsEnabled: true };
+const settings = { hapticsEnabled: true, hapticsStrength: 'normal' };
 jest.mock('@/store/settingsStore', () => ({ useSettingsStore: { getState: () => settings } }));
 
 jest.mock('expo-haptics', () => ({
@@ -23,6 +24,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   resetHapticsForTests();
   settings.hapticsEnabled = true;
+  settings.hapticsStrength = 'normal';
 });
 
 afterEach(() => {
@@ -75,6 +77,38 @@ describe('haptic', () => {
     jest.advanceTimersByTime(200);
     haptic('tick');
     expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it('iOS: another strength is another tap', () => {
+    settings.hapticsStrength = 'strong';
+    haptic('right');
+    settings.hapticsStrength = 'light';
+    jest.advanceTimersByTime(1000);
+    haptic('right');
+    expect(impact.mock.calls).toEqual([['heavy'], ['light']]);
+  });
+
+  it('Android: at full power for longer, except when light; taps never touch each other', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const vibrate = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    const lengths = (strength: string, name: 'right' | 'landed' | 'week') => {
+      vibrate.mockClear();
+      resetHapticsForTests();
+      settings.hapticsStrength = strength;
+      haptic(name);
+      jest.runAllTimers();
+      return vibrate.mock.calls.map(([length]) => length);
+    };
+    expect(lengths('normal', 'right')).toEqual([60]);
+    expect(lengths('strong', 'right')).toEqual([100]);
+    expect(lengths('strong', 'landed')).toEqual([140]);
+    // The heavy tap of a flare has 90 ms before the next one
+    expect(lengths('strong', 'week')).toEqual([65, 75, 75, 100, 100, 140, 55, [0, 80, 70, 130]]);
+    expect(impact).not.toHaveBeenCalled();
+    expect(lengths('light', 'right')).toEqual([]);
+    expect(impact).toHaveBeenCalledWith('medium');
+    os.restore();
+    vibrate.mockRestore();
   });
 
   it('ignores a phone without vibration', async () => {

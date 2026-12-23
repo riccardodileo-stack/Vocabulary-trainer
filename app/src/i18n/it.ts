@@ -437,6 +437,9 @@ export const it: Translations = {
     exportHint: 'Crea un file con tutte le parole e i progressi, da conservare o portare su un altro telefono.',
     sounds: 'Suoni e vibrazione',
     soundsLabel: 'Suoni',
+    hapticsStrength: 'Intensità della vibrazione',
+    hapticsStrengthHint: 'Toccane una per sentirla.',
+    hapticsStrengths: { light: 'Leggera', normal: 'Normale', strong: 'Forte' },
     hapticsLabel: 'Vibrazione',
     soundsHint:
       'I suoni rispettano la modalità silenziosa del telefono. La vibrazione accompagna risposte, risultati di quiz e sfide, ruota delle sfide, medaglie e parole aggiunte.',

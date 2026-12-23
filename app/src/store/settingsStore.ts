@@ -20,6 +20,9 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type QuizCountChoice = '10' | '20' | '0' | 'custom';
 
+export const HAPTIC_STRENGTHS = ['light', 'normal', 'strong'] as const;
+export type HapticStrength = (typeof HAPTIC_STRENGTHS)[number];
+
 type SettingsState = {
   themePreference: ThemePreference;
   /** 'system' follows the phone language. */
@@ -36,6 +39,7 @@ type SettingsState = {
   soundsEnabled: boolean;
   /** Vibrations (services/haptics.ts): answers, ends of quizzes and challenges, wheel, refresh, medals. */
   hapticsEnabled: boolean;
+  hapticsStrength: HapticStrength;
   /** Daily local notification reminding to review. */
   reminderEnabled: boolean;
   /** Time of the reminder, minutes after midnight (e.g. 1080 = 18:00). */
@@ -70,6 +74,7 @@ type SettingsState = {
   setQuizCustomCount: (count: number) => void;
   setSoundsEnabled: (enabled: boolean) => void;
   setHapticsEnabled: (enabled: boolean) => void;
+  setHapticsStrength: (strength: HapticStrength) => void;
   setReminderEnabled: (enabled: boolean) => void;
   setReminderTime: (minutes: number) => void;
   setReminderOffered: () => void;
@@ -105,6 +110,7 @@ export const useSettingsStore = create<SettingsState>()(
       dailyTopics: [],
       soundsEnabled: true,
       hapticsEnabled: true,
+      hapticsStrength: 'normal',
       reminderEnabled: false,
       reminderTime: 18 * 60,
       reminderOffered: false,
@@ -130,6 +136,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       setSoundsEnabled: (soundsEnabled) => set({ soundsEnabled }),
       setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
+      setHapticsStrength: (hapticsStrength) => set({ hapticsStrength }),
       setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
       setReminderTime: (reminderTime) => set({ reminderTime }),
       setReminderOffered: () => set({ reminderOffered: true }),

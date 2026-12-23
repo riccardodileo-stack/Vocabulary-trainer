@@ -434,6 +434,9 @@ export const en = {
     exportHint: 'Creates a file with all your words and progress, to keep it safe or move it to another phone.',
     sounds: 'Sounds and vibration',
     soundsLabel: 'Sounds',
+    hapticsStrength: 'Vibration strength',
+    hapticsStrengthHint: 'Tap one to feel it.',
+    hapticsStrengths: { light: 'Light', normal: 'Normal', strong: 'Strong' },
     hapticsLabel: 'Vibration',
     soundsHint:
       'Sounds follow the silent switch of the phone. Vibration goes with answers, quiz and challenge results, the challenge wheel, medals and added words.',
