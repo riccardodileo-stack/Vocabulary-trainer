@@ -6,7 +6,7 @@
 
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-
+import { SymbolView } from '@/components/SymbolView';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -25,7 +25,7 @@ import type { ContentReport } from '@/hooks/useContentReport';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
 import { useActivityStore } from '@/store/activityStore';
-import { spacing } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 /** A wrong answer as listed: what was asked → the right answer, and what was given. */
 export type TrainingMistake = {
@@ -61,6 +61,7 @@ type Props = {
 
 export function TrainingResults({ total, incomplete, mistakes, onReviewMistakes, onAgain, wordsBefore, report, roundItems }: Props) {
   const t = useT();
+  const { colors } = useTheme();
   const correct = total - mistakes.length;
   const outcome = trainingOutcome(correct, total);
   const trainedToday = useActivityStore((state) => state.days.includes(dayKey()));
@@ -104,8 +105,19 @@ export function TrainingResults({ total, incomplete, mistakes, onReviewMistakes,
 
         <Section title={t.quiz.mistakes}>
           {mistakes.length === 0 ? (
-            <Card>
-              <AppText>{t.quiz.perfect}</AppText>
+            <Card style={[styles.perfectRow, { borderColor: colors.gold }]}>
+              <View style={[styles.perfectBadge, { backgroundColor: colors.goldSoft }]}>
+                <SymbolView
+                  name={{ ios: 'star.fill', android: 'star', web: 'star' }}
+                  size={22}
+                  tintColor={colors.gold}
+                  accessible={false}
+                />
+              </View>
+              <View style={styles.perfectText}>
+                <AppText variant="bodyBold">{t.quiz.perfect}</AppText>
+                <AppText variant="small" color="textMuted">{t.quiz.perfectDetail}</AppText>
+              </View>
             </Card>
           ) : (
             mistakes.map((mistake) => (
@@ -138,6 +150,21 @@ export function TrainingResults({ total, incomplete, mistakes, onReviewMistakes,
 }
 
 const styles = StyleSheet.create({
+  perfectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  perfectBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  perfectText: {
+    flex: 1,
+  },
   fullWidth: {
     alignSelf: 'stretch',
   },

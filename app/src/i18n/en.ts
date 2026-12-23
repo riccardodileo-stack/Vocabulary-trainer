@@ -89,7 +89,7 @@ export const en = {
     sortMistakes: 'Mistakes',
     errorsCount: (count: number) => (count === 1 ? '1 mistake' : `${count} mistakes`),
     mistakenWords: (count: number) => (count === 1 ? '1 word got wrong' : `${count} words got wrong`),
-    noMistakes: 'No mistakes so far 🎉 The words you get wrong in quizzes will show up here.',
+    noMistakes: 'No mistakes so far. The words you get wrong in quizzes will show up here.',
     mastery: (box: number, max: number) => `Learned ${box} of ${max}`,
   },
   wordStats: {
@@ -292,7 +292,8 @@ export const en = {
     score: (correct: number, total: number) => `${correct} correct out of ${total}`,
     mistakes: 'Mistakes',
     yourAnswer: 'Your answer:',
-    perfect: 'No mistakes. Perfect quiz 🎉',
+    perfect: 'Perfect quiz',
+    perfectDetail: 'No mistakes',
     retryMistakes: 'Go over the mistakes',
     reviewTitle: "Let's go over the mistakes",
     reviewHint: 'Only to remember them: the result stays the same.',

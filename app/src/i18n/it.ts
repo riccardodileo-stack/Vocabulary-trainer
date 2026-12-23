@@ -91,7 +91,7 @@ export const it: Translations = {
     sortMistakes: 'Errori',
     errorsCount: (count: number) => (count === 1 ? '1 errore' : `${count} errori`),
     mistakenWords: (count: number) => (count === 1 ? '1 parola sbagliata' : `${count} parole sbagliate`),
-    noMistakes: 'Nessun errore finora 🎉 Le parole che sbagli nei quiz compariranno qui.',
+    noMistakes: 'Nessun errore finora. Le parole che sbagli nei quiz compariranno qui.',
     mastery: (box: number, max: number) => `Imparata ${box} su ${max}`,
   },
   wordStats: {
@@ -295,7 +295,8 @@ export const it: Translations = {
     score: (correct: number, total: number) => `${correct} giuste su ${total}`,
     mistakes: 'Errori',
     yourAnswer: 'La tua risposta:',
-    perfect: 'Nessun errore. Quiz perfetto 🎉',
+    perfect: 'Quiz perfetto',
+    perfectDetail: 'Nessun errore',
     retryMistakes: 'Rivedi gli errori',
     reviewTitle: 'Rivediamo gli errori',
     reviewHint: 'Solo per ricordarli: il risultato non cambia.',
