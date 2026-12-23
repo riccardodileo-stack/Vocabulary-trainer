@@ -10,6 +10,8 @@ type FilterButtonProps = {
   onPress: () => void;
   accessibilityLabel: string;
   compact?: boolean;
+  /** Compact, but takes the room left in its row. */
+  wide?: boolean;
 };
 
 /** Three bars getting shorter: the usual "filter" symbol, drawn so it follows the theme. */
@@ -29,7 +31,8 @@ export function FilterButton({
   active,
   onPress,
   accessibilityLabel,
-  compact = false,
+  wide = false,
+  compact = wide,
 }: FilterButtonProps) {
   const { colors } = useTheme();
   const on = active > 0;
@@ -43,6 +46,7 @@ export function FilterButton({
       style={({ pressed }) => [
         styles.button,
         compact && styles.buttonCompact,
+        wide && styles.buttonWide,
         {
           backgroundColor: on ? colors.primarySoft : colors.cardMuted,
           borderColor: on ? colors.primary : colors.border,
@@ -81,6 +85,11 @@ const styles = StyleSheet.create({
     minHeight: touchTarget - spacing.sm,
     borderRadius: radius.sm + 1,
     flexShrink: 0,
+  },
+  buttonWide: {
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: touchTarget - spacing.xs,
   },
   compactLabel: {
     fontWeight: fontWeight.bold,

@@ -1,73 +1,45 @@
-// Word list of the active language pair, with search and sorting.
-// "Mistakes" is also a filter: it shows only the words answered wrong at least once,
-// the most mistaken first, each with how many times.
+// Word list of the active language pair: search, two sections (all the words, or the mistakes: got wrong
+// and not learned yet, each with how many times) and, for each, its order and filters, chosen in a
+// sheet (word-order.tsx, word-filters.tsx). What is shown is decided in domain/wordBrowse.ts.
 
 import { Stack, router } from 'expo-router';
 import { SymbolView } from '@/components/SymbolView';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { FilterButton } from '@/components/FilterButton';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LanguagePairChip } from '@/components/LanguagePairChip';
-import { Pill } from '@/components/Pill';
+import { CountPill } from '@/components/CountPill';
 import { MasteryMeter } from '@/components/MasteryMeter';
 import { ListScreen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { SortButton } from '@/components/SortButton';
 import { SpeakButton } from '@/components/SpeakButton';
 import { TextField } from '@/components/TextField';
 import { TourTarget } from '@/components/tour/TourTarget';
-import { compareWordsOldestFirst, QUIZ_BLOCK_SIZE } from '@/domain/quiz';
+import { QUIZ_BLOCK_SIZE } from '@/domain/quiz';
 import { MASTERED_BOX, reviewBox } from '@/domain/review';
-import { normalizeText, removeAccents } from '@/domain/text';
 import type { Word } from '@/domain/word';
+import { activeFilters, browseWords, isGrouped, isMistake, knowledgeGroup, type BrowseSection } from '@/domain/wordBrowse';
 import { useT } from '@/i18n';
+import { useBrowseStore } from '@/store/browseStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
+import { useSectionSwap } from '@/hooks/useSectionSwap';
 
-type SortOrder = 'alphabetical' | 'recent' | 'mistakes';
+const SECTIONS: readonly BrowseSection[] = ['all', 'mistakes'];
 
-// Sorting compares plain strings prepared once per word: Intl.Collator goes through the phone's
-// own functions at every comparison, and with hundreds of words the switch was late
-const sortKeys = new WeakMap<Word, string>();
+const CLEAR = { ios: 'xmark', android: 'close', web: 'close' } as const;
 
-function sortKey(word: Word): string {
-  let key = sortKeys.get(word);
-  if (key === undefined) {
-    key = removeAccents(normalizeText(word.term));
-    sortKeys.set(word, key);
-  }
-  return key;
-}
-
-function compareTerms(a: Word, b: Word): number {
-  const first = sortKey(a);
-  const second = sortKey(b);
-  return first < second ? -1 : first > second ? 1 : 0;
-}
-
-const COMPARE: Record<SortOrder, (a: Word, b: Word) => number> = {
-  alphabetical: compareTerms,
-  recent: compareWordsOldestFirst,
-  mistakes: (a, b) => b.stats.wrong - a.stats.wrong || compareTerms(a, b),
-};
-
-/** Words answered wrong at least once (the only ones shown in "Mistakes"). */
-function hasMistakes(word: Word): boolean {
-  return word.stats.wrong > 0;
-}
-
-function matchesSearch(word: Word, query: string): boolean {
-  return (
-    normalizeText(word.term).includes(query) ||
-    word.meanings.some((meaning) => normalizeText(meaning.text).includes(query)) ||
-    word.tags.some((tag) => normalizeText(tag).includes(query))
-  );
-}
+/** Words asked by "Practise these": the first of the list, as it is sorted. */
+const PRACTICE_COUNT = 20;
 
 function openNewWord() {
   router.push('/words/new');
@@ -156,33 +128,38 @@ export default function WordsScreen() {
   const pair = useActivePair();
   const words = useWordsOfPair(pair);
   const [search, setSearch] = useState('');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('alphabetical');
+  const [section, setSection] = useState<BrowseSection>('all');
+  const { shown, style: swapStyle } = useSectionSwap(SECTIONS, section);
+  const orders = useBrowseStore((state) => state.orders);
+  const filters = useBrowseStore((state) => state.filters);
 
-  // Deferred: the tapped control updates at once, the list follows right after
-  const deferredSearch = useDeferredValue(search);
-  const deferredSortOrder = useDeferredValue(sortOrder);
+  // Deferred, all together: the tapped control updates at once, the list follows right after and is
+  // drawn only once
+  const wanted = useMemo(
+    () => ({ section: shown, order: orders[shown], filters: filters[shown], search }),
+    [shown, orders, filters, search]
+  );
+  const view = useDeferredValue(wanted);
+  const visibleWords = useMemo(() => browseWords(words, view), [words, view]);
 
-  const visibleWords = useMemo(() => {
-    const query = normalizeText(deferredSearch);
-    const sortedWords = words
-      .filter((word) => deferredSortOrder !== 'mistakes' || hasMistakes(word))
-      .filter((word) => !query || matchesSearch(word, query))
-      .sort(COMPARE[deferredSortOrder]);
+  const mistakesCount = useMemo(() => words.filter(isMistake).length, [words]);
+  const total = view.section === 'mistakes' ? mistakesCount : words.length;
+  const filtersOn = activeFilters(filters[section]);
+  const narrowed = activeFilters(view.filters) > 0 || Boolean(view.search.trim());
 
-    return deferredSortOrder === 'recent' ? sortedWords.reverse() : sortedWords;
-  }, [words, deferredSearch, deferredSortOrder]);
+  const showErrors = view.section === 'mistakes';
+  const grouped = isGrouped(view.order);
+  // The blocks of 50 of Train, by date
+  const showDividers = view.section === 'all' && (view.order === 'recent' || view.order === 'oldest') && !narrowed;
+  const startsBlock = (index: number) => (view.order === 'recent' ? visibleWords.length - index : index) % QUIZ_BLOCK_SIZE === 0;
+  const startsGroup = (index: number) =>
+    index === 0 || (grouped && knowledgeGroup(visibleWords[index]) !== knowledgeGroup(visibleWords[index - 1]));
 
-  const showingMistakes = sortOrder === 'mistakes';
-  // The rows follow the deferred order: with the other one they were all drawn twice at a switch
-  const showErrors = deferredSortOrder === 'mistakes';
-  const showDividers = deferredSortOrder === 'recent' && !deferredSearch.trim();
-  const mistakenCount = words.filter(hasMistakes).length;
-
-  const sortOptions: { value: SortOrder; label: string }[] = [
-    { value: 'alphabetical', label: t.words.sortAlphabetical },
-    { value: 'recent', label: t.words.sortRecent },
-    { value: 'mistakes', label: t.words.sortMistakes },
-  ];
+  const practise = () =>
+    router.push({
+      pathname: '/quiz',
+      params: { mode: 'all', count: '0', ids: visibleWords.slice(0, PRACTICE_COUNT).map((word) => word.id).join(',') },
+    });
 
   // An element (not a component), so the search field keeps focus while typing
   const header = (
@@ -190,9 +167,10 @@ export default function WordsScreen() {
       <TourTarget id="words.tools" style={styles.tools}>
       <View style={styles.toolbar}>
         <LanguagePairChip pair={pair} onPress={() => router.push('/languages')} />
-        <Pill
-          label={showingMistakes ? t.words.mistakenWords(mistakenCount) : t.common.words(words.length)}
-          tone={showingMistakes ? 'warning' : 'primary'}
+        <CountPill
+          of={view.section}
+          label={narrowed ? t.words.shown(visibleWords.length, total) : showErrors ? t.words.errorsCount(total) : t.common.words(total)}
+          tone={showErrors ? 'warning' : 'primary'}
         />
       </View>
 
@@ -212,9 +190,57 @@ export default function WordsScreen() {
             autoCorrect={false}
             clearButtonMode="while-editing"
           />
-          <SegmentedControl options={sortOptions} value={sortOrder} onChange={setSortOrder} />
+          <SegmentedControl
+            options={[
+              { value: 'all', label: t.words.sectionAll },
+              { value: 'mistakes', label: mistakesCount > 0 ? `${t.words.sectionMistakes} · ${mistakesCount}` : t.words.sectionMistakes },
+            ]}
+            value={section}
+            onChange={setSection}
+          />
+          {total > 0 ? (
+            <View style={styles.sorting}>
+              <SortButton
+                title={t.words.order}
+                value={t.words.orders[orders[section]]}
+                onPress={() => router.push({ pathname: '/word-order', params: { section } })}
+              />
+              <View style={styles.filters}>
+                <FilterButton
+                  wide
+                  label={t.filters.button}
+                  active={filtersOn}
+                  onPress={() => router.push({ pathname: '/word-filters', params: { section } })}
+                  accessibilityLabel={t.filters.buttonAccessibility(filtersOn)}
+                />
+                {filtersOn > 0 ? (
+                  <Pressable
+                    onPress={() => useBrowseStore.getState().clearFilters(section)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.words.clearFilters}
+                    hitSlop={spacing.sm}
+                    style={({ pressed }) => pressed && { opacity: 0.7 }}>
+                    <SymbolView name={CLEAR} size={iconSize.md} tintColor={colors.primaryStrong} accessible={false} />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+          {showErrors && visibleWords.length > 0 ? (
+            <Animated.View style={[styles.practise, swapStyle]}>
+              <Button
+                label={t.words.practise(Math.min(visibleWords.length, PRACTICE_COUNT), visibleWords.length > PRACTICE_COUNT)}
+                size="sm"
+                onPress={practise}
+              />
+            </Animated.View>
+          ) : null}
           {visibleWords.length === 0 ? (
-            <AppText color="textMuted">{showingMistakes && mistakenCount === 0 ? t.words.noMistakes : t.words.noResults}</AppText>
+            <Animated.View style={swapStyle}>
+              <AppText color="textMuted" style={styles.nothing}>
+                {total === 0 ? t.words.noMistakes : t.words.noResults}
+              </AppText>
+            </Animated.View>
           ) : null}
         </>
       )}
@@ -246,15 +272,20 @@ export default function WordsScreen() {
           const row = (
             <WordRow
               word={item}
-              first={index === 0}
-              last={index === visibleWords.length - 1}
+              first={startsGroup(index)}
+              last={index === visibleWords.length - 1 || startsGroup(index + 1)}
               errorsLabel={showErrors ? t.words.errorsCount(item.stats.wrong) : undefined}
               masteryLabel={t.words.mastery(reviewBox(item), MASTERED_BOX)}
             />
           );
           return (
-            <>
-              {showDividers && index > 0 && (visibleWords.length - index) % QUIZ_BLOCK_SIZE === 0 ? (
+            <Animated.View style={swapStyle}>
+              {grouped && startsGroup(index) ? (
+                <AppText variant="small" color="textMuted" accessibilityRole="header" style={[styles.group, index > 0 && styles.nextGroup]}>
+                  {t.words.group(knowledgeGroup(item), MASTERED_BOX)}
+                </AppText>
+              ) : null}
+              {showDividers && index > 0 && startsBlock(index) ? (
                 <View style={[styles.slice, styles.divider, { backgroundColor: colors.card, borderColor: colors.border }]} accessible={false}>
                   {[0, 1, 2, 3, 4].map((dash) => (
                     <View key={dash} style={[styles.dash, { backgroundColor: colors.textMuted }]} />
@@ -262,7 +293,7 @@ export default function WordsScreen() {
                 </View>
               ) : null}
               {index === 0 ? <TourTarget id="words.first">{row}</TourTarget> : row}
-            </>
+            </Animated.View>
           );
         }}
       />
@@ -323,12 +354,18 @@ const styles = StyleSheet.create({
   },
 
   tools: {
-    gap: spacing.lg,
+    gap: spacing.md,
   },
   header: {
     gap: spacing.lg,
     marginBottom: spacing.lg,
   },
+  sorting: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  filters: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  practise: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xs },
+  nothing: { textAlign: 'center', paddingVertical: spacing.lg },
+  group: { paddingBottom: spacing.sm, paddingHorizontal: spacing.xs },
+  nextGroup: { paddingTop: spacing.lg },
   toolbar: {
     gap: spacing.sm,
     flexDirection: 'row',
