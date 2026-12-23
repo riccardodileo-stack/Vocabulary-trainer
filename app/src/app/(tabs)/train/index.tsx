@@ -26,7 +26,6 @@ import { QUIZ_COUNTS, QUIZ_CUSTOM_MAX, QUIZ_CUSTOM_MIN, QUIZ_MODES, quizPool, ty
 import { reviewBox } from '@/domain/review';
 import { CHOICE_MAX_BOX } from '@/domain/word';
 import { useT } from '@/i18n';
-import { tabHeader } from '@/navigation/androidHeader';
 import { useActivePair, useSettingsStore, type QuizCountChoice } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { radius, spacing, touchTarget, useTheme } from '@/theme';
@@ -84,7 +83,7 @@ export default function TrainScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ ...tabHeader, title: t.train.title }} />
+      <Stack.Screen options={{ title: t.train.title }} />
 
       <Screen tab="/train" trackViewport>
         <TourTarget id="train.setup" style={styles.tourGroup}>

@@ -38,7 +38,6 @@ import { contentItemOfWord } from '@/domain/contentReport';
 import { closeTraining, TrainingResults } from '@/components/TrainingResults';
 import { useContentReport } from '@/hooks/useContentReport';
 import { useT } from '@/i18n';
-import { titleOptions } from '@/navigation/titleOptions';
 import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
@@ -244,7 +243,7 @@ export default function ChoiceScreen() {
   if (finished || !question) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(t.quiz.resultTitle), headerRight: () => null }} />
+        <Stack.Screen options={{ title: t.quiz.resultTitle, headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
           mistakes={mistakes.map(({ question: wrong, given }) => ({
@@ -275,7 +274,7 @@ export default function ChoiceScreen() {
     <>
       <Stack.Screen
         options={{
-          ...titleOptions(t.quiz.progress(index + 1, count)),
+          title: t.quiz.progress(index + 1, count),
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
       />

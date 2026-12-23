@@ -16,6 +16,7 @@ export const SYMBOL_GLYPHS = {
   check: 0xe5ca,
   check_circle: 0xe86c,
   checklist: 0xe6b1,
+  chevron_left: 0xe5cb,
   chevron_right: 0xe5cc,
   close: 0xe5cd,
   confirmation_number: 0xe638,

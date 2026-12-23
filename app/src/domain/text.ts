@@ -45,6 +45,8 @@ export function displayCase(text: string, letterCase: LetterCase, language?: Lan
 
 /** "perché" -> "perche": used only to forgive missing accents, never to store text. */
 export function removeAccents(text: string): string {
+  // Most words have none, and on Android `normalize` is a slow call out of JavaScript
+  if (!/[^\u0000-\u007f]/.test(text)) return text;
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 

@@ -2,7 +2,7 @@
 
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -12,6 +12,7 @@ import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { useT } from '@/i18n';
+import { showDialog } from '@/services/dialog';
 import { ensureNotificationPermission, formatTime } from '@/services/reminders';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTheme } from '@/theme';
@@ -55,7 +56,7 @@ export default function NotificationsSettingsScreen() {
     if (granted) {
       settings.setReminderEnabled(true);
     } else {
-      Alert.alert(t.settings.notificationsDenied);
+      showDialog(t.settings.notificationsDenied);
     }
   };
 

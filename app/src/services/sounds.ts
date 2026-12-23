@@ -43,7 +43,8 @@ const IOS = Platform.OS === 'ios';
 export type SoundName = keyof typeof SOURCES;
 
 /** The sounds of the answers come one after the other: a second player for the ones that overlap. */
-const PLAYERS: Partial<Record<SoundName, number>> = { correct: 2, wrong: 2 };
+// Not on Android, where each player is expensive and starts again at once
+const PLAYERS: Partial<Record<SoundName, number>> = Platform.OS === 'android' ? {} : { correct: 2, wrong: 2 };
 
 type Voice = {
   player: AudioPlayer;
@@ -91,6 +92,37 @@ function voicesFor(name: SoundName): Voice[] {
   return list;
 }
 
+/** Android: pause before the first player and between one and the next. */
+const LOAD_PAUSE_MS = 350;
+let loading = false;
+
+/**
+ * iOS makes all the players at once. On Android making one takes a while, and all of them together
+ * stopped an old phone just as the quiz opened: one at a time, the sounds of the answers first (the
+ * order of SOURCES). One that is needed before its turn is made on the spot.
+ */
+function loadPlayers() {
+  const names = Object.keys(SOURCES) as SoundName[];
+  if (Platform.OS !== 'android') {
+    names.forEach(voicesFor);
+    return;
+  }
+  if (loading) return;
+  loading = true;
+  const next = () => {
+    const name = names.find((candidate) => !voices[candidate]);
+    if (!name) return;
+    try {
+      voicesFor(name);
+      setTimeout(next, LOAD_PAUSE_MS);
+    } catch (error) {
+      loading = false;
+      console.warn('Sound preload error:', error);
+    }
+  };
+  setTimeout(next, LOAD_PAUSE_MS);
+}
+
 /**
  * Loads the sounds and switches the audio session on, so the first sound isn't late.
  * Call it when a screen that plays sounds opens, and releaseSounds() when it closes.
@@ -104,7 +136,7 @@ export function preloadSounds() {
       );
     }
     if (IOS) setIsAudioActiveAsync(true).catch(() => {});
-    (Object.keys(SOURCES) as SoundName[]).forEach(voicesFor);
+    loadPlayers();
   } catch (error) {
     console.warn('Sound preload error:', error);
   }

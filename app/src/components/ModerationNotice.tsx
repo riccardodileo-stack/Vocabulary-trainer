@@ -3,9 +3,10 @@
 // dismissed on the server too, so it doesn't come back.
 
 import { useEffect } from 'react';
-import { Alert } from 'react-native';
+
 
 import { useT } from '@/i18n';
+import { showDialog } from '@/services/dialog';
 import { dismissNotice } from '@/services/safety';
 import { useAccountStore } from '@/store/accountStore';
 
@@ -19,7 +20,7 @@ export function ModerationNotice() {
       return;
     }
     useAccountStore.getState().setNotice(null);
-    Alert.alert(t.safety.photoRemovedTitle, t.safety.photoRemovedMessage, [
+    showDialog(t.safety.photoRemovedTitle, t.safety.photoRemovedMessage, [
       { text: t.safety.understood, onPress: () => dismissNotice().catch(() => undefined) },
     ]);
   }, [notice, ready, t]);

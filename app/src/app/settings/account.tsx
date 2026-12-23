@@ -1,6 +1,6 @@
 // The account, in the settings: leaving it on this phone, or deleting it for good.
 
-import { Alert } from 'react-native';
+
 
 import { Button } from '@/components/Button';
 import { ListGroup, ListRow } from '@/components/ListGroup';
@@ -9,6 +9,7 @@ import { Section } from '@/components/Section';
 import { accountProblem } from '@/domain/account';
 import { useT } from '@/i18n';
 import { deleteAccount, signOut } from '@/services/account';
+import { showDialog } from '@/services/dialog';
 import { useProfileStore } from '@/store/profileStore';
 
 export default function AccountSettingsScreen() {
@@ -18,13 +19,13 @@ export default function AccountSettingsScreen() {
   const nickname = useProfileStore((state) => state.nickname);
 
   const confirm = (title: string, message: string, action: string, run: () => Promise<void>) =>
-    Alert.alert(title, message, [
+    showDialog(title, message, [
       { text: t.common.cancel, style: 'cancel' },
       {
         text: action,
         style: 'destructive',
         onPress: () => {
-          run().catch((error) => Alert.alert(t.account.problems[accountProblem(error)]));
+          run().catch((error) => showDialog(t.account.problems[accountProblem(error)]));
         },
       },
     ]);

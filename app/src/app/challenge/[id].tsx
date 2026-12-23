@@ -5,7 +5,7 @@
 
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
@@ -15,6 +15,7 @@ import { Confetti } from '@/components/Confetti';
 import { OutcomeCard } from '@/components/OutcomeCard';
 import { celebrates, challengeOutcome, outcomeHaptic, outcomeSound } from '@/domain/outcome';
 import { firstCelebration } from '@/services/celebrations';
+import { showDialog } from '@/services/dialog';
 import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
 import { ChallengeSymbol, PlayerAvatar, settingsSummary, statusLine } from '@/components/ChallengeParts';
@@ -40,7 +41,6 @@ import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useT } from '@/i18n';
-import { titleOptions } from '@/navigation/titleOptions';
 import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
 import { withExamples } from '@/services/challengeExamples';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
@@ -153,7 +153,7 @@ export default function ChallengeScreen() {
   if (!challenge) {
     return (
       <>
-        <Stack.Screen options={{ ...titleOptions(t.challenges.title), headerLargeTitle: false }} />
+        <Stack.Screen options={{ title: t.challenges.title, headerLargeTitle: false }} />
         <Screen>
           {problem ? <AppText color="danger">{problem}</AppText> : <ActivityIndicator color={colors.primary} />}
         </Screen>
@@ -198,7 +198,7 @@ export default function ChallengeScreen() {
       await createChallengeRound(challenge.id, nextN, questions, topic);
       router.push({ pathname: '/challenge/play', params: { id: challenge.id, n: String(nextN) } });
     } catch (error) {
-      Alert.alert(t.account.problems[accountProblem(error)]);
+      showDialog(t.account.problems[accountProblem(error)]);
       load();
     } finally {
       setBusy(false);
@@ -207,7 +207,7 @@ export default function ChallengeScreen() {
 
   const leave = () => {
     const title = !answered ? (challenge.challenger ? t.challenges.cancelTitle : t.challenges.declineTitle) : t.challenges.giveUpTitle;
-    Alert.alert(title, !answered ? undefined : t.challenges.giveUpMessage, [
+    showDialog(title, !answered ? undefined : t.challenges.giveUpMessage, [
       { text: t.common.cancel, style: 'cancel' },
       {
         text: !answered ? (challenge.challenger ? t.challenges.cancel : t.challenges.decline) : t.challenges.giveUp,
@@ -218,7 +218,7 @@ export default function ChallengeScreen() {
             refreshChallenges();
             load();
           } catch (error) {
-            Alert.alert(t.account.problems[accountProblem(error)]);
+            showDialog(t.account.problems[accountProblem(error)]);
           }
         },
       },
@@ -232,7 +232,7 @@ export default function ChallengeScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ ...titleOptions(t.challenges.versus(challenge.opponent.nickname)), headerLargeTitle: false }} />
+      <Stack.Screen options={{ title: t.challenges.versus(challenge.opponent.nickname), headerLargeTitle: false }} />
 
       <Screen refreshControl={refreshControl}>
         {ended ? <OutcomeCard outcome={outcome} title={summaryLine} /> : null}

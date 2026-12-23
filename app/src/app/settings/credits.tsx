@@ -46,7 +46,7 @@ export default function CreditsScreen() {
 
       <Section title={t.legal.artTitle}>
         <Card style={styles.list}>
-          {[t.legal.avatars, t.legal.mascot, t.legal.sounds, t.legal.icons, t.legal.fonts].map((text, index) => (
+          {[t.legal.avatars, t.legal.mascot, t.legal.sounds, t.legal.icons, t.legal.fonts, t.legal.flags].map((text, index) => (
             <AppText key={text} style={[styles.item, index > 0 && divider]}>
               {text}
             </AppText>

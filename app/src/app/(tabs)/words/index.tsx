@@ -24,7 +24,6 @@ import { MASTERED_BOX, reviewBox } from '@/domain/review';
 import { normalizeText, removeAccents } from '@/domain/text';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
-import { tabHeader } from '@/navigation/androidHeader';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
@@ -226,7 +225,6 @@ export default function WordsScreen() {
     <>
       <Stack.Screen
         options={{
-          ...tabHeader,
           title: t.words.title,
           headerRight: () => <HeaderButton label="+" onPress={openNewWord} accessibilityLabel={t.words.add} />,
         }}

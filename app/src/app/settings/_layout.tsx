@@ -5,13 +5,13 @@ import { Stack, router } from 'expo-router';
 
 import { HeaderButton } from '@/components/HeaderButton';
 import { useT } from '@/i18n';
-import { pageHeader } from '@/navigation/androidHeader';
+import { headerOptions } from '@/navigation/AndroidHeader';
 
 export default function SettingsLayout() {
   const t = useT();
 
   return (
-    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...pageHeader }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...headerOptions }}>
       <Stack.Screen
         name="index"
         options={{

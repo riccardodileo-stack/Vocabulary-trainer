@@ -8,7 +8,7 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
@@ -28,6 +28,7 @@ import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useBlockUser } from '@/hooks/useBlockUser';
 import { useT } from '@/i18n';
 import { photoUrl, removeFriend } from '@/services/account';
+import { showDialog } from '@/services/dialog';
 import { fetchFriendProfile } from '@/services/profileStats';
 import { iconSize, spacing, useTheme } from '@/theme';
 
@@ -76,7 +77,7 @@ export default function FriendProfileSheet() {
   const block = useBlockUser();
 
   const confirmRemove = useCallback(() => {
-    Alert.alert(t.friends.removeConfirm(nickname), undefined, [
+    showDialog(t.friends.removeConfirm(nickname), undefined, [
       { text: t.common.cancel, style: 'cancel' },
       {
         text: t.friends.remove,
@@ -87,7 +88,7 @@ export default function FriendProfileSheet() {
             refreshFriendCounts();
             router.back();
           } catch (error) {
-            Alert.alert(t.account.problems[accountProblem(error)]);
+            showDialog(t.account.problems[accountProblem(error)]);
           }
         },
       },

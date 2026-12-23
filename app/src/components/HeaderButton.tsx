@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
-import { iconSize, touchTarget } from '@/theme';
+import { iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
 
@@ -15,6 +15,7 @@ type HeaderButtonProps = {
 /** Text button for the sides of a navigation header ("+", "Done", "End", ...). */
 export function HeaderButton({ label, onPress, accessibilityLabel }: HeaderButtonProps) {
   const isSymbol = label.length === 1;
+  const { colors } = useTheme();
 
   return (
     <Pressable
@@ -22,7 +23,12 @@ export function HeaderButton({ label, onPress, accessibilityLabel }: HeaderButto
       hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        styles.button,
+        // iOS puts it in a glass capsule by itself
+        Platform.OS === 'android' && [styles.capsule, isSymbol && styles.round, { backgroundColor: colors.card, borderColor: colors.border }],
+        pressed && styles.pressed,
+      ]}>
       <AppText fixed variant="bodyBold" color="primary" style={isSymbol && styles.symbol}>
         {label}
       </AppText>
@@ -36,6 +42,17 @@ const styles = StyleSheet.create({
     minHeight: touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  capsule: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  round: {
+    width: 40,
+    minWidth: 40,
+    paddingHorizontal: 0,
   },
   symbol: {
     fontSize: iconSize.lg + 2,

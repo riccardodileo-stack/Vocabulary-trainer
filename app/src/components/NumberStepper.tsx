@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { fontSize, fontWeight, radius, spacing, touchTarget, useTextScale, useTheme } from '@/theme';
+import { fontSize, fontWeight, radius, spacing, touchTarget, useTextScale, useTheme, withAppFont } from '@/theme';
 
 import { AppText } from './AppText';
 
@@ -81,7 +81,7 @@ export function NumberStepper({
         returnKeyType="done"
         selectTextOnFocus
         accessibilityLabel={accessibilityLabel}
-        style={[styles.input, { color: colors.text, fontSize: fontSize.title * scale }]}
+        style={withAppFont([styles.input, { color: colors.text, fontSize: fontSize.title * scale }])}
       />
       {stepButton(1, increaseLabel, '+')}
     </View>

@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { FlatList, Platform, ScrollView, StyleSheet, TextInput, View, type FlatListProps, type ScrollViewProps } from 'react-native';
 
+import { useRoute } from 'expo-router';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useKeyboardSpace } from '@/hooks/useKeyboardSpace';
+import { setHeaderScrolled } from '@/navigation/AndroidHeader';
 import { TabBarSpace } from '@/navigation/tabBarSpace';
 import { useTabSwipe, type TabRoute } from '@/navigation/tabSwipe';
 import { useOnboardingStore } from '@/store/onboardingStore';
@@ -29,6 +31,20 @@ function useAndroidInsets(noHeader = false) {
     bottom: tabBar || (ANDROID ? insets.bottom : 0),
   };
 }
+
+/** Android: tells the header when the page leaves the top (one message, not one per movement). */
+function useHeaderScroll() {
+  const { key } = useRoute();
+  const past = useRef(false);
+  return (y: number) => {
+    const now = y > HEADER_CHANGES_AT;
+    if (now === past.current) return;
+    past.current = now;
+    setHeaderScrolled(key, now);
+  };
+}
+
+const HEADER_CHANGES_AT = 14;
 
 /** The scroll view of the screen (the guided tour scrolls to the element it highlights). */
 export const ScreenScroll = createContext<RefObject<ComponentRef<typeof ScrollView> | null> | null>(null);
@@ -122,6 +138,8 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const { space: keyboard, onPageLayout } = useKeyboardSpace(!sheet, insets.bottom);
 
+  const tellHeader = useHeaderScroll();
+
   // Android: with the keyboard open the page is shorter; the field being written is brought into view
   const offset = useRef(0);
   const reveal = () => {
@@ -178,6 +196,7 @@ export function Screen({
       scrollEventThrottle={scrollEventThrottle ?? (ANDROID ? 32 : trackViewport ? 64 : undefined)}
       onScroll={ANDROID || trackViewport ? (event) => {
         offset.current = event.nativeEvent.contentOffset.y;
+        if (ANDROID) tellHeader(offset.current);
         onScroll?.(event);
         if (trackViewport) notifyViewport();
       } : onScroll}
@@ -231,6 +250,7 @@ export function ListScreen<T>({
   const { colors } = useTheme();
   const swipeHandlers = useTabSwipe(tab);
   const space = useAndroidInsets();
+  const tellHeader = useHeaderScroll();
   const listRef = useRef<FlatList<T>>(null);
   const topInset = useRef<number | null>(null);
   const tourActive = useOnboardingStore((state) => state.tourActive);
@@ -261,8 +281,12 @@ export function ListScreen<T>({
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
         ItemSeparatorComponent={Separator}
-        initialNumToRender={15}
-        windowSize={7}
+        // Android: fewer rows at a time, the oldest phones draw them slowly
+        initialNumToRender={ANDROID ? 9 : 15}
+        maxToRenderPerBatch={ANDROID ? 6 : 10}
+        windowSize={ANDROID ? 5 : 7}
+        onScroll={ANDROID ? (event) => tellHeader(event.nativeEvent.contentOffset.y) : undefined}
+        scrollEventThrottle={ANDROID ? 32 : undefined}
         style={[{ backgroundColor: colors.background }, style]}
         contentContainerStyle={[styles.listContent, contentContainerStyle, space.bottom > 0 && { paddingBottom: space.bottom + spacing.lg }]}
         {...rest}

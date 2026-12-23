@@ -1,6 +1,8 @@
 import { Platform, Text, type TextProps, type TextStyle } from 'react-native';
 
-import { fontSize, fontWeight, MAX_TEXT_GROWTH, useTextScale, useTheme, type ThemeColors } from '@/theme';
+import { fontSize, fontWeight, MAX_TEXT_GROWTH, useTheme, withAppFont, type ThemeColors } from '@/theme';
+
+import { withFlags } from './flags';
 
 type Variant = 'display' | 'hero' | 'title' | 'large' | 'body' | 'bodyBold' | 'small' | 'caption';
 
@@ -28,18 +30,19 @@ const MAX_GROWTH: Record<Variant, number> = {
 };
 
 /** Text with the app typography and theme colors. Use it instead of <Text>. */
-export function AppText({ variant = 'body', color = 'text', fixed = false, adjustsFontSizeToFit, style, ...rest }: AppTextProps) {
-  const { colors } = useTheme();
-  const scale = useTextScale();
+export function AppText({ variant = 'body', color = 'text', fixed = false, adjustsFontSizeToFit, style, children, ...rest }: AppTextProps) {
+  const { colors, textScale } = useTheme();
+  const look = withAppFont([scaled(VARIANTS[variant], textScale), { color: colors[color] }, style]);
   return (
     <Text
       // On Android a text that shrinks to fit can disappear when it changes (React Native bug)
       adjustsFontSizeToFit={Platform.OS === 'ios' && adjustsFontSizeToFit}
       allowFontScaling={!fixed && !adjustsFontSizeToFit}
       maxFontSizeMultiplier={MAX_GROWTH[variant]}
-      style={[scaled(VARIANTS[variant], scale), { color: colors[color] }, style]}
-      {...rest}
-    />
+      style={look}
+      {...rest}>
+      {withFlags(children, look.fontSize ?? fontSize.body)}
+    </Text>
   );
 }
 

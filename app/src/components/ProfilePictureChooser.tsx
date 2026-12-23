@@ -2,9 +2,10 @@
 // Used when creating the profile (welcome screens). The photo is a file on the phone until the
 // profile is saved, then it's uploaded to the server.
 
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
+import { showDialog } from '@/services/dialog';
 import { deleteProfilePhoto, pickProfilePhoto } from '@/services/profilePhoto';
 import { spacing } from '@/theme';
 
@@ -34,7 +35,7 @@ export function ProfilePictureChooser({ avatar, photo, onAvatar, onPhoto }: Prof
       }
     } catch (error) {
       console.error('Photo error:', error);
-      Alert.alert(t.editProfile.photoError);
+      showDialog(t.editProfile.photoError);
     }
   };
 

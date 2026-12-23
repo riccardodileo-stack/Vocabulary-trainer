@@ -2,12 +2,13 @@
 // stay. After the code, the account is tied to the email and can be opened on another phone.
 
 import { Stack, router } from 'expo-router';
-import { Alert } from 'react-native';
+
 
 import { AppText } from '@/components/AppText';
 import { EmailCodeForm } from '@/components/EmailCodeForm';
 import { Screen } from '@/components/Screen';
 import { useT } from '@/i18n';
+import { showDialog } from '@/services/dialog';
 
 export default function RegisterScreen() {
   const t = useT();
@@ -20,7 +21,7 @@ export default function RegisterScreen() {
         <EmailCodeForm
           mode="link"
           onVerified={() => {
-            Alert.alert(t.profile.registeredDone);
+            showDialog(t.profile.registeredDone);
             router.back();
           }}
         />

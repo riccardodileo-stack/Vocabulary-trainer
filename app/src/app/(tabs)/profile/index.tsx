@@ -23,7 +23,6 @@ import { LANGUAGES } from '@/domain/languages';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useAchievements } from '@/hooks/useAchievements';
 import { useT, useUiLanguage } from '@/i18n';
-import { tabHeader } from '@/navigation/androidHeader';
 import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
@@ -81,11 +80,10 @@ export default function ProfileScreen() {
     <>
       <Stack.Screen
         options={{
-          ...tabHeader,
           title,
           headerRight: () => (
             <TourTarget id="profile.settings">
-              <IconButton icon="settings" onPress={openSettings} accessibilityLabel={t.settings.title} />
+              <IconButton tone="header" icon="settings" onPress={openSettings} accessibilityLabel={t.settings.title} />
             </TourTarget>
           ),
         }}

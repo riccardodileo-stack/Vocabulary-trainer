@@ -6,7 +6,7 @@
 
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
@@ -22,6 +22,7 @@ import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useBlockUser } from '@/hooks/useBlockUser';
 import { useT } from '@/i18n';
 import { fetchFriends, removeFriend, respondFriendRequest } from '@/services/account';
+import { showDialog } from '@/services/dialog';
 import { useProfileStore } from '@/store/profileStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { radius, spacing, useTheme } from '@/theme';
@@ -69,7 +70,7 @@ export default function FriendsSheet() {
     try {
       await action();
     } catch (error) {
-      Alert.alert(t.account.problems[accountProblem(error)]);
+      showDialog(t.account.problems[accountProblem(error)]);
     }
     load();
     refreshFriendCounts();
@@ -117,7 +118,7 @@ export default function FriendsSheet() {
                     size="sm"
                     onPress={() =>
                       // Declining also offers to block or report (strangers can find you by nick)
-                      Alert.alert(t.safety.requestOptions(entry.nickname), undefined, [
+                      showDialog(t.safety.requestOptions(entry.nickname), undefined, [
                         { text: t.safety.decline, onPress: act(() => respondFriendRequest(entry.id, false)) },
                         { text: t.safety.declineBlock, style: 'destructive', onPress: () => block(entry.id, entry.nickname, load) },
                         {

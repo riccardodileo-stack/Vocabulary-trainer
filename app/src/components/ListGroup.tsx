@@ -2,10 +2,11 @@
 // a switch or a chevron. Used by the settings and the profile.
 
 import { Children, isValidElement, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 
+import { AppSwitch } from './AppSwitch';
 import { AppText } from './AppText';
 
 export function ListGroup({ children }: { children: ReactNode }) {
@@ -67,14 +68,7 @@ export function ListRow({ icon, label, hint, value, onPress, toggle }: ListRowPr
         </AppText>
       ) : null}
       {toggle ? (
-        <Switch
-          value={toggle.value}
-          onValueChange={toggle.onChange}
-          trackColor={{ true: colors.primary, false: colors.track }}
-          // Android would color it with the accent of the phone
-          thumbColor={Platform.OS === 'android' ? '#ffffff' : undefined}
-          accessibilityLabel={label}
-        />
+        <AppSwitch value={toggle.value} onValueChange={toggle.onChange} accessibilityLabel={label} />
       ) : null}
       {onPress && !toggle ? (
         <AppText color="textMuted" accessible={false}>

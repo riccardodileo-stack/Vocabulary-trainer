@@ -1,9 +1,12 @@
-import { Image } from 'expo-image';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { LIGHT_GRAPHICS } from '@/services/lightGraphics';
+
 import type { Pose, SceneEvent } from './collegamento';
+import { GorichecoPicture } from './GorichecoPicture';
 import Superficie from './Superficie';
+import { useLater } from './useLater';
 import { useGorichecoStage } from './useGorichecoStage';
 
 const poses = {
@@ -22,7 +25,8 @@ export function GorichecoPose({ scene, style }: {
 }) {
   const { active, onLayout, reducedMotion, ref } = useGorichecoStage();
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(LIGHT_GRAPHICS);
+  const started = useLater();
 
   const onSceneEvent = useCallback(async (event: SceneEvent) => {
     if (event === 'ready') setReady(true);
@@ -30,10 +34,10 @@ export function GorichecoPose({ scene, style }: {
   }, []);
 
   useEffect(() => {
-    if (!active || ready || failed) return;
+    if (!active || !started || ready || failed) return;
     const timeout = setTimeout(() => setFailed(true), __DEV__ ? 10000 : 5000);
     return () => clearTimeout(timeout);
-  }, [active, failed, ready]);
+  }, [active, failed, ready, started]);
 
   return (
     <View
@@ -47,13 +51,9 @@ export function GorichecoPose({ scene, style }: {
     >
       {/* On a slow Android the page takes seconds: meanwhile the picture, not an empty space */}
       {failed || (Platform.OS === 'android' && !ready) ? (
-        <Image
-          source={require('./goricheco-statico.png')}
-          contentFit="contain"
-          style={StyleSheet.absoluteFill}
-        />
+        <GorichecoPicture scene={scene} />
       ) : null}
-      {failed ? null : (
+      {failed || !started ? null : (
         // Until it says it is ready the page can be an error of the system: it stays hidden
         <View style={[StyleSheet.absoluteFill, Platform.OS === 'android' && !ready && styles.waiting]}>
           <Superficie

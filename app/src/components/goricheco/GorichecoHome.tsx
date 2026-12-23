@@ -1,14 +1,16 @@
-import { Image } from 'expo-image';
 import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { LIGHT_GRAPHICS } from '@/services/lightGraphics';
 import { radius, spacing } from '@/theme';
 
 import type { Mode, SceneEvent } from './collegamento';
+import { GorichecoPicture } from './GorichecoPicture';
 import { claimHomeIntro, wasHomeIntroClaimed } from './sessione';
 import Superficie from './Superficie';
+import { useLater } from './useLater';
 import { useGorichecoStage } from './useGorichecoStage';
 
 type Props = {
@@ -31,7 +33,8 @@ export function GorichecoHome({
   const navigation = useNavigation();
   const { active, onLayout, reducedMotion, ref } = useGorichecoStage();
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(LIGHT_GRAPHICS);
+  const started = useLater();
   const [mode, setMode] = useState<Mode>(() => wasHomeIntroClaimed() ? 'idle' : 'hold');
   const [showGreeting, setShowGreeting] = useState(() => wasHomeIntroClaimed());
   const [opacity] = useState(() => new Animated.Value(wasHomeIntroClaimed() ? 1 : 0));
@@ -72,7 +75,7 @@ export function GorichecoHome({
   }, [failed, mode, ready, reducedMotion, showStage]);
 
   useEffect(() => {
-    if (!showStage || failed || reducedMotion === true) return;
+    if (!showStage || !started || failed || reducedMotion === true) return;
 
     const waitingForRenderer = !ready || reducedMotion === null;
     const duringIntro = mode === 'intro' && !showGreeting;
@@ -87,7 +90,7 @@ export function GorichecoHome({
     }, limit);
 
     return () => clearTimeout(timer);
-  }, [failed, mode, ready, reducedMotion, showGreeting, showStage]);
+  }, [failed, mode, ready, reducedMotion, showGreeting, showStage, started]);
 
   const onSceneEvent = useCallback(async (event: SceneEvent) => {
     if (event === 'ready') setReady(true);
@@ -148,20 +151,14 @@ export function GorichecoHome({
         importantForAccessibility="no-hide-descendants"
         style={[styles.stage, compact && styles.stageCompact]}
       >
-        {!failed && (
+        {!failed && started && (
           // Until it says it is ready the page can be empty or an error: only the picture is seen
           <View style={[StyleSheet.absoluteFill, Platform.OS === 'android' && !ready && styles.waiting]}>
             <Superficie state={state} onSceneEvent={onSceneEvent} dom={surfaceOptions} />
           </View>
         )}
         {(failed || !ready) && (
-          <Image
-            source={require('./goricheco-statico.png')}
-            accessible={false}
-            contentFit="contain"
-            contentPosition="center"
-            style={StyleSheet.absoluteFill}
-          />
+          <GorichecoPicture scene="home" />
         )}
       </View>
 

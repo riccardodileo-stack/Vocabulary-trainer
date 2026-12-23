@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react';
 import type { Stack } from 'expo-router';
 
-import { pageHeader } from './androidHeader';
+import { headerOptions } from './AndroidHeader';
 
 type StackScreenOptions = NonNullable<ComponentProps<typeof Stack>['screenOptions']>;
 
@@ -13,5 +13,5 @@ export const tabStackOptions: StackScreenOptions = {
   headerLargeTitleShadowVisible: false,
   // Back button: just the arrow
   headerBackButtonDisplayMode: 'minimal',
-  ...pageHeader,
+  ...headerOptions,
 };
