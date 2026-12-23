@@ -6,7 +6,7 @@ import { router, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-
+import { GorichecoPicture } from '@/components/goricheco/GorichecoPicture';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { useT } from '@/i18n';
@@ -34,6 +34,9 @@ export function ErrorScreen({ error, retry }: ErrorBoundaryProps) {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <View style={styles.mascot}>
+        <GorichecoPicture scene="sconfitta-assoluta" />
+      </View>
       <AppText variant="title" style={styles.centered} accessibilityRole="header">
         {t.errorScreen.title}
       </AppText>
@@ -52,4 +55,5 @@ const styles = StyleSheet.create({
   page: { flex: 1, justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
   centered: { textAlign: 'center' },
   buttons: { gap: spacing.sm, marginTop: spacing.lg },
+  mascot: { width: 112, height: 96, alignSelf: 'center' },
 });

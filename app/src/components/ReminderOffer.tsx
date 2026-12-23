@@ -24,7 +24,7 @@ import { ensureNotificationPermission, formatTime } from '@/services/reminders';
 import { useCelebrationStore } from '@/store/celebrationStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { radius, spacing, useTheme } from '@/theme';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { SymbolView } from './SymbolView';
@@ -81,9 +81,13 @@ function OfferWindow({ onClose }: { onClose: () => void }) {
   return (
     <View style={styles.backdrop} accessibilityViewIsModal>
       <Animated.View entering={windowEntrance} style={[styles.window, { backgroundColor: colors.card, borderColor: `${colors.primary}88` }]}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Bell key={step === 'done' ? 'done' : 'ask'} done={step === 'done'} />
-        </View>
+        {step === 'ask' ? (
+          <GorichecoPose scene="serie-a-rischio" />
+        ) : (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Bell key={step === 'done' ? 'done' : 'ask'} done={step === 'done'} />
+          </View>
+        )}
         <Animated.View key={step} entering={FadeIn.duration(220)} style={styles.texts}>
           <AppText variant="title" accessibilityRole="header" style={styles.centered}>
             {title}

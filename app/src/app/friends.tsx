@@ -7,7 +7,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -176,9 +176,12 @@ export default function FriendsSheet() {
         <Card style={styles.list}>
           {loading ? <ActivityIndicator color={colors.primary} style={styles.empty} /> : null}
           {!loading && !loadError && lists.friends.length === 0 ? (
-            <AppText color="textMuted" style={styles.empty}>
-              {t.friends.none}
-            </AppText>
+            <>
+              <GorichecoPose scene="cerca" />
+              <AppText color="textMuted" style={styles.empty}>
+                {t.friends.none}
+              </AppText>
+            </>
           ) : null}
           {lists.friends.map((entry) => (
             <FriendRow key={entry.id} entry={entry} onPress={() => openProfile(entry)} />

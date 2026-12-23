@@ -1,12 +1,13 @@
-import type { Action, Pose, SceneEvent, SceneState } from './collegamento';
+import type { SceneEvent, SceneState } from './collegamento';
 
 export type GorichecoRenderer = {
-  configure(state: Partial<SceneState>): void;
-  section(pose: Pose): void;
-  perform(action: Action): void;
+  configure(state: SceneState): void;
   dispose(): void;
 };
 
 export function createGorichecoEngine(): {
-  mount(host: HTMLDivElement, options?: { onEvent?: (event: SceneEvent) => void }): GorichecoRenderer;
+  mount(
+    host: HTMLDivElement,
+    options?: { onEvent?: (event: SceneEvent) => void },
+  ): GorichecoRenderer;
 };

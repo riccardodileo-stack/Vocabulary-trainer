@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SymbolView } from '@/components/SymbolView';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Pill } from '@/components/Pill';
@@ -98,6 +98,9 @@ export default function StreakSheet() {
             </AppText>
           </View>
         </View>
+        {streak > 0 && !trainedToday && saves === 0 ? (
+          <GorichecoPose scene="serie-a-rischio" />
+        ) : null}
         <AppText color="textMuted" style={styles.centered}>
           {message}
         </AppText>

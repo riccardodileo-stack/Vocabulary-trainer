@@ -20,7 +20,7 @@ import { Section } from '@/components/Section';
 import { TrainingGains } from '@/components/TrainingGains';
 import type { ContentItem } from '@/domain/contentReport';
 import { dayKey } from '@/domain/dates';
-import { celebrates, trainingOutcome } from '@/domain/outcome';
+import { celebrates, trainingOutcome, trainingPose } from '@/domain/outcome';
 import type { ContentReport } from '@/hooks/useContentReport';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
@@ -68,8 +68,11 @@ export function TrainingResults({ total, incomplete, mistakes, onReviewMistakes,
 
   return (
     <>
-      <Screen>
-        <OutcomeCard outcome={outcome} title={t.outcome[outcome as 'perfect' | 'great' | 'ok' | 'review']}>
+      <Screen trackViewport>
+        <OutcomeCard
+          outcome={outcome}
+          scene={trainingPose(correct, total)}
+          title={t.outcome[outcome as 'perfect' | 'great' | 'ok' | 'review']}>
           <AppText variant="display">
             {correct} / {total}
           </AppText>

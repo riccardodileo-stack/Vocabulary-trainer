@@ -147,7 +147,7 @@ export function DailyWordsCard() {
                 </AppText>
               ) : null}
             </View>
-            <GorichecoPose scene="daily" style={styles.studyMascot} />
+            <GorichecoPose scene="studio" style={styles.studyMascot} />
           </View>
           <View>
             {daily.items.map((item) => (

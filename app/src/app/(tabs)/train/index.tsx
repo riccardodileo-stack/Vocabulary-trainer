@@ -138,7 +138,10 @@ export default function TrainScreen() {
                 })}
               </View>
             </View>
-            <GorichecoPose scene="training" style={styles.mascot} />
+            <GorichecoPose
+              scene={(showingBlocks ? words.length : availableCount) === 0 ? 'cerca' : 'studio'}
+              style={styles.mascot}
+            />
           </View>
           {/* Under the three choices: the filters and, when some are on, what they keep */}
         </Section>

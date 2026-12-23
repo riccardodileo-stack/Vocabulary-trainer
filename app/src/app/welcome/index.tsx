@@ -24,7 +24,7 @@ export default function WelcomeScreen() {
   return (
     <Screen trackViewport noHeader contentContainerStyle={styles.container}>
       <View style={styles.hero}>
-        <GorichecoPose scene="welcome" style={styles.mascot} />
+        <GorichecoPose scene="saluto" style={styles.mascot} />
         <AppText variant="hero" accessibilityRole="header" style={styles.centered}>
           {t.welcome.title}
         </AppText>

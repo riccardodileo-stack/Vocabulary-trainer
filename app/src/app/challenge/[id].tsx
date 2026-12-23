@@ -6,7 +6,7 @@
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -154,7 +154,8 @@ export default function ChallengeScreen() {
     return (
       <>
         <Stack.Screen options={{ title: t.challenges.title, headerLargeTitle: false }} />
-        <Screen>
+        <Screen trackViewport>
+          <GorichecoPose scene={problem ? 'sconfitta-assoluta' : 'aspetta'} />
           {problem ? <AppText color="danger">{problem}</AppText> : <ActivityIndicator color={colors.primary} />}
         </Screen>
       </>
@@ -234,7 +235,7 @@ export default function ChallengeScreen() {
     <>
       <Stack.Screen options={{ title: t.challenges.versus(challenge.opponent.nickname), headerLargeTitle: false }} />
 
-      <Screen refreshControl={refreshControl}>
+      <Screen trackViewport refreshControl={refreshControl}>
         {ended ? <OutcomeCard outcome={outcome} title={summaryLine} /> : null}
         <Card style={styles.scoreCard}>
           <View style={styles.player}>
@@ -259,6 +260,9 @@ export default function ChallengeScreen() {
           </View>
         </Card>
 
+        {!ended && challenge.status === 'active' && !challenge.myTurn ? (
+          <GorichecoPose scene="aspetta" />
+        ) : null}
         {ended ? null : (
           <AppText variant="bodyBold" color={challenge.myTurn ? 'primaryStrong' : 'textMuted'} style={styles.centered}>
             {summaryLine}

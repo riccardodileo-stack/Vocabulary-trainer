@@ -27,7 +27,7 @@ import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { useCelebrationStore, type WonMedal } from '@/store/celebrationStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Confetti } from './Confetti';
@@ -98,16 +98,27 @@ function MedalWindow({ medal, onClose }: { medal: WonMedal; onClose: () => void 
         <AppText variant="bodyBold" color="textMuted">
           {t.medalWon.title}
         </AppText>
-        <View style={styles.stage}>
-          <Animated.View style={[styles.light, { backgroundColor: tint }, light]} />
-          <Animated.View style={emblem}>
-            <MedalEmblem id={medal.id} tier={medal.tier} size={EMBLEM_SIZE} />
-          </Animated.View>
-          {SPARKLES.map((sparkle, index) => (
-            <Animated.View key={index} entering={FadeIn.delay(500 + index * 160).duration(300)} style={[styles.sparkle, sparkle]}>
-              <SymbolView name={MEDAL_MARKS.sparkle} size={iconSize.md} tintColor={tint} accessible={false} />
+        <View style={styles.heroRow}>
+          <GorichecoPose scene="vittoria-assoluta" style={styles.panda} />
+          <View style={styles.stage}>
+            <Animated.View style={[styles.light, { backgroundColor: tint }, light]} />
+            <Animated.View style={emblem}>
+              <MedalEmblem id={medal.id} tier={medal.tier} size={EMBLEM_SIZE} />
             </Animated.View>
-          ))}
+            {SPARKLES.map((sparkle, index) => (
+              <Animated.View
+                key={index}
+                entering={FadeIn.delay(500 + index * 160).duration(300)}
+                style={[styles.sparkle, sparkle]}>
+                <SymbolView
+                  name={MEDAL_MARKS.sparkle}
+                  size={iconSize.md}
+                  tintColor={tint}
+                  accessible={false}
+                />
+              </Animated.View>
+            ))}
+          </View>
         </View>
         <AppText variant="hero" style={styles.center} accessibilityRole="header">
           {title}
@@ -158,10 +169,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg + spacing.xs,
     borderWidth: 2,
   },
-  stage: { width: EMBLEM_SIZE + 64, height: EMBLEM_SIZE + 40, alignItems: 'center', justifyContent: 'center' },
+  stage: { width: EMBLEM_SIZE + 64, height: EMBLEM_SIZE + 40, alignItems: 'center', justifyContent: 'center', flexShrink: 1 },
   light: { position: 'absolute', width: EMBLEM_SIZE + 34, height: EMBLEM_SIZE + 34, borderRadius: radius.pill },
   sparkle: { position: 'absolute' },
   center: { textAlign: 'center' },
   tier: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill },
   actions: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.sm },
+    heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    gap: spacing.xs,
+  },
+  panda: { width: 84, height: 84 },
 });

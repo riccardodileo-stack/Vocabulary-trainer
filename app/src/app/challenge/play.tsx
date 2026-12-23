@@ -11,7 +11,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -307,7 +307,8 @@ export default function ChallengeRoundScreen() {
     return (
       <>
         <Stack.Screen options={{ title, headerLargeTitle: false }} />
-        <Screen>
+        <Screen trackViewport>
+          <GorichecoPose scene="sconfitta-assoluta" />
           <AppText color="danger">{problem}</AppText>
           <Button label={t.challenges.backToChallenge} tone="secondary" onPress={() => router.back()} />
         </Screen>
@@ -328,7 +329,8 @@ export default function ChallengeRoundScreen() {
     return (
       <>
         <Stack.Screen options={{ title, headerLargeTitle: false }} />
-        <Screen>
+        <Screen trackViewport>
+          <GorichecoPose scene="aspetta" />
           <ActivityIndicator color={colors.primary} />
           <AppText color="textMuted" style={styles.centered}>
             {done ? t.challenges.sending : t.challenges.loadingRound}

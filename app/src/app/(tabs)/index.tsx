@@ -18,6 +18,7 @@ import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { barHeight, iconSize, radius, spacing, touchTarget, useNarrowLayout, useTheme, tileNumberSize } from '@/theme';
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 
 const SYMBOLS = {
   words: { ios: 'book.fill', android: 'menu_book', web: 'menu_book' },
@@ -181,6 +182,9 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        {words.length > 0 && review.left === 0 && !tourActive ? (
+          <GorichecoPose scene="dorme" />
+        ) : null}
         {review.target > 0 ? (
           <View style={styles.goal}>
             <View style={[styles.goalTrack, { backgroundColor: colors.homeReviewFill }]}>

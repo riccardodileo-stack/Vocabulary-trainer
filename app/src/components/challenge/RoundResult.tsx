@@ -47,7 +47,7 @@ export function RoundResult({ result, questions, answers, source, canAdd, isAdde
 
   return (
     <>
-      <Screen>
+      <Screen trackViewport>
         <OutcomeCard
           outcome={outcome}
           title={winner === 'me' ? t.challenges.roundWon : winner === 'them' ? t.challenges.roundLost : winner === null ? t.challenges.roundTie : undefined}>

@@ -5,7 +5,7 @@
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
@@ -99,7 +99,7 @@ export default function ChallengesScreen() {
     <>
       <Stack.Screen options={{ title: t.challenges.title }} />
 
-      <Screen tab="/challenges" refreshControl={refreshControl}>
+      <Screen tab="/challenges" trackViewport refreshControl={refreshControl}>
         <TourTarget id="challenges.rewards" style={styles.tourGroup}>
         <Card style={styles.recordCard}>
           <View
@@ -213,6 +213,7 @@ export default function ChallengesScreen() {
         {offline && list === null ? <AppText color="danger">{t.account.problems.offline}</AppText> : null}
         {list && list.length === 0 ? (
           <Card>
+            <GorichecoPose scene="cerca" />
             <AppText color="textMuted">{t.challenges.none}</AppText>
           </Card>
         ) : null}

@@ -106,5 +106,5 @@ export function useGorichecoStage() {
     };
   }, [canMeasure, viewport]);
 
-  return { ref, onLayout, active: canMeasure && inView, reducedMotion };
+  return { ref, onLayout, active: canMeasure && (!viewport || inView), reducedMotion };
 }

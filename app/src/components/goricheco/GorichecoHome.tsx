@@ -4,7 +4,7 @@ import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { LIGHT_GRAPHICS } from '@/services/lightGraphics';
-import { radius, spacing } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 import type { Mode, SceneEvent } from './collegamento';
 import { GorichecoPicture } from './GorichecoPicture';
@@ -31,6 +31,7 @@ export function GorichecoHome({
   visible = true,
 }: Props) {
   const navigation = useNavigation();
+  const { scheme } = useTheme();
   const { active, onLayout, reducedMotion, ref } = useGorichecoStage();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(LIGHT_GRAPHICS);
@@ -131,12 +132,12 @@ export function GorichecoHome({
   }), [onSceneEvent]);
 
   const state = useMemo(() => ({
+    scene: 'saluto' as const,
+    theme: scheme,
     mode,
     active: showStage && ready && !failed && reducedMotion === false,
     reducedMotion: reducedMotion !== false,
-    compact,
-    edgeInset: spacing.lg,
-  }), [compact, failed, mode, ready, reducedMotion, showStage]);
+  }), [failed, mode, ready, reducedMotion, scheme, showStage]);
 
   return (
     <View
@@ -158,7 +159,7 @@ export function GorichecoHome({
           </View>
         )}
         {(failed || !ready) && (
-          <GorichecoPicture scene="home" />
+          <GorichecoPicture scene="saluto" />
         )}
       </View>
 

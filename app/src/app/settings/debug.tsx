@@ -65,7 +65,7 @@ export default function DebugScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t.settings.debug }} />
-      <Screen>
+      <Screen trackViewport>
         <Section title={t.debug.windows}>
           <ListGroup>
             <ListRow label={t.debug.streak} onPress={() => overTheTabs(() => useCelebrationStore.getState().celebrateStreak())} />

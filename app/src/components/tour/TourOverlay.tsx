@@ -15,7 +15,7 @@
 //   only the bubble's words fade;
 // - while the tour is on, the 3D mascot of Home is paused (app/(tabs)/index.tsx).
 
-import { Image } from 'expo-image';
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -44,7 +44,6 @@ import { locateTarget, setTourOrigin, type TourRect } from './registry';
 const PAD = 8;
 /** How dark the rest is. */
 const DIM = 'rgba(0, 0, 0, 0.62)';
-const MASCOT = require('@/components/goricheco/goricheco-statico.png');
 /** How long the window and the bubble take to move to the next step. */
 const MOVE_MS = 320;
 const MOVE_EASING = Easing.out(Easing.cubic);
@@ -296,7 +295,7 @@ function Tour() {
             accessibilityLiveRegion="polite">
             <View style={styles.header}>
               <Animated.View style={mascotStyle}>
-                <Image source={MASCOT} style={styles.mascot} contentFit="contain" accessible={false} />
+                <GorichecoPose scene="saluto" style={styles.mascot} />
               </Animated.View>
               <Animated.View key={`title-${shown.id}`} entering={reduceMotion ? undefined : FadeIn.duration(200)} style={styles.texts}>
                 {/* The title has a line of its own: next to the button long words were cut */}

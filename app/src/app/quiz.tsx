@@ -15,7 +15,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AnswerCard } from '@/components/AnswerCard';
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';

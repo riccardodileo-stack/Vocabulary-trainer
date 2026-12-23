@@ -14,6 +14,18 @@ export function trainingOutcome(correct: number, total: number): Outcome {
   return 'review';
 }
 
+export function trainingPose(correct: number, total: number) {
+  if (total <= 0) return 'cosi-cosi';
+
+  const share = correct / total;
+
+  if (share >= 1) return 'vittoria-assoluta';
+  if (share >= 0.7) return 'vittoria';
+  if (share >= 0.5) return 'cosi-cosi';
+  if (share >= 0.2) return 'sconfitta';
+  return 'sconfitta-assoluta';
+}
+
 /** `undefined` = no result of the other yet; `null` = tie. */
 export function challengeOutcome(winner: 'me' | 'them' | null | undefined): Outcome {
   if (winner === undefined) return 'waiting';

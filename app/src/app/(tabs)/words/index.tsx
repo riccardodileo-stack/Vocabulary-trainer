@@ -6,7 +6,7 @@ import { Stack, router } from 'expo-router';
 import { SymbolView } from '@/components/SymbolView';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -198,6 +198,7 @@ export default function WordsScreen() {
 
       {words.length === 0 ? (
         <Card>
+          <GorichecoPose scene="cerca" />
           <AppText color="textMuted">{t.words.empty}</AppText>
           <Button label={t.words.add} onPress={openNewWord} />
         </Card>

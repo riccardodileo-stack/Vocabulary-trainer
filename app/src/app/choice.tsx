@@ -10,7 +10,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-
+import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { AnswerCard } from '@/components/AnswerCard';
 import { AppText } from '@/components/AppText';
 import { Icon } from '@/components/Icon';
@@ -223,8 +223,9 @@ export default function ChoiceScreen() {
     return (
       <>
         <Stack.Screen options={{ title }} />
-        <Screen>
+        <Screen trackViewport>
           <Card>
+            <GorichecoPose scene="cerca" />
             <AppText color="textMuted">
               {words.length === 0
                 ? t.train.noWords
