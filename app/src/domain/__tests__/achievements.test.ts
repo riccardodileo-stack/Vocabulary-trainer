@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { longestStreak } from '../activity';
 import { computeAchievements, estimateReachedAt, missingFor, reachedTiers, tierCounts, tierKey, tiersEarned } from '../achievements';
+import { MASTERED_BOX } from '../review';
+import { TOPIC_IDS } from '../topics';
 import { createWord } from '../word';
 import { makeWord } from './helpers';
 
@@ -91,5 +93,37 @@ describe('medal levels and dates', () => {
     expect(estimateReachedAt('streak', 3, { words: [], days })?.startsWith('2026-10-07')).toBe(true);
     expect(estimateReachedAt('streak', 7, { words: [], days })).toBeUndefined();
     expect(estimateReachedAt('answers', 50, { words: [], days })).toBeUndefined();
+  });
+});
+
+describe('Compagnia and Esploratore', () => {
+  it.each([
+    [4, null],
+    [5, 'bronze'],
+    [20, 'silver'],
+    [50, 'gold'],
+    [100, 'diamond'],
+  ])('assigns the correct Compagnia tier at %i friends', (friendsCount, tier) => {
+    const medals = byId(computeAchievements({ words: [], bestStreak: 0, perfectQuizzes: 0, friendsCount }));
+    expect(medals.company.tier).toBe(tier);
+  });
+
+  it('counts only categories with at least 50 learned words', () => {
+    const learned = Array.from({ length: 50 }, (_, index) => ({
+      ...makeWord(`learned${index}`, ['traduzione'], { streak: MASTERED_BOX }),
+      topics: index < 49 ? TOPIC_IDS.slice(0, 3) : TOPIC_IDS.slice(0, 2),
+    }));
+    const almostLearned = {
+      ...makeWord('almost', ['quasi'], { streak: MASTERED_BOX - 1 }),
+      topics: TOPIC_IDS.slice(2, 3),
+    };
+    const medals = byId(computeAchievements({
+      words: [...learned, almostLearned],
+      bestStreak: 0,
+      perfectQuizzes: 0,
+    }));
+
+    expect(medals.explorer.value).toBe(2);
+    expect(medals.explorer.tier).toBe('bronze');
   });
 });

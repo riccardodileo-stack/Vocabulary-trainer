@@ -7,6 +7,7 @@
 
 import { daysBetween } from './dates';
 import { isMastered } from './review';
+import { TOPIC_IDS, type TopicId } from './topics';
 import type { Word } from './word';
 
 export const MEDAL_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const;
@@ -21,9 +22,19 @@ export type AchievementStats = {
   perfectQuizzes: number;
   /** Challenges won against friends (from the server, see services/challenges.ts). */
   challengeWins?: number;
+  friendsCount?: number;
 };
 
-export type AchievementId = 'words' | 'learned' | 'streak' | 'answers' | 'perfect' | 'polyglot' | 'challenger';
+export type AchievementId =
+  | 'words'
+  | 'learned'
+  | 'streak'
+  | 'answers'
+  | 'perfect'
+  | 'polyglot'
+  | 'challenger'
+  | 'company'
+  | 'explorer';
 
 type AchievementRule = {
   id: AchievementId;
@@ -37,6 +48,23 @@ const correctAnswers = ({ words }: AchievementStats) => words.reduce((sum, word)
 const learnedWords = ({ words }: AchievementStats) => words.filter(isMastered).length;
 const studiedLanguages = ({ words }: AchievementStats) => new Set(words.map((word) => word.sourceLang)).size;
 
+const LEARNED_WORDS_PER_TOPIC = 50;
+
+function exploredTopics({ words }: AchievementStats): number {
+  const learnedByTopic = new Map<TopicId, number>();
+
+  for (const word of words) {
+    if (!isMastered(word)) continue;
+
+    for (const topic of word.topics) {
+      learnedByTopic.set(topic, (learnedByTopic.get(topic) ?? 0) + 1);
+    }
+  }
+
+  return TOPIC_IDS.filter(
+    (topic) => (learnedByTopic.get(topic) ?? 0) >= LEARNED_WORDS_PER_TOPIC
+  ).length;
+}
 /** In display order. Titles and goals are in i18n (`achievements.<id>`). */
 export const ACHIEVEMENT_RULES: AchievementRule[] = [
   { id: 'words', icon: '📚', targets: [20, 100, 500, 1000], value: ({ words }) => words.length },
@@ -46,6 +74,8 @@ export const ACHIEVEMENT_RULES: AchievementRule[] = [
   { id: 'perfect', icon: '🎉', targets: [1, 5, 20, 50], value: ({ perfectQuizzes }) => perfectQuizzes },
   { id: 'polyglot', icon: '🌍', targets: [2, 3, 4, 5], value: studiedLanguages },
   { id: 'challenger', icon: '⚔️', targets: [1, 5, 25, 100], value: ({ challengeWins }) => challengeWins ?? 0 },
+  { id: 'company', icon: '👥', targets: [5, 20, 50, 100], value: ({ friendsCount }) => friendsCount ?? 0 },
+  { id: 'explorer', icon: '🧭', targets: [2, 5, 8, 12], value: exploredTopics },
 ];
 
 export type Achievement = {

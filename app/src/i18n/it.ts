@@ -619,6 +619,8 @@ export const it: Translations = {
     perfect: { title: 'Quiz perfetti', goal: (n: number) => `${n} quiz perfetti (5+ domande)` },
     polyglot: { title: 'Poliglotta', goal: (n: number) => `Parole in ${n} lingue studiate` },
     challenger: { title: 'Sfidante', goal: (n: number) => (n === 1 ? 'Vinci una sfida' : `Vinci ${n} sfide`) },
+    company: { title: 'Compagnia', goal: (n: number) => `Avere ${n} amici` },
+    explorer: { title: 'Esploratore', goal: (n: number) => `Impara almeno 50 parole in ciascuna di ${n} categorie` },
   },
   friends: {
     privacyNoteOne: (nickname: string) => `Ora @${nickname} vede i tuoi progressi e il tuo dizionario, e può copiare le tue parole. Puoi cambiarlo da Impostazioni → Privacy.`,

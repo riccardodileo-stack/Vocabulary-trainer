@@ -29,6 +29,7 @@ export const SYMBOL_GLYPHS = {
   emoji_events: 0xea23,
   error: 0xe000,
   expand_more: 0xe5cf,
+  explore: 0xe87a,
   favorite: 0xe87d,
   flag: 0xe153,
   flight: 0xe539,

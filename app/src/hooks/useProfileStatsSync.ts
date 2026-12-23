@@ -12,6 +12,7 @@ import { onForeground } from '@/hooks/foreground';
 import { saveProfileStats } from '@/services/profileStats';
 import { useActivityStore } from '@/store/activityStore';
 import { useChallengeStore } from '@/store/challengeStore';
+import { useProfileStore } from '@/store/profileStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 
@@ -26,7 +27,9 @@ export async function syncProfileStats(): Promise<void> {
   const { bestStreak, perfectQuizzes } = useActivityStore.getState();
   const { shareStats, nativeLanguage } = useSettingsStore.getState();
   const challengeWins = useChallengeStore.getState().wins;
-  const stats = buildProfileStats(words, computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins }), nativeLanguage);
+  const { friendsCount } = useProfileStore.getState();
+  const achievements = computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins, friendsCount });
+  const stats = buildProfileStats(words, achievements, nativeLanguage);
   const key = JSON.stringify({ shareStats, stats: shareStats ? stats : null });
   if (key === lastSent) {
     return;
@@ -55,6 +58,7 @@ export function useProfileStatsSync(enabled: boolean) {
     const unsubscribers = [
       useWordStore.subscribe((state, previous) => state.words !== previous.words && later()),
       useChallengeStore.subscribe((state, previous) => state.wins !== previous.wins && later()),
+      useProfileStore.subscribe((state, previous) => state.friendsCount !== previous.friendsCount && later()),
       useActivityStore.subscribe(
         (state, previous) =>
           (state.bestStreak !== previous.bestStreak || state.perfectQuizzes !== previous.perfectQuizzes) && later()

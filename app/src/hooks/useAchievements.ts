@@ -7,6 +7,7 @@ import { useAchievementStore } from '@/store/achievementStore';
 import { useActivityStore } from '@/store/activityStore';
 import { useCelebrationStore, type WonMedal } from '@/store/celebrationStore';
 import { useChallengeStore } from '@/store/challengeStore';
+import { useProfileStore } from '@/store/profileStore';
 import { useWordStore } from '@/store/wordStore';
 
 export function useAchievements(): Achievement[] {
@@ -14,7 +15,8 @@ export function useAchievements(): Achievement[] {
   const bestStreak = useActivityStore((state) => state.bestStreak);
   const perfectQuizzes = useActivityStore((state) => state.perfectQuizzes);
   const challengeWins = useChallengeStore((state) => state.wins);
-  return computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins });
+  const friendsCount = useProfileStore((state) => state.friendsCount);
+  return computeAchievements({ words, bestStreak, perfectQuizzes, challengeWins, friendsCount });
 }
 
 /**

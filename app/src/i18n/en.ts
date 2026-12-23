@@ -617,6 +617,8 @@ export const en = {
     perfect: { title: 'Perfect quizzes', goal: (n: number) => `${n} perfect quizzes (5+ questions)` },
     polyglot: { title: 'Polyglot', goal: (n: number) => `Words in ${n} studied languages` },
     challenger: { title: 'Challenger', goal: (n: number) => (n === 1 ? 'Win a challenge' : `Win ${n} challenges`) },
+    company: { title: 'Companionship', goal: (n: number) => `Have ${n} friends` },
+    explorer: { title: 'Explorer', goal: (n: number) => `Learn at least 50 words in each of ${n} categories` },
   },
   friends: {
     privacyNoteOne: (nickname: string) => `@${nickname} can now see your progress and your dictionary, and copy your words. You can change this in Settings → Privacy.`,
