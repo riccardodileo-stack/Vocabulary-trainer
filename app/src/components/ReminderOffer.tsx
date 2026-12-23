@@ -8,7 +8,6 @@ import { Modal, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
-  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -29,6 +28,7 @@ import { radius, spacing, useTheme } from '@/theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { SymbolView } from './SymbolView';
+import { windowEntrance } from './windowEntrance';
 
 const BELL = { ios: 'bell.fill', android: 'notifications', web: 'notifications' } as const;
 const CHECK = { ios: 'checkmark', android: 'check', web: 'check' } as const;
@@ -80,7 +80,7 @@ function OfferWindow({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.backdrop} accessibilityViewIsModal>
-      <Animated.View entering={FadeInDown.springify().damping(16)} style={[styles.window, { backgroundColor: colors.card, borderColor: `${colors.primary}88` }]}>
+      <Animated.View entering={windowEntrance} style={[styles.window, { backgroundColor: colors.card, borderColor: `${colors.primary}88` }]}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Bell key={step === 'done' ? 'done' : 'ask'} done={step === 'done'} />
         </View>

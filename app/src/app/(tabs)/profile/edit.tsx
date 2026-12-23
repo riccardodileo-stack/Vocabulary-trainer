@@ -19,6 +19,7 @@ import { TextField } from '@/components/TextField';
 import { AVATAR_PRESETS } from '@/content/avatars';
 import { NicknameField, type NicknameStatus } from '@/components/NicknameField';
 import { accountProblem } from '@/domain/account';
+import { isNameClean } from '@/domain/nameFilter';
 import { useT } from '@/i18n';
 import { deleteOldPhotos, updateServerProfile, uploadProfilePhoto } from '@/services/account';
 import { showDialog } from '@/services/dialog';
@@ -38,6 +39,7 @@ export default function EditProfileScreen() {
 
   const [avatar, setAvatar] = useState<ProfileAvatar>(profile.avatar);
   const [name, setName] = useState(profile.name);
+  const nameClean = isNameClean(name);
   const [nickname, setNickname] = useState(profile.nickname);
   const [nicknameStatus, setNicknameStatus] = useState<NicknameStatus>('free');
   const [saving, setSaving] = useState(false);
@@ -149,6 +151,11 @@ export default function EditProfileScreen() {
             autoCorrect={false}
             textContentType="name"
           />
+          {nameClean ? null : (
+            <AppText variant="small" color="danger" accessibilityLiveRegion="polite">
+              {t.editProfile.nameNotAllowed}
+            </AppText>
+          )}
         </Section>
 
         <Section title={t.profile.nickname} hint={t.editProfile.nicknameHint}>
@@ -156,7 +163,7 @@ export default function EditProfileScreen() {
         </Section>
 
         {error ? <AppText color="danger">{error}</AppText> : null}
-        <Button label={t.common.save} onPress={save} disabled={saving || nicknameStatus !== 'free'} />
+        <Button label={t.common.save} onPress={save} disabled={saving || nicknameStatus !== 'free' || !nameClean} />
       </Screen>
     </>
   );

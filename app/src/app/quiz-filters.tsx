@@ -42,6 +42,7 @@ export default function QuizFiltersSheet() {
 
   return (
     <ScrollView
+      nestedScrollEnabled
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic">

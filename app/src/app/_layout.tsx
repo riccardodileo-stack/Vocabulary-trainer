@@ -22,6 +22,7 @@ import { useChallengeSync } from '@/hooks/useChallengeSync';
 import { useOnboardingCheck, useSectionTours, useTourAutoStart } from '@/hooks/useOnboarding';
 import { useProfileStatsSync } from '@/hooks/useProfileStatsSync';
 import { useProgressSync } from '@/hooks/useProgressSync';
+import { useVersionReport } from '@/hooks/useVersionReport';
 import { useReminderSync } from '@/hooks/useReminderSync';
 import { useServerTopicCheck } from '@/hooks/useServerTopicCheck';
 import { useStreakSync } from '@/hooks/useStreakSync';
@@ -100,6 +101,7 @@ export default function RootLayout() {
   useWordSync(hydrated && signedIn);
   // Streak, medals' dates and known words on the server: a new phone gets them back
   useProgressSync(hydrated && signedIn);
+  useVersionReport(hydrated && signedIn);
 
   // For the reports of errors: which screen, and send the ones left from the last time
   const route = useSegments().join('/');
@@ -140,8 +142,14 @@ export default function RootLayout() {
       {/* Back button: just the arrow (otherwise iOS writes the name of the previous route, e.g. "(tabs)") */}
       <Stack
         screenOptions={{ headerBackButtonDisplayMode: 'minimal', ...headerOptions }}
-        screenLayout={({ children, options }) =>
-          Platform.OS === 'android' && options.presentation === 'formSheet' ? <AndroidSheet>{children}</AndroidSheet> : children
+        screenLayout={({ children, options, navigation }) =>
+          Platform.OS === 'android' && options.presentation === 'formSheet' ? (
+            <AndroidSheet detents={options.sheetAllowedDetents} navigation={navigation}>
+              {children}
+            </AndroidSheet>
+          ) : (
+            children
+          )
         }>
         <Stack.Protected guard={!setupDone}>
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />

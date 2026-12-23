@@ -14,6 +14,7 @@ export default function DailyGoalSheet() {
   const { colors } = useTheme();
   return (
     <ScrollView
+      nestedScrollEnabled
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic">

@@ -612,7 +612,8 @@ export const it: Translations = {
     removePhoto: 'Rimuovi foto',
     photoError: 'Impossibile caricare la foto.',
     namePlaceholder: 'es. Stefano',
-    nameHint: 'Compare nel tuo profilo e ai tuoi amici.',
+    nameHint: 'Lo vedi solo tu, nel saluto e nel profilo. Gli amici vedono il nick.',
+    nameNotAllowed: '✗ Questo nome non è permesso: scegline un altro',
     nicknamePlaceholder: 'stefano',
     nicknameHint: 'Il tuo nome unico: gli amici potranno cercarti con questo. Lettere, numeri, _ e . (da 3 a 20).',
     nicknameErrors: {

@@ -140,6 +140,7 @@ export default function FriendWordsSheet() {
 
   return (
     <FlatList
+      nestedScrollEnabled
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic"

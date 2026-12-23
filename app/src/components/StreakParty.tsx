@@ -6,7 +6,7 @@
 // Modest phones (services/lightGraphics.ts) get the same things with fewer pieces.
 
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -71,14 +71,22 @@ function TwoToneFlame({ size, color, heart }: { size: number; color: string; hea
   );
 }
 
+/**
+ * [left, top, width, height, corner] in parts of the flame: together they fill the whole hollow of the
+ * symbol and stay under its outline. On iOS the flame is already full, but for the small one inside.
+ */
+const HEART = [[0.25, 0.36, 0.5, 0.52, 0.2], ...(Platform.OS === 'ios' ? [] : [[0.29, 0.31, 0.2, 0.2, 0.08], [0.375, 0.25, 0.08, 0.2, 0.02]])];
+
 function Heart({ size, color }: { size: number; color: string }) {
   return (
-    <View
-      style={[
-        styles.heart,
-        { left: size * 0.25, top: size * 0.36, width: size * 0.5, height: size * 0.52, borderRadius: size * 0.25, borderTopLeftRadius: size * 0.1, backgroundColor: color },
-      ]}
-    />
+    <>
+      {HEART.map(([left, top, width, height, corner], index) => (
+        <View
+          key={index}
+          style={[styles.heart, { left: left * size, top: top * size, width: width * size, height: height * size, borderRadius: corner * size, backgroundColor: color }]}
+        />
+      ))}
+    </>
   );
 }
 
@@ -152,7 +160,8 @@ function SideFlame({ delay, flicker, size, x, bottom, tilt, color, heart }: Side
     lit.set(withDelay(delay, withSpring(1, { damping: 9, stiffness: 190 })));
   }, [lit, delay]);
   const style = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, lit.get())),
+    // Solid from the start: the spring swings below 1, and the flame would turn see-through
+    opacity: Math.min(1, Math.max(0, lit.get() * 4)),
     transform: [
       { translateX: x },
       { rotate: `${tilt + interpolate(flicker.get(), [0, 1], [tilt > 0 ? 2.5 : -2.5, tilt > 0 ? -2 : 2])}deg` },

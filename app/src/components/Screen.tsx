@@ -5,7 +5,7 @@ import { useRoute } from 'expo-router';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useKeyboardSpace } from '@/hooks/useKeyboardSpace';
+import { useKeyboardSpace, useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { setHeaderScrolled } from '@/navigation/AndroidHeader';
 import { TabBarSpace } from '@/navigation/tabBarSpace';
 import { useTabSwipe, type TabRoute } from '@/navigation/tabSwipe';
@@ -112,7 +112,7 @@ export function Screen({
   trackViewport?: boolean;
   /** The page has no header: on Android the content starts under the clock and slides behind a strip. */
   noHeader?: boolean;
-  /** Inside a sheet: on Android it already moves with the keyboard by itself. */
+  /** Inside a sheet: on Android the sheet makes room for the keyboard (navigation/AndroidSheet.tsx). */
   sheet?: boolean;
   /** Android: what must stay visible under the field being written (a button, the answer). */
   keyboardReveal?: number;
@@ -137,6 +137,9 @@ export function Screen({
   const space = useAndroidInsets(noHeader);
   const insets = useSafeAreaInsets();
   const { space: keyboard, onPageLayout } = useKeyboardSpace(!sheet, insets.bottom);
+
+  // In a sheet the room for the keyboard is made by the sheet, but the field must come into view too
+  const writing = useWritingRoom();
 
   const tellHeader = useHeaderScroll();
 
@@ -169,17 +172,19 @@ export function Screen({
   });
   const [contentHeight, setContentHeight] = useState(0);
   useEffect(() => {
-    if (keyboard === 0) return;
+    if (keyboard === 0 && !(sheet && writing)) return;
     // Again when the page has settled (the next word slides in)
     const timers = [80, 380].map((wait) => setTimeout(() => revealRef.current(), wait));
     return () => timers.forEach(clearTimeout);
-  }, [keyboard, contentHeight, keyboardReveal]);
+  }, [keyboard, sheet, writing, contentHeight, keyboardReveal]);
   const notifyViewport = () => listeners.current.forEach((listener) => listener());
 
   const measureTopInset = () => measureTopInsetOf(() => scrollRef.current, topInset);
 
   const scrollView = (
     <ScrollView
+      // In a sheet the finger scrolls the page (navigation/AndroidSheet.tsx)
+      nestedScrollEnabled={sheet}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets

@@ -610,7 +610,8 @@ export const en = {
     removePhoto: 'Remove photo',
     photoError: 'The photo could not be loaded.',
     namePlaceholder: 'e.g. Stefano',
-    nameHint: 'Shown on your profile and to your friends.',
+    nameHint: 'Only you see it, in the greeting and in your profile. Friends see your nickname.',
+    nameNotAllowed: "✗ This name isn't allowed: choose another one",
     nicknamePlaceholder: 'stefano',
     nicknameHint: 'Your unique handle: friends will find you with it. Letters, numbers, _ and . (3–20).',
     nicknameErrors: {

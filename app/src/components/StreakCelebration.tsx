@@ -7,7 +7,6 @@
 import { useEffect, useRef } from 'react';
 import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
-  FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -35,6 +34,7 @@ import { streakAppearance } from './ProfileVisuals';
 import { FLAME_START_MS, flareAt, StreakFlame } from './StreakFlame';
 import { After, FireFloor, Fireworks, Flash } from './StreakParty';
 import { SymbolView } from './SymbolView';
+import { windowEntrance } from './windowEntrance';
 
 const WEEK = 7;
 const FLAME_SIZE = 140;
@@ -137,12 +137,13 @@ function StreakWindow({ preview, playParty, onClose }: WindowProps) {
     }
     return () => clearTimeout(timer);
   }, [roll, bump, title, kick, reducedMotion, rollAt, lastFlare, level]);
-  const titleStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, title.get()), transform: [{ scale: 0.6 + title.get() * 0.4 }] }));
+  // The springs swing below 1: the opacity gets there early and stays, or it would blink at every swing
+  const titleStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, title.get() * 4), transform: [{ scale: 0.6 + title.get() * 0.4 }] }));
   const kicked = useAnimatedStyle(() => ({ transform: [{ scale: 1 + kick.get() * 0.009 }] }));
 
   const oldNumber = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - roll.get() * 1.6), transform: [{ translateY: -roll.get() * NUMBER_HEIGHT * 0.7 }] }));
   const newNumber = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.max(0, roll.get())),
+    opacity: Math.min(1, Math.max(0, roll.get() * 2)),
     transform: [{ translateY: (1 - roll.get()) * NUMBER_HEIGHT * 0.7 }, { scale: bump.get() }],
   }));
 
@@ -159,7 +160,7 @@ function StreakWindow({ preview, playParty, onClose }: WindowProps) {
   return (
     <View style={styles.backdrop} accessibilityViewIsModal>
       {level >= 3 ? <FireFloor at={reducedMotion ? 0 : flareAt(3)} tint={tint} second={second} /> : null}
-      <Animated.View entering={FadeInDown.springify().damping(16)} style={styles.wide}>
+      <Animated.View entering={windowEntrance} style={styles.wide}>
         <Animated.View style={[styles.window, { backgroundColor: colors.card, borderColor: level > 0 ? tint : `${tint}88` }, kicked]}>
           {partyText ? (
             <Animated.View style={titleStyle}>

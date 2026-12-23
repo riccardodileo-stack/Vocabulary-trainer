@@ -59,6 +59,7 @@ export default function ReportScreen() {
 
   return (
     <ScrollView
+      nestedScrollEnabled
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled">

@@ -35,6 +35,7 @@ export default function DailyTopicsSheet() {
 
   return (
     <ScrollView
+      nestedScrollEnabled
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic">

@@ -7,7 +7,8 @@
 //   Right after an answer in training "my answer was right" also counts the answer as right.
 
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { orderForReport, reasonsFor, type ContentItem, type ContentReason } from '@/domain/contentReport';
 import { accountProblem } from '@/domain/account';
@@ -40,13 +41,14 @@ export function ContentReportSheet({ items, ...rest }: Props) {
 function ReportSheet({ items, onClose, onAcceptAnswer, onEdit }: Props & { items: ContentItem[] }) {
   const t = useT();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [chosen, setChosen] = useState<ContentItem | null>(items.length === 1 ? items[0] : null);
 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView
         style={{ backgroundColor: colors.background }}
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[styles.container, Platform.OS === 'android' && { paddingBottom: insets.bottom + spacing.lg }]}
         keyboardShouldPersistTaps="handled">
         <AppText variant="title" accessibilityRole="header">
           {t.contentReport.title}

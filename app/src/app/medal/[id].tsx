@@ -41,6 +41,7 @@ export default function MedalSheet() {
 
   return (
     <ScrollView
+      nestedScrollEnabled
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
       contentInsetAdjustmentBehavior="automatic">
