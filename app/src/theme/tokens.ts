@@ -28,11 +28,19 @@ export const fontSize = {
   display: 40,
 } as const;
 
+/** The big number of a tile (three in a row): longer ones are smaller, so they never get cut. */
+export function tileNumberSize(value: string): number {
+  return value.length <= 3 ? fontSize.hero : Math.round((fontSize.hero * 3.6) / value.length);
+}
+
 export const fontWeight = {
   regular: '500',
   bold: '700',
   heavy: '800',
 } as const;
+
+/** Limit of the text size chosen in the phone's settings (components/AppText.tsx, TextField.tsx). */
+export const MAX_TEXT_GROWTH = 1.3;
 
 /** Size of emoji / symbol icons. */
 export const iconSize = {

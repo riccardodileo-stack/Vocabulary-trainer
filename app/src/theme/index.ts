@@ -50,3 +50,8 @@ export function useTextScale(): number {
   const scale = Math.min(Math.max(width / DESIGN_SCREEN_WIDTH, MIN_TEXT_SCALE), MAX_TEXT_SCALE);
   return Math.round(scale * 100) / 100;
 }
+
+/** Very narrow screens (small phones, or the display zoom at its largest): the greeting on the Home gets smaller. */
+export function useNarrowLayout(): boolean {
+  return useWindowDimensions().width < 340;
+}

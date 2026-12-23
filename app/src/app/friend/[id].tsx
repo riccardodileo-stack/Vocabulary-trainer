@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { Icon } from '@/components/Icon';
 import { Appear } from '@/components/Appear';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -28,7 +29,7 @@ import { useBlockUser } from '@/hooks/useBlockUser';
 import { useT } from '@/i18n';
 import { photoUrl, removeFriend } from '@/services/account';
 import { fetchFriendProfile } from '@/services/profileStats';
-import { spacing, useTheme } from '@/theme';
+import { iconSize, spacing, useTheme } from '@/theme';
 
 type Params = { id: string; nickname?: string; avatar?: string; photo?: string };
 
@@ -130,6 +131,7 @@ export default function FriendProfileSheet() {
 
       {profile && !profile.shared ? (
         <Card style={styles.message}>
+          <Icon name="lock" size={iconSize.md} color="textMuted" />
           <AppText color="textMuted">{t.friendProfile.private(profile.nickname)}</AppText>
         </Card>
       ) : null}

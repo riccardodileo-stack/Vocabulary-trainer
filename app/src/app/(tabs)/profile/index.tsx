@@ -3,12 +3,13 @@
 
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View} from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
+import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
 import { ListGroup } from '@/components/ListGroup';
 import { MedalBadge } from '@/components/MedalBadge';
@@ -22,9 +23,10 @@ import { LANGUAGES } from '@/domain/languages';
 import { refreshFriendCounts } from '@/hooks/useAccountSession';
 import { useAchievements } from '@/hooks/useAchievements';
 import { useT, useUiLanguage } from '@/i18n';
+import { tabHeader } from '@/navigation/androidHeader';
 import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
-import { radius, spacing, useTheme } from '@/theme';
+import { iconSize, radius, spacing, useTheme } from '@/theme';
 
 
 function openSettings() {
@@ -46,7 +48,6 @@ export default function ProfileScreen() {
   const { colors } = useTheme();
   const profile = useProfileStore();
   const pair = useActivePair();
-  const stacked = useWindowDimensions().fontScale >= 1.4;
   const numberFormat = new Intl.NumberFormat(uiLanguage);
 
   // Requests may have arrived since last time
@@ -80,10 +81,11 @@ export default function ProfileScreen() {
     <>
       <Stack.Screen
         options={{
+          ...tabHeader,
           title,
           headerRight: () => (
             <TourTarget id="profile.settings">
-              <IconButton icon="⚙️" onPress={openSettings} accessibilityLabel={t.settings.title} />
+              <IconButton icon="settings" onPress={openSettings} accessibilityLabel={t.settings.title} />
             </TourTarget>
           ),
         }}
@@ -95,9 +97,7 @@ export default function ProfileScreen() {
           <Pressable onPress={openEdit} accessibilityRole="button" accessibilityLabel={t.profile.edit}>
             <Avatar avatar={profile.avatar} size={96} ring />
             <View style={[styles.editBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <AppText variant="caption" accessible={false}>
-                ✏️
-              </AppText>
+              <Icon name="edit" size={iconSize.sm - 4} color="primary" />
             </View>
           </Pressable>
 
@@ -118,18 +118,16 @@ export default function ProfileScreen() {
           </View>
         </Card>
 
-        <View style={[styles.stats, stacked && styles.statsStacked]}>
+        <View style={styles.stats}>
           <ProfileCounterTile
             kind="friends"
-            stacked={stacked}
             value={numberFormat.format(profile.friendsCount)}
             label={t.profile.friendsStat(profile.friendsCount)}
             accessibilityHint={t.profile.friendsHint}
           />
-          <StreakTile stacked={stacked} />
+          <StreakTile />
           <ProfileCounterTile
             kind="medals"
-            stacked={stacked}
             value={`${numberFormat.format(levelsWon)}/${numberFormat.format(levelsTotal)}`}
             label={t.profile.medalsStat}
             accessibilityHint={t.medalsSheet.hint}
@@ -190,7 +188,7 @@ export default function ProfileScreen() {
               <AppText variant="small" color="textMuted">
                 {t.profile.registerHint}
               </AppText>
-              <Button label={`✉️ ${t.profile.register}`} onPress={() => router.push('/profile/register')} />
+              <Button icon="mail" label={t.profile.register} onPress={() => router.push('/profile/register')} />
             </Card>
           ) : null}
         </Section>
@@ -229,9 +227,6 @@ const styles = StyleSheet.create({
   stats: {
     flexDirection: 'row',
     gap: spacing.sm,
-  },
-  statsStacked: { 
-    flexDirection: 'column' 
   },
   medals: {
     flexDirection: 'row',

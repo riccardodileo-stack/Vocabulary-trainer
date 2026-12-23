@@ -9,8 +9,8 @@
 // Params: id (challenge), n (round).
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Appear } from '@/components/Appear';
@@ -46,7 +46,9 @@ import { isKnownWord } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
 import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
+import { useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { useT } from '@/i18n';
+import { titleOptions } from '@/navigation/titleOptions';
 import { fetchChallenge, finishChallengeRound, startChallengeRound } from '@/services/challenges';
 import { haptic } from '@/services/haptics';
 import { playSound, soundsForScreen } from '@/services/sounds';
@@ -72,6 +74,9 @@ export default function ChallengeRoundScreen() {
   const pair = useActivePair();
   const words = useWordStore((state) => state.words);
   const inputRef = useRef<TextFieldRef>(null);
+  /** The word asked: never pushed out of the page by the keyboard. */
+  const promptRef = useRef<ComponentRef<typeof View>>(null);
+  const compact = useWritingRoom();
 
   // Before the round: 'check' (is there a topic to draw?), 'draw' (the wheel), 'go' (start)
   const [phase, setPhase] = useState<'check' | 'draw' | 'go'>('check');
@@ -95,6 +100,15 @@ export default function ChallengeRoundScreen() {
   const sent = useRef(false);
 
   useEffect(soundsForScreen, []);
+
+  // The clock runs on the server: as on iOS (no back arrow, no swipe) a round is not left by mistake,
+  // here with the back button of Android. Back works again on the end screen
+  const playing = phase === 'go' && loaded !== null && result === null && problem === null;
+  useEffect(() => {
+    if (!playing) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [playing]);
 
   // A random topic each round: the wheel comes first (only the first time the round is opened)
   useEffect(() => {
@@ -300,7 +314,7 @@ export default function ChallengeRoundScreen() {
   if (problem && !result) {
     return (
       <>
-        <Stack.Screen options={{ title, headerLargeTitle: false }} />
+        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false }} />
         <Screen>
           <AppText color="danger">{problem}</AppText>
           <Button label={t.challenges.backToChallenge} tone="secondary" onPress={() => router.back()} />
@@ -312,7 +326,7 @@ export default function ChallengeRoundScreen() {
   if (phase === 'draw' && wheel) {
     return (
       <>
-        <Stack.Screen options={{ title, headerLargeTitle: false }} />
+        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false }} />
         <RoundWheel topics={wheel.topics} topic={wheel.topic} drawn={drawn} onLanded={() => setDrawn(true)} onStart={() => setPhase('go')} />
       </>
     );
@@ -321,7 +335,7 @@ export default function ChallengeRoundScreen() {
   if (!loaded || (done && !result)) {
     return (
       <>
-        <Stack.Screen options={{ title, headerLargeTitle: false }} />
+        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false }} />
         <Screen>
           <ActivityIndicator color={colors.primary} />
           <AppText color="textMuted" style={styles.centered}>
@@ -335,7 +349,7 @@ export default function ChallengeRoundScreen() {
   if (result) {
     return (
       <>
-        <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
+        <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false, headerBackVisible: false }} />
         <RoundResult
           result={result}
           questions={questions}
@@ -359,8 +373,8 @@ export default function ChallengeRoundScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title, headerLargeTitle: false, headerBackVisible: false }} />
-      <Screen>
+      <Stack.Screen options={{ ...titleOptions(title), headerLargeTitle: false, headerBackVisible: false }} />
+      <Screen keyboardReveal={72} keepVisible={promptRef} contentContainerStyle={compact && styles.compact}>
         <View style={styles.top}>
           <AppText variant="bodyBold">
             {index + 1} / {questions.length}
@@ -382,8 +396,9 @@ export default function ChallengeRoundScreen() {
         </View>
         <ProgressBar progress={index / questions.length} />
 
+        <View ref={promptRef} collapsable={false}>
         <Appear key={index} from="right" exit={false}>
-          <Card style={[styles.promptCard, flash !== null && { borderColor: flash ? colors.primary : colors.danger, borderWidth: 2 }]}>
+          <Card style={[styles.promptCard, compact && styles.compactCard, flash !== null && { borderColor: flash ? colors.primary : colors.danger, borderWidth: 2 }]}>
             <AppText variant="hero" style={styles.centered} accessibilityRole="header">
               {show(question.prompt, loaded.settings.source)}
             </AppText>
@@ -397,6 +412,7 @@ export default function ChallengeRoundScreen() {
             </View>
           </Card>
         </Appear>
+        </View>
 
         {question.example ? (
           <ExampleHint
@@ -408,6 +424,7 @@ export default function ChallengeRoundScreen() {
             disabled={flash !== null}
             hint={t.challenges.exampleHint}
             usedNote={t.challenges.exampleUsed}
+            compact={compact}
           />
         ) : null}
 
@@ -453,6 +470,9 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   time: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   topic: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // With the keyboard open on Android
+  compact: { paddingTop: spacing.sm, gap: spacing.sm },
+  compactCard: { paddingVertical: spacing.sm },
   promptCard: { paddingVertical: spacing.xl, gap: spacing.xs },
   speak: { position: 'absolute', right: spacing.xs, bottom: spacing.xs },
 });

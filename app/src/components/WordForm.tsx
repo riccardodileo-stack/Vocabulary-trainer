@@ -3,7 +3,7 @@
 // while typing (topic network, offline rules, Wiktionary); once the user touches them, their
 // choice wins.
 
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -437,6 +437,7 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+    minWidth: 0,
   },
   mainField: {
     minHeight: touchTarget + spacing.xs,

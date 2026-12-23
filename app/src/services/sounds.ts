@@ -1,7 +1,8 @@
 // Short sounds of the quiz. The files are in assets/sounds (synthesized tones,
 // no licence needed): replace them there to change the sounds.
 //
-// Sounds follow the phone's silent switch and mix with music already playing,
+// On iOS sounds follow the phone's silent switch. On Android they follow the media volume, as in
+// any other app there (with vibration on, nothing was heard). They mix with music already playing,
 // and they are skipped when the user turns them off in the settings.
 //
 // Why it is built like this (sounds used to be late or missing now and then):
@@ -11,7 +12,7 @@
 // - every sound is rewound as soon as it ends, so play() always starts from the beginning
 //   at once. Before, the rewind was asked right before play() without waiting for it, and
 //   on iOS a player still at its end plays nothing;
-// - two players per sound: a sound asked again while the first is still playing (two
+// - two players for the sounds of the answers: a sound asked again while the first is still playing (two
 //   quick answers) uses the second one instead of being lost.
 
 import {
@@ -21,6 +22,7 @@ import {
   type AudioPlayer,
   type AudioStatus,
 } from 'expo-audio';
+import { Platform } from 'react-native';
 
 import { useSettingsStore } from '@/store/settingsStore';
 
@@ -32,12 +34,16 @@ const SOURCES = {
   win: require('../../assets/sounds/win.wav'),
   perfect: require('../../assets/sounds/perfect.wav'),
   lose: require('../../assets/sounds/lose.wav'),
+  // The flame of the streak (design/sounds/fire.py)
+  fire: require('../../assets/sounds/fire.wav'),
 };
+
+const IOS = Platform.OS === 'ios';
 
 export type SoundName = keyof typeof SOURCES;
 
-/** Players per sound: enough for a sound asked again while it is still playing. */
-const PLAYERS_PER_SOUND = 2;
+/** The sounds of the answers come one after the other: a second player for the ones that overlap. */
+const PLAYERS: Partial<Record<SoundName, number>> = { correct: 2, wrong: 2 };
 
 type Voice = {
   player: AudioPlayer;
@@ -53,6 +59,9 @@ let audioModeSet = false;
 /** Back to the beginning, exactly (no tolerance), then ready. */
 function rewind(voice: Voice): Promise<void> {
   voice.ready = false;
+  // First of all stopped: on Android a finished player still "wants to play", and going back to
+  // the beginning starts it again, over and over
+  voice.player.pause();
   return voice.player
     .seekTo(0, 0, 0)
     .then(() => {
@@ -76,7 +85,7 @@ function createVoice(name: SoundName): Voice {
 function voicesFor(name: SoundName): Voice[] {
   let list = voices[name];
   if (!list) {
-    list = Array.from({ length: PLAYERS_PER_SOUND }, () => createVoice(name));
+    list = Array.from({ length: PLAYERS[name] ?? 1 }, () => createVoice(name));
     voices[name] = list;
   }
   return list;
@@ -90,11 +99,11 @@ export function preloadSounds() {
   try {
     if (!audioModeSet) {
       audioModeSet = true;
-      setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch((error) =>
+      setAudioModeAsync({ playsInSilentMode: Platform.OS === 'android', interruptionMode: 'mixWithOthers' }).catch((error) =>
         console.warn('Audio mode error:', error)
       );
     }
-    setIsAudioActiveAsync(true).catch(() => {});
+    if (IOS) setIsAudioActiveAsync(true).catch(() => {});
     (Object.keys(SOURCES) as SoundName[]).forEach(voicesFor);
   } catch (error) {
     console.warn('Sound preload error:', error);
@@ -103,6 +112,9 @@ export function preloadSounds() {
 
 /** Switches the audio session off (the players stay loaded for the next quiz). */
 export function releaseSounds() {
+  // Android has no session to give back: switching the audio off would silence the windows that open
+  // right after (streak, medals)
+  if (!IOS) return;
   setIsAudioActiveAsync(false).catch(() => {});
 }
 
@@ -136,7 +148,6 @@ export function playSound(name: SoundName) {
     //    Waiting for the rewind takes a few milliseconds; not waiting could play nothing.
     const voice =
       list.find((candidate) => !candidate.player.playing) ?? [...list].sort((a, b) => a.startedAt - b.startedAt)[0];
-    voice.player.pause();
     voice.startedAt = Date.now();
     rewind(voice).then(() => start(voice));
   } catch (error) {

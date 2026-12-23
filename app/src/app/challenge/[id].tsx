@@ -40,6 +40,7 @@ import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useT } from '@/i18n';
+import { titleOptions } from '@/navigation/titleOptions';
 import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
 import { withExamples } from '@/services/challengeExamples';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
@@ -48,6 +49,9 @@ import { useProfileStore } from '@/store/profileStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 import { radius, spacing, useTheme } from '@/theme';
+
+/** The unit stays on the line of its number. */
+const NBSP = '\u00a0';
 
 function RoundRow({ round, nickname }: { round: ChallengeRound; nickname: string }) {
   const t = useT();
@@ -60,7 +64,7 @@ function RoundRow({ round, nickname }: { round: ChallengeRound; nickname: string
       : undefined;
   const result = (played: typeof mine, hidden: boolean) =>
     played && played.correct !== null && played.timeMs !== null
-      ? `${t.challenges.correctShort(played.correct)} · ${formatRoundTime(played.timeMs)}`
+      ? `${t.challenges.correctShort(played.correct)} · ${formatRoundTime(played.timeMs).replace(' ', NBSP)}`
       : hidden
         ? t.challenges.hiddenUntilYouPlay
         : t.challenges.notPlayed;
@@ -149,7 +153,7 @@ export default function ChallengeScreen() {
   if (!challenge) {
     return (
       <>
-        <Stack.Screen options={{ title: t.challenges.title, headerLargeTitle: false }} />
+        <Stack.Screen options={{ ...titleOptions(t.challenges.title), headerLargeTitle: false }} />
         <Screen>
           {problem ? <AppText color="danger">{problem}</AppText> : <ActivityIndicator color={colors.primary} />}
         </Screen>
@@ -228,7 +232,7 @@ export default function ChallengeScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t.challenges.versus(challenge.opponent.nickname), headerLargeTitle: false }} />
+      <Stack.Screen options={{ ...titleOptions(t.challenges.versus(challenge.opponent.nickname)), headerLargeTitle: false }} />
 
       <Screen refreshControl={refreshControl}>
         {ended ? <OutcomeCard outcome={outcome} title={summaryLine} /> : null}
@@ -312,13 +316,15 @@ const styles = StyleSheet.create({
   scoreCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
     paddingVertical: spacing.lg,
   },
   player: {
     alignItems: 'center',
     gap: spacing.xs,
-    width: 96,
+    // Equal sides: a long name is cut inside its half, the card never overflows
+    flex: 1,
+    minWidth: 0,
   },
   score: {
     alignItems: 'center',
@@ -336,7 +342,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   roundTitle: {
-    width: 104,
+    width: 96,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,

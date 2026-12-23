@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from '@/components/SymbolView';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useT, useUiLanguage } from '@/i18n';
 import { useStreakStatus } from '@/store/activityStore';
-import { fontSize, iconSize, radius, spacing, useTheme, type ThemeColors } from '@/theme';
+import { iconSize, radius, spacing, useTheme, type ThemeColors, tileNumberSize } from '@/theme';
 import { topicTints } from '@/theme/colors';
 
 import { AppText } from './AppText';
@@ -42,7 +42,6 @@ type ProfileKind = keyof typeof PROFILE_ART;
 type CounterProps = {
   value: string;
   label: string;
-  stacked: boolean;
   accessibilityHint: string;
 };
 
@@ -58,13 +57,13 @@ type TileProps = Omit<CounterProps, 'accessibilityHint'> & {
 };
 
 function OverviewTile({
-  value, label, stacked, name, tint, surface, opacity, onPress, accessory, accessibilityHint, accessibilityLabel,
+  value, label, name, tint, surface, opacity, onPress, accessory, accessibilityHint, accessibilityLabel,
 }: TileProps) {
   const { colors } = useTheme();
   const description = accessibilityLabel ?? `${value} ${label}`;
   const tileStyle = [
     styles.tile,
-    !stacked && styles.inRow,
+    styles.inRow,
     { backgroundColor: colors.card, borderColor: colors.border },
   ];
   const content = (
@@ -83,10 +82,10 @@ function OverviewTile({
         </View>
         {accessory}
       </View>
-      <AppText variant="display" style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+      <AppText variant="display" numberOfLines={1} style={{ fontSize: tileNumberSize(value) }}>
         {value}
       </AppText>
-      <AppText variant="small" color="textMuted">
+      <AppText fixed variant="small" color="textMuted">
         {label}
       </AppText>
     </>
@@ -119,7 +118,7 @@ export function streakAppearance(streak: number, colors: ThemeColors) {
   };
 }
 
-export function StreakTile({ stacked }: { stacked: boolean }) {
+export function StreakTile() {
   const t = useT();
   const language = useUiLanguage();
   const { colors } = useTheme();
@@ -133,7 +132,6 @@ export function StreakTile({ stacked }: { stacked: boolean }) {
   return (
     <OverviewTile
       {...streakAppearance(streak, colors)}
-      stacked={stacked}
       value={value}
       label={label}
       accessibilityLabel={accessibilityLabel}
@@ -156,20 +154,17 @@ export function FriendStreakTiles({ streak, record }: { streak: number; record: 
   const t = useT();
   const language = useUiLanguage();
   const { colors } = useTheme();
-  const stacked = useWindowDimensions().fontScale >= 1.4;
   const format = new Intl.NumberFormat(language);
 
   return (
-    <View style={{ flexDirection: stacked ? 'column' : 'row', gap: spacing.sm }}>
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
       <OverviewTile
         {...streakAppearance(streak, colors)}
-        stacked={stacked}
-        value={format.format(streak)}
+          value={format.format(streak)}
         label={t.home.streak(streak)}
       />
       <OverviewTile
-        stacked={stacked}
-        value={format.format(record)}
+          value={format.format(record)}
         label={t.friendProfile.bestStreak}
         name={TROPHY}
         tint={colors.warning}
@@ -382,7 +377,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileValue: { fontSize: fontSize.hero },
   saves: { flexDirection: 'row', gap: 2 },
   hero: { alignItems: 'center', gap: spacing.sm },
   heroRing: {
@@ -403,4 +397,4 @@ const styles = StyleSheet.create({
   },
   sparkle: { position: 'absolute', top: spacing.xs, right: 0 },
   center: { textAlign: 'center' },
-});
+});

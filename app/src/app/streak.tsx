@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { SymbolView } from '@/components/SymbolView';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -75,7 +75,7 @@ export default function StreakSheet() {
               accessible={false}
             />
           ) : null}
-          <View style={[styles.flameText, { backgroundColor: fireColor }]}>
+          <View style={[styles.flameText, Platform.OS !== 'ios' && styles.flameTextRound, { backgroundColor: fireColor }]}>
             <AppText
               variant="display"
               numberOfLines={1}
@@ -223,6 +223,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.lg,
     borderRadius: radius.lg,
+  },
+  // The symbol of Android is an outline: a round plate closes its hole
+  flameTextRound: {
+    width: FLAME_SIZE * 0.5,
+    height: FLAME_SIZE * 0.5,
+    bottom: FLAME_SIZE * 0.1,
+    paddingTop: 0,
+    paddingBottom: 0,
+    justifyContent: 'center',
+    borderRadius: radius.pill,
   },
   flameCount: {
     fontSize: fontSize.display + spacing.sm,

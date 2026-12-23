@@ -16,6 +16,7 @@
 //   success   end: won, great                                       "success" (rising)
 //   perfect   end: perfect quiz                                     "success", then a heavy tap
 //   medal     a medal level reached                                 heavy tap, then "success"
+//   fire      the flame of the streak                               taps closer and stronger, then two soft ones
 //
 // expo-haptics: an app built before it was added has no native part; calls then do nothing.
 
@@ -23,7 +24,7 @@ import * as Haptics from 'expo-haptics';
 
 import { useSettingsStore } from '@/store/settingsStore';
 
-export type HapticName = 'tick' | 'landed' | 'refresh' | 'right' | 'wrong' | 'added' | 'neutral' | 'down' | 'success' | 'perfect' | 'medal';
+export type HapticName = 'tick' | 'landed' | 'refresh' | 'right' | 'wrong' | 'added' | 'neutral' | 'down' | 'success' | 'perfect' | 'medal' | 'fire';
 
 type Step = { at: number; play: () => Promise<void> };
 
@@ -44,6 +45,20 @@ const PATTERNS: Record<HapticName, { steps: Step[]; length: number }> = {
   down: { steps: [{ at: 0, play: impact(Soft) }], length: 120 },
   success: { steps: [{ at: 0, play: notify(Success) }], length: 250 },
   perfect: { steps: [{ at: 0, play: notify(Success) }, { at: 320, play: impact(Heavy) }], length: 400 },
+  // The flame is lit at 950 ms (components/StreakFlame.tsx)
+  fire: {
+    steps: [
+      { at: 0, play: impact(Soft) },
+      { at: 260, play: impact(Light) },
+      { at: 480, play: impact(Light) },
+      { at: 660, play: impact(Medium) },
+      { at: 800, play: impact(Medium) },
+      { at: 950, play: impact(Heavy) },
+      { at: 1180, play: impact(Soft) },
+      { at: 1420, play: impact(Soft) },
+    ],
+    length: 1500,
+  },
   medal: { steps: [{ at: 0, play: impact(Heavy) }, { at: 180, play: notify(Success) }], length: 430 },
 };
 

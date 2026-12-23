@@ -5,7 +5,7 @@
 
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 

@@ -17,7 +17,7 @@
 
 import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -38,7 +38,7 @@ import { useT } from '@/i18n';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { radius, spacing, useTheme } from '@/theme';
 
-import { locateTarget, type TourRect } from './registry';
+import { locateTarget, setTourOrigin, type TourRect } from './registry';
 
 /** Space around the highlighted element. */
 const PAD = 8;
@@ -127,6 +127,12 @@ function Tour() {
   const bubbleTop = useSharedValue(window.height);
   const bubbleOpacity = useSharedValue(0);
   const mascotScale = useSharedValue(1);
+
+  const originRef = useRef<ComponentRef<typeof View>>(null);
+  useLayoutEffect(() => {
+    setTourOrigin(originRef);
+    return () => setTourOrigin(null);
+  }, []);
 
   const W = window.width;
   const H = window.height;
@@ -260,6 +266,9 @@ function Tour() {
   const panel = { width: W, height: H, backgroundColor: DIM };
 
   return (
+    <>
+    {/* The corner of the screen, in the window of the pages (the tour is in one of its own) */}
+    <View ref={originRef} collapsable={false} pointerEvents="none" style={styles.origin} />
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={skipTour}>
       <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
         <Animated.View pointerEvents="none" style={[styles.panel, panel, aboveStyle]} />
@@ -290,25 +299,28 @@ function Tour() {
                 <Image source={MASCOT} style={styles.mascot} contentFit="contain" accessible={false} />
               </Animated.View>
               <Animated.View key={`title-${shown.id}`} entering={reduceMotion ? undefined : FadeIn.duration(200)} style={styles.texts}>
-                <AppText variant="caption" color="textMuted">
-                  {t.tour.counter(shownStep + 1, steps.length)}
-                </AppText>
+                {/* The title has a line of its own: next to the button long words were cut */}
+                <View style={styles.counterRow}>
+                  <AppText variant="caption" color="textMuted">
+                    {t.tour.counter(shownStep + 1, steps.length)}
+                  </AppText>
+                  {!last ? (
+                    <Pressable
+                      onPress={skipTour}
+                      accessibilityRole="button"
+                      accessibilityLabel={general ? t.tour.skipAll : t.tour.skip}
+                      hitSlop={spacing.sm}
+                      style={({ pressed }) => [styles.close, { backgroundColor: colors.cardMuted }, pressed && styles.pressed]}>
+                      <AppText fixed variant="small" color="textMuted">
+                        {general ? t.tour.skipAll : t.tour.skip}
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
                 <AppText variant="bodyBold" accessibilityRole="header">
                   {texts.title}
                 </AppText>
               </Animated.View>
-              {!last ? (
-                <Pressable
-                  onPress={skipTour}
-                  accessibilityRole="button"
-                  accessibilityLabel={general ? t.tour.skipAll : t.tour.skip}
-                  hitSlop={spacing.sm}
-                  style={({ pressed }) => [styles.close, { backgroundColor: colors.cardMuted }, pressed && styles.pressed]}>
-                  <AppText variant="small" color="textMuted">
-                    {general ? t.tour.skipAll : t.tour.skip}
-                  </AppText>
-                </Pressable>
-              ) : null}
             </View>
             <Animated.View key={`body-${shown.id}`} entering={reduceMotion ? undefined : FadeIn.duration(200)} style={styles.body}>
               <AppText>{texts.body}</AppText>
@@ -354,10 +366,12 @@ function Tour() {
         ) : null}
       </View>
     </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  origin: { position: 'absolute', top: 0, left: 0, width: 1, height: 1 },
   flex: { flex: 1 },
   panel: {
     position: 'absolute',
@@ -394,6 +408,13 @@ const styles = StyleSheet.create({
   texts: {
     flex: 1,
     gap: 2,
+  },
+  counterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    minHeight: 28,
   },
   close: {
     paddingHorizontal: spacing.sm,

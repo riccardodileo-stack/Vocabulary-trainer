@@ -1,4 +1,6 @@
-import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
+
+import { SymbolView, type GlyphName } from '@/components/SymbolView';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { iconSize, radius, spacing, useTheme, type ThemeColors } from '@/theme';
@@ -26,7 +28,7 @@ const EXERCISE_ICONS = {
   },
 } satisfies Record<string, {
   ios: SFSymbol;
-  material: AndroidSymbol;
+  material: GlyphName;
   tint: keyof ThemeColors;
   background: keyof ThemeColors;
 }>;

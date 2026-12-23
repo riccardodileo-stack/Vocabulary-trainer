@@ -1,11 +1,13 @@
+import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
 
-import { motion, radius, spacing, useTheme } from '@/theme';
+import { iconSize, motion, radius, spacing, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
+import { Icon } from './Icon';
 
-type Option<T extends string> = { value: T; label: string; icon?: string };
+type Option<T extends string> = { value: T; label: string; icon?: string | ReactElement };
 
 type OptionListProps<T extends string> = {
   options: Option<T>[];
@@ -36,14 +38,18 @@ export function OptionList<T extends string>({ options, value, onChange }: Optio
               index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
               pressed && { backgroundColor: colors.cardMuted },
             ]}>
-            {option.icon ? <AppText style={styles.icon}>{option.icon}</AppText> : null}
+            {typeof option.icon === 'string' ? (
+              <AppText fixed style={styles.icon}>
+                {option.icon}
+              </AppText>
+            ) : (
+              option.icon
+            )}
             <AppText style={styles.label}>{option.label}</AppText>
             {/* The check mark pops in on the new row and fades out on the old one */}
             {selected ? (
               <Animated.View entering={CHECK_IN} exiting={CHECK_OUT}>
-                <AppText variant="bodyBold" color="primary">
-                  ✓
-                </AppText>
+                <Icon name="check" size={iconSize.sm} color="primary" />
               </Animated.View>
             ) : null}
           </Pressable>

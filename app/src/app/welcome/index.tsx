@@ -1,7 +1,6 @@
 // First screen without an account: sign up / sign in with email, or continue as a guest.
 // A user signed in without a profile yet (new email account) goes straight to the nickname.
 
-import { Image } from 'expo-image';
 import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { Redirect, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -23,7 +22,7 @@ export default function WelcomeScreen() {
   }
 
   return (
-    <Screen trackViewport contentContainerStyle={styles.container}>
+    <Screen trackViewport noHeader contentContainerStyle={styles.container}>
       <View style={styles.hero}>
         <GorichecoPose scene="welcome" style={styles.mascot} />
         <AppText variant="hero" accessibilityRole="header" style={styles.centered}>
@@ -35,14 +34,14 @@ export default function WelcomeScreen() {
       </View>
 
       <Card style={styles.choice}>
-        <Button label={`✉️ ${t.welcome.register}`} onPress={() => router.push('/welcome/email')} />
+        <Button icon="mail" label={t.welcome.register} onPress={() => router.push('/welcome/email')} />
         <AppText variant="small" color="textMuted">
           {t.welcome.registerHint}
         </AppText>
       </Card>
 
       <Card style={styles.choice}>
-        <Button label={`🙂 ${t.welcome.guest}`} tone="secondary" onPress={() => router.push('/welcome/guest')} />
+        <Button icon="person" label={t.welcome.guest} tone="secondary" onPress={() => router.push('/welcome/guest')} />
         <AppText variant="small" color="textMuted">
           {t.welcome.guestHint}
         </AppText>
@@ -54,7 +53,6 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     gap: spacing.lg,
-    paddingTop: spacing.xxl * 2,
   },
   hero: {
     alignItems: 'center',

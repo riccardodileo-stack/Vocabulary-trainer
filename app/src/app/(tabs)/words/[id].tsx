@@ -2,7 +2,7 @@
 // known. "Edit" opens the form in a sheet over it (app/edit-word/[id].tsx).
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 

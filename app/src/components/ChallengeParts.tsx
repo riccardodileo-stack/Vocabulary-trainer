@@ -2,7 +2,7 @@
 // emoji: the same kind of symbols as the streak saves), the one-line summary of a challenge's
 // settings and its status line.
 
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/Avatar';

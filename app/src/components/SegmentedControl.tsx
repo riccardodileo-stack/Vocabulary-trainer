@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { motion, radius, spacing, touchTarget, useTheme } from '@/theme';
+import { fontSize, motion, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
 
@@ -17,6 +17,8 @@ type SegmentedControlProps<T extends string> = {
 };
 
 const GAP = spacing.xs;
+/** Average width of a bold letter, compared with the text size. */
+const LETTER_WIDTH = 0.57;
 
 /**
  * A row of mutually exclusive choices, e.g. System / Light / Dark.
@@ -35,6 +37,10 @@ export function SegmentedControl<T extends string>({
   const [rowWidth, setRowWidth] = useState(0);
   const segmentWidth = rowWidth > 0 ? (rowWidth - GAP * (options.length - 1)) / options.length : 0;
 
+  // The longest label decides the size of all of them, so they always fit on one line
+  const longest = Math.max(...options.map((option) => option.label.length));
+  const labelSize = segmentWidth > 0 ? Math.min(fontSize.body, (segmentWidth - spacing.xs) / (longest * LETTER_WIDTH)) : fontSize.body;
+
   const position = useSharedValue(Math.max(selectedIndex, 0));
 
   useEffect(() => {
@@ -52,7 +58,8 @@ export function SegmentedControl<T extends string>({
   return (
     <View style={[styles.container, { backgroundColor: colors.cardMuted, borderColor: colors.border }]}>
       <View style={styles.row} onLayout={onLayout}>
-        {/* Only the thumb is raised: a shadow on a transparent view would draw around the text on iOS */}
+        {/* Only the thumb is raised: a shadow on a transparent view would draw around the text on iOS.
+            No `elevation`: Android draws raised views over the others, and the thumb hid the label */}
         {segmentWidth > 0 && selectedIndex >= 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -75,8 +82,8 @@ export function SegmentedControl<T extends string>({
                 variant={uniformLabels || selected ? 'bodyBold' : 'body'}
                 color={selected ? 'text' : 'textMuted'}
                 numberOfLines={uniformLabels ? 0 : 1}
-                adjustsFontSizeToFit={!uniformLabels}
-                style={uniformLabels ? styles.uniformLabel : undefined}>
+                fixed
+                style={uniformLabels ? styles.uniformLabel : { fontSize: labelSize }}>
                 {option.label}
               </AppText>
               {option.hint ? (
@@ -107,7 +114,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: touchTarget - spacing.xs,
-    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs / 2,
   },
   uniformSegment: {
@@ -127,6 +133,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
   },
 });

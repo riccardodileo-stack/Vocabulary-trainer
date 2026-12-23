@@ -1,7 +1,6 @@
 // The end of a training round, the same for the written quiz (app/quiz.tsx) and the multiple
 // choice (app/choice.tsx): how it went (OutcomeCard, confetti for the good ones), what was gained
-// (TrainingGains), the streak on the first training of the day, the offer of the reminder (once),
-// the two main actions, the mistakes, and small at the bottom the rest.
+// (TrainingGains), the offer of the reminder (once), the two main actions, the mistakes, and small at the bottom the rest.
 
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -16,7 +15,6 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { ReminderOffer } from '@/components/ReminderOffer';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
-import { StreakCelebration } from '@/components/StreakCelebration';
 import { TrainingGains } from '@/components/TrainingGains';
 import type { ContentItem } from '@/domain/contentReport';
 import { celebrates, trainingOutcome } from '@/domain/outcome';
@@ -48,8 +46,6 @@ type Props = {
   onReviewMistakes?: () => void;
   /** Missing when there is nothing left to ask with these options. */
   onAgain?: () => void;
-  /** The first training of today: the streak went up. */
-  firstToday: boolean;
   /** The words of the round as they were before it; missing for practice, which moves nothing. */
   wordsBefore?: Word[];
   report: ContentReport;
@@ -57,7 +53,7 @@ type Props = {
   roundItems: () => ContentItem[];
 };
 
-export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, firstToday, wordsBefore, report, roundItems }: Props) {
+export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, wordsBefore, report, roundItems }: Props) {
   const t = useT();
   const correct = total - mistakes.length;
   const outcome = trainingOutcome(correct, total);
@@ -77,7 +73,6 @@ export function TrainingResults({ total, mistakes, onReviewMistakes, onAgain, fi
         </OutcomeCard>
 
         {wordsBefore ? <TrainingGains before={wordsBefore} /> : null}
-        {firstToday ? <StreakCelebration /> : null}
         <ReminderOffer />
 
         {/* The two things to do next, before the list of the mistakes: no scrolling to leave */}

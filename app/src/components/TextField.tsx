@@ -1,7 +1,7 @@
 import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { fontSize, radius, spacing, useTextScale, useTheme } from '@/theme';
+import { fontSize, MAX_TEXT_GROWTH, radius, spacing, useTextScale, useTheme } from '@/theme';
 
 export type TextFieldRef = ComponentRef<typeof TextInput>;
 
@@ -16,6 +16,7 @@ export function TextField({ ref, style, multiline, ...rest }: TextFieldProps) {
     <TextInput
       ref={ref}
       multiline={multiline}
+      maxFontSizeMultiplier={MAX_TEXT_GROWTH}
       placeholderTextColor={colors.textMuted}
       style={[
         styles.input,

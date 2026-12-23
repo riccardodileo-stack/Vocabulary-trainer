@@ -2,11 +2,10 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { iconSize, radius, touchTarget, useTheme } from '@/theme';
 
-import { AppText } from './AppText';
+import { Icon, type IconName } from './Icon';
 
 type IconButtonProps = {
-  /** An emoji or a single symbol, e.g. "⚙️". */
-  icon: string;
+  icon: IconName;
   onPress: () => void;
   /** What screen readers say, e.g. "Settings". Required: the icon alone says nothing. */
   accessibilityLabel: string;
@@ -29,9 +28,7 @@ export function IconButton({ icon, onPress, accessibilityLabel, tone = 'plain' }
         tone === 'soft' && { backgroundColor: colors.primarySoft },
         pressed && styles.pressed,
       ]}>
-      <AppText style={styles.icon} accessible={false}>
-        {icon}
-      </AppText>
+      <Icon name={icon} size={iconSize.lg - 2} color="primary" />
     </Pressable>
   );
 }
@@ -43,10 +40,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  icon: {
-    fontSize: iconSize.lg,
-    lineHeight: iconSize.lg + 6,
   },
   pressed: {
     opacity: 0.6,

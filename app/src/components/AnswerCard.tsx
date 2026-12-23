@@ -2,7 +2,7 @@
 // right, orange when almost, red when wrong; the right answer big and once, with the letters
 // missed marked (domain/answerMarks.ts), and the word's meter that moves.
 
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { StyleSheet, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 

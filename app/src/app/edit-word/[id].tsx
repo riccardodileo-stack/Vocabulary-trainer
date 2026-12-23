@@ -24,7 +24,7 @@ export default function EditWordSheet() {
   };
 
   return (
-    <Screen contentContainerStyle={styles.content}>
+    <Screen sheet contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <AppText variant="title" accessibilityRole="header" style={styles.title}>
           {t.wordForm.editTitle}

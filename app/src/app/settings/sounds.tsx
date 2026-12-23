@@ -1,5 +1,7 @@
 // Sounds and vibration settings: two separate switches (services/sounds.ts, services/haptics.ts).
 
+import { Platform } from 'react-native';
+
 import { ListGroup, ListRow } from '@/components/ListGroup';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -33,7 +35,7 @@ export default function SoundsSettingsScreen() {
 
   return (
     <Screen>
-      <Section title={t.settings.sounds} hint={t.settings.soundsHint}>
+      <Section title={t.settings.sounds} hint={Platform.OS === 'android' ? t.settings.soundsHintAndroid : t.settings.soundsHint}>
         <ListGroup>
           <ListRow label={t.settings.soundsLabel} toggle={{ value: soundsEnabled, onChange: toggleSounds }} />
           <ListRow label={t.settings.hapticsLabel} toggle={{ value: hapticsEnabled, onChange: toggleHaptics }} />

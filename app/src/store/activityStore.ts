@@ -7,6 +7,7 @@ import { persist } from 'zustand/middleware';
 import { longestStreak, streakStatus, withDay, type StreakStatus } from '@/domain/activity';
 import { dayKey, type DayKey } from '@/domain/dates';
 
+import { useCelebrationStore } from './celebrationStore';
 import { persistStorage } from './persistStorage';
 
 /** Quizzes shorter than this don't count as "perfect" for the medals. */
@@ -31,19 +32,22 @@ type ActivityState = {
 
 export const useActivityStore = create<ActivityState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       days: [],
       bestStreak: 0,
       perfectQuizzes: 0,
       blockCompletions: {},
       bonusSaveDays: [],
 
-      markToday: () =>
+      markToday: () => {
+        // The first answer of the day: the streak goes up (its window waits for the end of the quiz)
+        if (!get().days.includes(dayKey())) useCelebrationStore.getState().celebrateStreak();
         set((state) => {
           const days = withDay(state.days, dayKey());
           // The best streak counts the days kept alive by a save too
           return { days, bestStreak: Math.max(state.bestStreak, streakStatus(days, dayKey(), state.bonusSaveDays).best) };
-        }),
+        });
+      },
 
       addBonusSave: (day) => set((state) => ({ bonusSaveDays: [...state.bonusSaveDays, day] })),
 

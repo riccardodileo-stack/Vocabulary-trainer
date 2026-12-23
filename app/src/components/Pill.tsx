@@ -31,6 +31,8 @@ export function Pill({ label, tone = 'neutral' }: PillProps) {
 const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
+    flexShrink: 1,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,

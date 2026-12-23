@@ -5,12 +5,14 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { HeaderButton } from '@/components/HeaderButton';
 import { MedalCelebration } from '@/components/MedalCelebration';
 import { ModerationNotice } from '@/components/ModerationNotice';
+import { StreakCelebration } from '@/components/StreakCelebration';
 import { TourOverlay } from '@/components/tour/TourOverlay';
 import { AchievementTracker } from '@/hooks/useAchievements';
 import { useAccountSession } from '@/hooks/useAccountSession';
@@ -25,6 +27,8 @@ import { useStreakSync } from '@/hooks/useStreakSync';
 import { useWordSync } from '@/hooks/useWordSync';
 import { useWordKindCheck } from '@/hooks/useWordKindCheck';
 import { useT } from '@/i18n';
+import { pageHeader } from '@/navigation/androidHeader';
+import { AndroidSheet, FULL_SHEET, SHEET_RADIUS, sheetContent } from '@/navigation/AndroidSheet';
 import { flushErrors, installErrorReports, setErrorPlace } from '@/services/errorReports';
 import { configureNotifications } from '@/services/reminders';
 import { useAccountStore } from '@/store/accountStore';
@@ -69,6 +73,11 @@ export default function RootLayout() {
   const signedIn = account === 'ready';
 
   useApplyThemePreference();
+  // The window behind everything: white by default, it flashed when the settings opened or closed
+  const background = navigationTheme.colors.background;
+  useEffect(() => {
+    if (Platform.OS !== 'web') SystemUI.setBackgroundColorAsync(background).catch(() => undefined);
+  }, [background]);
   useAccountSession(hydrated);
   useReminderSync(hydrated);
   // Kinds of word guessed offline are checked on Wiktionary in the background
@@ -118,12 +127,18 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={navigationTheme}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      {/* Its color is what shows for a moment while a page opens or closes on Android */}
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: navigationTheme.colors.background }}>
       <AchievementTracker />
       <ModerationNotice />
+      {signedIn && setupDone ? <StreakCelebration /> : null}
       {signedIn && setupDone ? <MedalCelebration /> : null}
       {/* Back button: just the arrow (otherwise iOS writes the name of the previous route, e.g. "(tabs)") */}
-      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+      <Stack
+        screenOptions={{ headerBackButtonDisplayMode: 'minimal', ...pageHeader }}
+        screenLayout={({ children, options }) =>
+          Platform.OS === 'android' && options.presentation === 'formSheet' ? <AndroidSheet>{children}</AndroidSheet> : children
+        }>
         <Stack.Protected guard={!setupDone}>
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         </Stack.Protected>
@@ -137,9 +152,10 @@ export default function RootLayout() {
             name="add-word"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -150,9 +166,10 @@ export default function RootLayout() {
             name="medal/[id]"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -167,9 +184,10 @@ export default function RootLayout() {
             name="daily-topics"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -177,9 +195,11 @@ export default function RootLayout() {
             name="daily-goal"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.5, 1],
-              sheetCornerRadius: 28,
+              // Android: the handle takes some room
+              sheetAllowedDetents: [Platform.OS === 'android' ? 0.56 : 0.5, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -187,9 +207,10 @@ export default function RootLayout() {
             name="quiz-filters"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -197,9 +218,10 @@ export default function RootLayout() {
             name="streak"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -208,9 +230,10 @@ export default function RootLayout() {
             name="learned-words"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -219,9 +242,10 @@ export default function RootLayout() {
             name="friends"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -229,9 +253,10 @@ export default function RootLayout() {
             name="friend/[id]"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.75, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.75, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -239,9 +264,10 @@ export default function RootLayout() {
             name="edit-word/[id]"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -249,9 +275,10 @@ export default function RootLayout() {
             name="report/[id]"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -259,9 +286,10 @@ export default function RootLayout() {
             name="friend-words/[id]"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -269,9 +297,10 @@ export default function RootLayout() {
             name="medals"
             options={{
               presentation: 'formSheet',
+              ...sheetContent,
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.6, 1],
-              sheetCornerRadius: 28,
+              sheetAllowedDetents: [0.6, FULL_SHEET],
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />

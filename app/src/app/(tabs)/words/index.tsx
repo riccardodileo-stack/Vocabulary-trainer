@@ -3,7 +3,7 @@
 // the most mistaken first, each with how many times.
 
 import { Stack, router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -24,6 +24,7 @@ import { MASTERED_BOX, reviewBox } from '@/domain/review';
 import { normalizeText, removeAccents } from '@/domain/text';
 import type { Word } from '@/domain/word';
 import { useT } from '@/i18n';
+import { tabHeader } from '@/navigation/androidHeader';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
@@ -225,6 +226,7 @@ export default function WordsScreen() {
     <>
       <Stack.Screen
         options={{
+          ...tabHeader,
           title: t.words.title,
           headerRight: () => <HeaderButton label="+" onPress={openNewWord} accessibilityLabel={t.words.add} />,
         }}
@@ -329,6 +331,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   toolbar: {
+    gap: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -2,7 +2,7 @@
 // a switch or a chevron. Used by the settings and the profile.
 
 import { Children, isValidElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 
@@ -71,6 +71,8 @@ export function ListRow({ icon, label, hint, value, onPress, toggle }: ListRowPr
           value={toggle.value}
           onValueChange={toggle.onChange}
           trackColor={{ true: colors.primary, false: colors.track }}
+          // Android would color it with the accent of the phone
+          thumbColor={Platform.OS === 'android' ? '#ffffff' : undefined}
           accessibilityLabel={label}
         />
       ) : null}

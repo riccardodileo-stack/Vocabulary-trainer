@@ -20,6 +20,7 @@ import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useT, useUiLanguage } from '@/i18n';
+import { tabHeader } from '@/navigation/androidHeader';
 import { useChallengeStore } from '@/store/challengeStore';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -97,7 +98,7 @@ export default function ChallengesScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t.challenges.title }} />
+      <Stack.Screen options={{ ...tabHeader, title: t.challenges.title }} />
 
       <Screen tab="/challenges" refreshControl={refreshControl}>
         <TourTarget id="challenges.rewards" style={styles.tourGroup}>

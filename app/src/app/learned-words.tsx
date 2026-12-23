@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
@@ -91,4 +91,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   word: { flex: 1 },
-});
+});

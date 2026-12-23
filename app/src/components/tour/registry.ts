@@ -3,7 +3,7 @@
 // when it isn't already well in view).
 
 import type { ComponentRef, RefObject } from 'react';
-import type { ScrollView, View } from 'react-native';
+import { Platform, StatusBar, type ScrollView, type View } from 'react-native';
 
 export type TourRect = { x: number; y: number; width: number; height: number };
 
@@ -29,16 +29,39 @@ export function registerTarget(id: string, entry: Entry): () => void {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * On Android the page starts below the header and never goes above 0: no space to learn there.
+ * Asking for a place out of the page would even confuse the positions measured later.
+ */
+const ANDROID = Platform.OS === 'android';
+
 /** Room left free below the header, and at the bottom (tab bar and the tour's bubble). */
 const TOP_GAP = 12;
 const BOTTOM_ROOM = 120;
 /** Without a page (an element outside a Screen): what counts as the top of the screen. */
 const DEFAULT_TOP = 100;
 
-function measureInWindow(view: ViewRef): Promise<TourRect | null> {
+/** A view at the top left corner of the screen (TourOrigin in TourOverlay.tsx). */
+let origin: RefObject<ViewRef | null> | null = null;
+
+export function setTourOrigin(view: RefObject<ViewRef | null> | null) {
+  origin = view;
+}
+
+function measureRaw(view: ViewRef): Promise<TourRect | null> {
   return new Promise((resolve) => {
     view.measureInWindow((x, y, width, height) => resolve(width > 0 && height > 0 ? { x, y, width, height } : null));
   });
+}
+
+/**
+ * Position from the top left corner of the screen. Android counts from below the status bar,
+ * iOS from the top: the corner is measured too, and taken away.
+ */
+async function measureInWindow(view: ViewRef): Promise<TourRect | null> {
+  const corner = origin?.current;
+  const [rect, zero] = await Promise.all([measureRaw(view), corner ? measureRaw(corner) : null]);
+  return rect && zero ? { ...rect, x: rect.x - zero.x, y: rect.y - zero.y } : rect;
 }
 
 function innerView(entry: Entry): ViewRef | null {
@@ -49,7 +72,7 @@ function innerView(entry: Entry): ViewRef | null {
 /** Where the visible part of the page starts (below header and status bar). */
 async function visibleTop(entry: Entry): Promise<number> {
   const scroll = entry.scroll?.current as unknown as ViewRef | null;
-  const inset = entry.topInset?.current;
+  const inset = ANDROID ? 0 : entry.topInset?.current;
   const header = entry.header?.current ?? 0;
   if (!scroll || inset == null) return Math.max(DEFAULT_TOP, header + TOP_GAP);
   const frame = await measureInWindow(scroll);
@@ -75,6 +98,16 @@ async function scrollIntoView(entry: Entry): Promise<void> {
   });
   const [frame, content] = await Promise.all([measureInWindow(scroll as unknown as ViewRef), measureInWindow(inner)]);
   if (contentY === null || !frame || !content) return;
+  if (ANDROID) {
+    // A page without a header (the Home) starts under the clock
+    const clock = Math.max(0, (StatusBar.currentHeight ?? 0) - frame.y);
+    const place = Math.min(Math.max(contentY - TOP_GAP - clock, 0), Math.max(0, content.height - frame.height));
+    if (Math.abs(place - (frame.y - content.y)) >= 2) {
+      scroll.scrollTo({ y: place, animated: true });
+      await wait(400);
+    }
+    return;
+  }
   // Whenever the page is seen nearer the top than ever, that is the real space above it
   const seen = content.y - frame.y;
   if (entry.topInset && seen > (entry.topInset.current ?? -1)) entry.topInset.current = seen;

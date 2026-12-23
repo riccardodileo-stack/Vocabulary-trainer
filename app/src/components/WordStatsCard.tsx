@@ -48,10 +48,11 @@ export function WordStatsCard({ word }: { word: Word }) {
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
   },
   title: {
-    flex: 1,
+    flexGrow: 1,
   },
 });

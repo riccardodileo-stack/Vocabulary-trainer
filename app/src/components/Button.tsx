@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { fontWeight, radius, spacing, touchTarget, useTheme } from '@/theme';
+import { fontWeight, iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
+import { Icon, type IconName } from './Icon';
 
 type ButtonProps = {
   label: string;
@@ -19,8 +20,8 @@ type ButtonProps = {
   size?: 'md' | 'sm';
   disabled?: boolean;
   accessibilityLabel?: string;
-  /** Small symbol before the label (e.g. a SymbolView). */
-  icon?: ReactNode;
+  /** Small symbol before the label, in the color of the label; or a drawing of its own. */
+  icon?: IconName | ReactElement;
 };
 
 /** Rounded button. */
@@ -50,8 +51,8 @@ export function Button({ label, onPress, tone = 'primary', size = 'md', disabled
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}>
-      {icon}
-      <AppText variant={size === 'sm' ? 'small' : 'bodyBold'} color={toneStyle.color} style={size === 'sm' && styles.smallLabel}>
+      {typeof icon === 'string' ? <Icon name={icon} size={size === 'sm' ? iconSize.sm - 2 : iconSize.sm + 2} color={toneStyle.color} /> : icon}
+      <AppText variant={size === 'sm' ? 'small' : 'bodyBold'} color={toneStyle.color} style={[styles.label, size === 'sm' && styles.smallLabel]}>
         {label}
       </AppText>
     </Pressable>
@@ -77,6 +78,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm - 2,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
+  },
+  // With an icon a long label wraps instead of going out
+  label: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   smallLabel: {
     fontWeight: fontWeight.bold,

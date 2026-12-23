@@ -58,6 +58,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "symbols": "node scripts/symbol-glyphs.mjs",
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",

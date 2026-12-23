@@ -1,4 +1,4 @@
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from '@/components/SymbolView';
 import { StyleSheet, View } from 'react-native';
 
 import type { AchievementId, MedalTier } from '@/domain/achievements';

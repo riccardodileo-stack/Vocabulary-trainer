@@ -7,7 +7,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { dayKey } from '@/domain/dates';
 import type { LanguageCode } from '@/domain/languages';
 import { outcomeHaptic, outcomeSound, trainingOutcome } from '@/domain/outcome';
 import type { Word } from '@/domain/word';
@@ -55,9 +54,6 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
   // "Show an example" used on this question: a right answer then doesn't move the word forward
   const [exampleUsed, setExampleUsed] = useState(false);
   const recorded = useRef(false);
-  // The first training of the day: its end screen celebrates the streak (once)
-  const trainedToday = useActivityStore((state) => state.days.includes(dayKey()));
-  const [trainedBefore, setTrainedBefore] = useState(trainedToday);
 
   // Our example sentences of the built-in words of the round: asked for once at the start and
   // waited for 3 s at most (services/bankExamples.ts), then the round starts anyway
@@ -69,7 +65,7 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
   const question = (finished ? undefined : reviewing ? reviewed[reviewIndex] : questions[index]) as Q | undefined;
   const isLast = reviewing ? reviewIndex === reviewed.length - 1 : index === questions.length - 1;
 
-  // The medals won meanwhile wait for the end screen (store/celebrationStore.ts)
+  // The streak of the day and the medals won meanwhile wait for the end screen (store/celebrationStore.ts)
   useBusy(!finished && questions.length > 0);
 
   const showResults = () => {
@@ -99,8 +95,6 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
     /** Where we are, in the round or among the mistakes asked again. */
     index: reviewing ? reviewIndex : index,
     count: reviewing ? reviewed.length : questions.length,
-    /** With this round the streak went up: today was not a training day yet. */
-    firstToday: trainedToday && !trainedBefore,
     /** Every mistake was already asked again: the end screen doesn't offer it. */
     reviewDone,
     markExampleUsed: () => setExampleUsed(true),
@@ -145,7 +139,6 @@ export function useTrainingRound<Q extends { word: Word }, O>(build: (options: O
     /** A new round with these options ("Again"). */
     restart: (next: O) => {
       recorded.current = false;
-      setTrainedBefore(true);
       setQuestions(build(next));
       setIndex(0);
       setPhase('main');

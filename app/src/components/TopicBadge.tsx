@@ -1,4 +1,6 @@
-import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
+
+import { SymbolView, type GlyphName } from '@/components/SymbolView';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -22,7 +24,7 @@ const TOPIC_SYMBOLS = {
   sport: { ios: 'figure.run', material: 'directions_run' },
   culture: { ios: 'paintpalette.fill', material: 'palette' },
   feelings: { ios: 'heart.fill', material: 'favorite' },
-} satisfies Record<TopicId, { ios: SFSymbol; material: AndroidSymbol }>;
+} satisfies Record<TopicId, { ios: SFSymbol; material: GlyphName }>;
 
 export function TopicIcon({ topic, compact = false, large = false }: { topic: TopicId; compact?: boolean; large?: boolean }) {
   const { scheme } = useTheme();
@@ -134,4 +136,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs + 2,
   },
-});
+});

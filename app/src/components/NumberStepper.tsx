@@ -71,6 +71,7 @@ export function NumberStepper({
     <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.border }]}>
       {stepButton(-1, decreaseLabel, '−')}
       <TextInput
+        allowFontScaling={false}
         value={draft ?? String(value)}
         onFocus={() => setDraft(String(value))}
         onChangeText={(text) => setDraft(text.replace(/\D/g, '').slice(0, String(max).length))}

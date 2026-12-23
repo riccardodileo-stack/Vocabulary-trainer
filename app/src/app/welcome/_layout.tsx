@@ -4,12 +4,13 @@
 import { Stack } from 'expo-router';
 
 import { useT } from '@/i18n';
+import { pageHeader } from '@/navigation/androidHeader';
 
 export default function WelcomeLayout() {
   const t = useT();
 
   return (
-    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...pageHeader }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="guest" options={{ title: t.welcome.guestTitle }} />
       <Stack.Screen name="email" options={{ title: t.welcome.emailScreenTitle }} />

@@ -4,11 +4,11 @@
 // what happens and resets it for each question (key = the question).
 
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { LanguageCode } from '@/domain/languages';
 import { useT } from '@/i18n';
-import { spacing, useTheme } from '@/theme';
+import { MAX_TEXT_GROWTH, spacing, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
 import { Appear } from './Appear';
@@ -29,11 +29,16 @@ type ExampleHintProps = {
   hint: string;
   /** Small text under the sentence once used. */
   usedNote: string;
+  /** Little room (keyboard open): the button alone. */
+  compact?: boolean;
 };
 
-export function ExampleHint({ load, highlight, language, onUse, disabled, hint, usedNote }: ExampleHintProps) {
+export function ExampleHint({ load, highlight, language, onUse, disabled, hint, usedNote, compact = false }: ExampleHintProps) {
   const t = useT();
   const { colors } = useTheme();
+  // Narrow screen or large text: next to the button there would be room for two words a line
+  const { width, fontScale } = useWindowDimensions();
+  const beside = width / Math.min(Math.max(fontScale, 1), MAX_TEXT_GROWTH) >= 330;
   const [sentence, setSentence] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'none'>('idle');
 
@@ -59,9 +64,11 @@ export function ExampleHint({ load, highlight, language, onUse, disabled, hint, 
       <Appear from="down" exit={false}>
         <Card style={styles.card}>
           <HighlightedText text={sentence} terms={[highlight]} language={language} />
-          <AppText variant="small" color="textMuted">
-            {usedNote}
-          </AppText>
+          {compact ? null : (
+            <AppText variant="small" color="textMuted">
+              {usedNote}
+            </AppText>
+          )}
         </Card>
       </Appear>
     );
@@ -76,15 +83,17 @@ export function ExampleHint({ load, highlight, language, onUse, disabled, hint, 
   }
 
   return (
-    <View style={styles.row}>
+    <View style={beside ? styles.row : styles.stacked}>
       {state === 'loading' ? (
         <ActivityIndicator color={colors.primary} />
       ) : (
         <Button label={t.exampleHint.show} size="sm" tone="secondary" disabled={disabled} onPress={open} />
       )}
-      <AppText variant="small" color="textMuted" style={styles.flex}>
-        {hint}
-      </AppText>
+      {compact ? null : (
+        <AppText variant="small" color="textMuted" style={beside && styles.flex}>
+          {hint}
+        </AppText>
+      )}
     </View>
   );
 }
@@ -93,4 +102,5 @@ const styles = StyleSheet.create({
   card: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1, minWidth: 0 },
+  stacked: { gap: spacing.xs, alignItems: 'flex-start' },
 });

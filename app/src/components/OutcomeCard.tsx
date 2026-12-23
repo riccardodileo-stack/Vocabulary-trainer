@@ -1,7 +1,7 @@
 // The card at the top of an end screen (training, challenge round, challenge match): its color,
 // symbol and Goricheco change with how it went (domain/outcome.ts). The score goes inside.
 
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 

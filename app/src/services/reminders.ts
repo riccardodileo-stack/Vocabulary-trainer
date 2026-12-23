@@ -29,6 +29,10 @@ export async function ensureNotificationPermission(): Promise<boolean> {
       name: 'Daily reminder',
       // eslint-disable-next-line import/namespace -- re-exported with `export *`, the lint rule can't follow it
       importance: Notifications.AndroidImportance.DEFAULT,
+    }).catch((error) => {
+      // Expo Go of SDK 58 fails here on Android, whatever the options. The reminders arrive anyway,
+      // on the default channel: the failure must not stop the switch from turning on
+      console.warn('Notification channel error:', error);
     });
   }
 
@@ -67,4 +71,16 @@ export async function cancelReminders(): Promise<void> {
 /** "20:00" */
 export function formatTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** DEBUG: a notification in a few seconds, on the same channel. The waiting reminders stay. */
+export async function sendTestReminder(title: string, body: string): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    content: { title, body, sound: true },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: new Date(Date.now() + 5000),
+      channelId: Platform.OS === 'android' ? CHANNEL_ID : undefined,
+    },
+  });
 }

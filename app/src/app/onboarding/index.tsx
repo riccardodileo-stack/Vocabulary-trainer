@@ -15,7 +15,7 @@ export default function OnboardingHello() {
   const t = useT();
 
   return (
-    <Screen trackViewport contentContainerStyle={styles.container}>
+    <Screen trackViewport noHeader contentContainerStyle={styles.container}>
       <View style={styles.hero}>
         <GorichecoPose scene="welcome" style={styles.mascot} />
         <AppText variant="hero" accessibilityRole="header" style={styles.centered}>
@@ -35,7 +35,6 @@ export default function OnboardingHello() {
 const styles = StyleSheet.create({
   container: {
     gap: spacing.lg,
-    paddingTop: spacing.xxl * 2,
   },
   hero: {
     alignItems: 'center',

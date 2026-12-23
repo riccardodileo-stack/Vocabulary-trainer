@@ -1,10 +1,10 @@
 // The window that opens when a medal level is won: the medal pops in with a light behind it,
 // confetti, its sound and vibration. Rendered once by the root layout, in a transparent Modal
-// like the tour. It waits until the user has finished what he is doing: a quiz or a round
-// (store/celebrationStore.ts `busy`), a sheet or a page open over the tabs, the tour.
+// like the tour. It waits for its turn (hooks/useCelebrationTurn.ts): the end of the quiz, then the
+// window of the streak.
 
-import { SymbolView } from 'expo-symbols';
-import { router, useSegments } from 'expo-router';
+import { SymbolView } from '@/components/SymbolView';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -21,11 +21,11 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { ACHIEVEMENT_RULES, MEDAL_TIERS } from '@/domain/achievements';
+import { useCelebrationTurn } from '@/hooks/useCelebrationTurn';
 import { useT } from '@/i18n';
 import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { useCelebrationStore, type WonMedal } from '@/store/celebrationStore';
-import { useOnboardingStore } from '@/store/onboardingStore';
 import { iconSize, radius, spacing, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -33,11 +33,6 @@ import { Button } from './Button';
 import { Confetti } from './Confetti';
 import { MedalEmblem, MEDAL_MARKS } from './MedalVisuals';
 
-/** Screens over which the window may open: the tabs, and the end screens (when not busy). */
-const OPEN_OVER = ['(tabs)', 'quiz', 'choice'];
-/** After the end screen of a quiz: its own confetti and sound come first. */
-const AFTER_QUIZ_MS = 2600;
-const AFTER_MS = 700;
 const EMBLEM_SIZE = 132;
 /** The Modal needs a moment to go before another one can open. */
 const BETWEEN_MS = 450;
@@ -45,19 +40,15 @@ const BETWEEN_MS = 450;
 export function MedalCelebration() {
   const [medal, setMedal] = useState<WonMedal | null>(null);
   const next = useCelebrationStore((state) => state.medals[0]);
-  const busy = useCelebrationStore((state) => state.busy > 0);
-  const tourActive = useOnboardingStore((state) => state.tourActive);
-  const segments: string[] = useSegments();
-  const place = segments[0];
-  // Pages inside a tab where the user is typing (a new word, the profile) wait too
-  const typing = place === '(tabs)' && segments.length > 2;
-  const free = !busy && !tourActive && !typing && OPEN_OVER.includes(place);
+  // The streak of the day comes first
+  const streakDay = useCelebrationStore((state) => state.streakDay);
+  const turn = useCelebrationTurn(next !== undefined && !streakDay && !medal);
 
   useEffect(() => {
-    if (!next || medal || !free) return;
-    const timer = setTimeout(() => setMedal(next), place === '(tabs)' ? AFTER_MS : AFTER_QUIZ_MS);
+    if (!turn || !next) return;
+    const timer = setTimeout(() => setMedal(next), 0);
     return () => clearTimeout(timer);
-  }, [next, medal, free, place]);
+  }, [turn, next]);
 
   const close = () => {
     useCelebrationStore.getState().shown();

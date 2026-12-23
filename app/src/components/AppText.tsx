@@ -1,19 +1,46 @@
-import { Text, type TextProps, type TextStyle } from 'react-native';
+import { Platform, Text, type TextProps, type TextStyle } from 'react-native';
 
-import { fontSize, fontWeight, useTextScale, useTheme, type ThemeColors } from '@/theme';
+import { fontSize, fontWeight, MAX_TEXT_GROWTH, useTextScale, useTheme, type ThemeColors } from '@/theme';
 
 type Variant = 'display' | 'hero' | 'title' | 'large' | 'body' | 'bodyBold' | 'small' | 'caption';
 
 export type AppTextProps = TextProps & {
   variant?: Variant;
   color?: keyof ThemeColors;
+  /** Never follows the text size of the phone: labels in tight places (tab bar, choices, counters). */
+  fixed?: boolean;
+};
+
+/**
+ * How much the text can grow with the size chosen in the phone's settings. What is read grows up
+ * to 30%; titles, already big, less; big numbers not at all (they live in tiles). Without a limit
+ * the largest sizes broke every screen.
+ */
+const MAX_GROWTH: Record<Variant, number> = {
+  display: 1,
+  hero: 1.1,
+  title: 1.15,
+  large: MAX_TEXT_GROWTH,
+  body: MAX_TEXT_GROWTH,
+  bodyBold: MAX_TEXT_GROWTH,
+  small: MAX_TEXT_GROWTH,
+  caption: 1.15,
 };
 
 /** Text with the app typography and theme colors. Use it instead of <Text>. */
-export function AppText({ variant = 'body', color = 'text', style, ...rest }: AppTextProps) {
+export function AppText({ variant = 'body', color = 'text', fixed = false, adjustsFontSizeToFit, style, ...rest }: AppTextProps) {
   const { colors } = useTheme();
   const scale = useTextScale();
-  return <Text style={[scaled(VARIANTS[variant], scale), { color: colors[color] }, style]} {...rest} />;
+  return (
+    <Text
+      // On Android a text that shrinks to fit can disappear when it changes (React Native bug)
+      adjustsFontSizeToFit={Platform.OS === 'ios' && adjustsFontSizeToFit}
+      allowFontScaling={!fixed && !adjustsFontSizeToFit}
+      maxFontSizeMultiplier={MAX_GROWTH[variant]}
+      style={[scaled(VARIANTS[variant], scale), { color: colors[color] }, style]}
+      {...rest}
+    />
+  );
 }
 
 /** Sizes are for a 393pt wide screen; useTextScale adapts them to the actual width. */

@@ -128,7 +128,7 @@ export default function EditProfileScreen() {
               })}
             </View>
           </Card>
-          <Button label={t.editProfile.choosePhoto} tone="secondary" onPress={choosePhoto} />
+          <Button icon="photo" label={t.editProfile.choosePhoto} tone="secondary" onPress={choosePhoto} />
           {avatar.kind === 'photo' ? (
             <Button
               label={t.editProfile.removePhoto}

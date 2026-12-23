@@ -45,32 +45,42 @@ export function GorichecoPose({ scene, style }: {
       importantForAccessibility="no-hide-descendants"
       style={style}
     >
-      {failed ? (
+      {/* On a slow Android the page takes seconds: meanwhile the picture, not an empty space */}
+      {failed || (Platform.OS === 'android' && !ready) ? (
         <Image
           source={require('./goricheco-statico.png')}
           contentFit="contain"
           style={StyleSheet.absoluteFill}
         />
-      ) : (
-        <Superficie
-          state={{
-            mode: 'preview',
-            active: active && ready && reducedMotion === false,
-            reducedMotion: reducedMotion !== false,
-            compact: false,
-            edgeInset: 0,
-          }}
-          pose={poses[scene]}
-          onSceneEvent={onSceneEvent}
-          dom={{
-            useExpoDOMWebView: Platform.OS !== 'ios',
-            scrollEnabled: false,
-            style: { width: '100%', height: '100%', backgroundColor: 'transparent' },
-            onContentProcessDidTerminate: () => setFailed(true),
-            onRenderProcessGone: () => setFailed(true),
-          }}
-        />
+      ) : null}
+      {failed ? null : (
+        // Until it says it is ready the page can be an error of the system: it stays hidden
+        <View style={[StyleSheet.absoluteFill, Platform.OS === 'android' && !ready && styles.waiting]}>
+          <Superficie
+            state={{
+              mode: 'preview',
+              active: active && ready && reducedMotion === false,
+              reducedMotion: reducedMotion !== false,
+              compact: false,
+              edgeInset: 0,
+            }}
+            pose={poses[scene]}
+            onSceneEvent={onSceneEvent}
+            dom={{
+              useExpoDOMWebView: Platform.OS !== 'ios',
+              scrollEnabled: false,
+              style: { width: '100%', height: '100%', backgroundColor: 'transparent' },
+              onError: () => setFailed(true),
+              onContentProcessDidTerminate: () => setFailed(true),
+              onRenderProcessGone: () => setFailed(true),
+            }}
+          />
+        </View>
       )}
     </View>
   );
-}
+}
+
+const styles = StyleSheet.create({
+  waiting: { opacity: 0.01 },
+});

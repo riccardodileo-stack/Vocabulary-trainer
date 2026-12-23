@@ -23,7 +23,7 @@ export function HeaderButton({ label, onPress, accessibilityLabel }: HeaderButto
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <AppText variant="bodyBold" color="primary" style={isSymbol && styles.symbol}>
+      <AppText fixed variant="bodyBold" color="primary" style={isSymbol && styles.symbol}>
         {label}
       </AppText>
     </Pressable>

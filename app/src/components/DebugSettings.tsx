@@ -2,6 +2,7 @@
 // of the Settings with options for testing: challenges without tokens for this account, and the
 // first launch again (questions, first words, tour; the words already there are kept).
 
+import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
 import { ChallengeSymbol } from '@/components/ChallengeParts';
@@ -48,6 +49,12 @@ export function DebugSettings() {
           label={t.settings.debugFirstRun}
           hint={t.settings.debugFirstRunHint}
           onPress={() => useOnboardingStore.getState().restart()}
+        />
+        <ListRow
+          icon={<ChallengeSymbol name="debug" size={22} color="textMuted" />}
+          label={t.debug.title}
+          hint={t.debug.hint}
+          onPress={() => router.push('/settings/debug')}
         />
       </ListGroup>
     </Section>

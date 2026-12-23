@@ -148,7 +148,12 @@ export function GorichecoHome({
         importantForAccessibility="no-hide-descendants"
         style={[styles.stage, compact && styles.stageCompact]}
       >
-        {!failed && <Superficie state={state} onSceneEvent={onSceneEvent} dom={surfaceOptions} />}
+        {!failed && (
+          // Until it says it is ready the page can be empty or an error: only the picture is seen
+          <View style={[StyleSheet.absoluteFill, Platform.OS === 'android' && !ready && styles.waiting]}>
+            <Superficie state={state} onSceneEvent={onSceneEvent} dom={surfaceOptions} />
+          </View>
+        )}
         {(failed || !ready) && (
           <Image
             source={require('./goricheco-statico.png')}
@@ -186,6 +191,8 @@ const STAGE_HEIGHT = 151;
 const COMPACT_STAGE_HEIGHT = 124;
 
 const styles = StyleSheet.create({
+  // Not 0: a page that is not drawn at all could stop before saying it is ready
+  waiting: { opacity: 0.01 },
   row: {
     flexDirection: 'row',
     gap: spacing.xs,

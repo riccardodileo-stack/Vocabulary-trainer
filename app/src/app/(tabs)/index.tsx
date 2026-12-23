@@ -1,8 +1,7 @@
 import { GorichecoHome } from '@/components/goricheco/GorichecoHome';
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from '@/components/SymbolView';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { StreakTile } from '@/components/ProfileVisuals';
 import { AppText } from '@/components/AppText';
 import { DailyWordsCard } from '@/components/DailyWordsCard';
@@ -18,7 +17,7 @@ import { useProfileStore } from '@/store/profileStore';
 import { useActivePair, useSettingsStore } from '@/store/settingsStore';
 import { useWordsOfPair } from '@/store/wordStore';
 import { useOnboardingStore } from '@/store/onboardingStore';
-import { barHeight, fontSize, iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
+import { barHeight, iconSize, radius, spacing, touchTarget, useNarrowLayout, useTheme, tileNumberSize } from '@/theme';
 
 const SYMBOLS = {
   words: { ios: 'book.fill', android: 'menu_book', web: 'menu_book' },
@@ -32,9 +31,7 @@ export default function HomeScreen() {
   const t = useT();
   const language = useUiLanguage();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
-  const largeText = fontScale >= 1.4;
+  const narrow = useNarrowLayout();
   const pair = useActivePair();
   const words = useWordsOfPair(pair);
   const name = useProfileStore((state) => state.name)?.trim();
@@ -93,12 +90,12 @@ export default function HomeScreen() {
     <Screen
       tab="/"
       trackViewport
-      contentContainerStyle={Platform.OS === 'android' && { paddingTop: insets.top + spacing.lg }}
+      noHeader
     >
       <GorichecoHome
         greeting={greeting}
         bubbleColor={colors.card}
-        compact={largeText}
+        compact={narrow}
         visible={!tourActive}
         languageSelector={
           <TourTarget id="home.languages">
@@ -108,8 +105,8 @@ export default function HomeScreen() {
       />
 
       <TourTarget id="home.stats">
-      <View style={[styles.stats, largeText && styles.statsStacked]}>
-        <StreakTile stacked={largeText} />
+      <View style={styles.stats}>
+        <StreakTile />
         {stats.map((stat) => {
           const value = numberFormat.format(stat.value);
 
@@ -123,7 +120,7 @@ export default function HomeScreen() {
               accessibilityLabel={`${value} ${stat.label}`}
               style={({ pressed }) => [
                 styles.stat,
-                !largeText && styles.statInRow,
+                styles.statInRow,
                 { backgroundColor: colors.card, borderColor: colors.border },
                 pressed && styles.pressed,
               ]}>
@@ -140,10 +137,10 @@ export default function HomeScreen() {
                   <SymbolView name={stat.symbol} size={iconSize.sm} tintColor={stat.tint} accessible={false} />
                 </View>
               </View>
-              <AppText variant="display" style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>
+              <AppText variant="display" numberOfLines={1} style={{ fontSize: tileNumberSize(value) }}>
                 {value}
               </AppText>
-              <AppText variant="small" color="textMuted">
+              <AppText fixed variant="small" color="textMuted">
                 {stat.label}
               </AppText>
             </Pressable>
@@ -236,7 +233,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: spacing.sm },
-  statsStacked: { flexDirection: 'column' },
   stat: {
     padding: spacing.md,
     gap: spacing.xs,
@@ -254,7 +250,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statValue: { fontSize: fontSize.hero },
   review: {
     borderRadius: radius.lg,
     padding: spacing.lg,
@@ -295,4 +290,4 @@ const styles = StyleSheet.create({
   },
   reviewButtonLabel: { flex: 1 },
   pressed: { opacity: 0.78 },
-});
+});

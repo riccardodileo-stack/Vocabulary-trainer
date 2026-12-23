@@ -46,8 +46,8 @@ export function useSectionTours(enabled: boolean) {
   const pathname = usePathname();
   const ready = useOnboardingStore((state) => state.tourDone === true && !state.tourActive);
   const seen = useOnboardingStore((state) => state.toursSeen);
-  // Not together with the window of a medal
-  const celebrating = useCelebrationStore((state) => state.medals.length > 0);
+  // Not together with the window of a medal or of the streak
+  const celebrating = useCelebrationStore((state) => state.streakDay || state.medals.length > 0);
   const section = enabled && ready && !celebrating ? sectionTourAt(pathname, seen) : null;
 
   useEffect(() => {

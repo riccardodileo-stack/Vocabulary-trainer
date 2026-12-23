@@ -1,8 +1,11 @@
-import { createContext, useMemo, useRef, type ComponentRef, type RefObject } from 'react';
-import { FlatList, ScrollView, StyleSheet, View, type FlatListProps, type ScrollViewProps } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { FlatList, Platform, ScrollView, StyleSheet, TextInput, View, type FlatListProps, type ScrollViewProps } from 'react-native';
 
 import { LayoutAnimationConfig } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardSpace } from '@/hooks/useKeyboardSpace';
+import { TabBarSpace } from '@/navigation/tabBarSpace';
 import { useTabSwipe, type TabRoute } from '@/navigation/tabSwipe';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { spacing, useTheme } from '@/theme';
@@ -11,6 +14,21 @@ type TabSwipeProps = {
   /** Set on the root screen of a tab to switch tabs with a horizontal swipe. */
   tab?: TabRoute;
 };
+
+const ANDROID = Platform.OS === 'android';
+
+/**
+ * Android draws under the system bars and does not move the content by itself, as iOS does: the
+ * space at the bottom (tab bar or system buttons) and, without a header, at the top (clock).
+ */
+function useAndroidInsets(noHeader = false) {
+  const insets = useSafeAreaInsets();
+  const tabBar = useContext(TabBarSpace);
+  return {
+    top: ANDROID && noHeader ? insets.top : 0,
+    bottom: tabBar || (ANDROID ? insets.bottom : 0),
+  };
+}
 
 /** The scroll view of the screen (the guided tour scrolls to the element it highlights). */
 export const ScreenScroll = createContext<RefObject<ComponentRef<typeof ScrollView> | null> | null>(null);
@@ -35,6 +53,7 @@ type ScrollLike = { measureInWindow: ComponentRef<typeof View>['measureInWindow'
  * after, the largest value counts.
  */
 function measureTopInsetOf(getScroll: () => unknown, topInset: RefObject<number | null>) {
+  if (ANDROID) return;
   const measure = () => {
     const scroll = getScroll() as ScrollLike | null;
     const inner = scroll?.getInnerViewRef?.();
@@ -61,6 +80,10 @@ function measureTopInsetOf(getScroll: () => unknown, topInset: RefObject<number 
 export function Screen({
   tab,
   trackViewport = false,
+  noHeader = false,
+  sheet = false,
+  keyboardReveal,
+  keepVisible,
   contentContainerStyle,
   style,
   children,
@@ -69,7 +92,17 @@ export function Screen({
   onContentSizeChange,
   scrollEventThrottle,
   ...rest
-}: ScrollViewProps & TabSwipeProps & { trackViewport?: boolean }) {
+}: ScrollViewProps & TabSwipeProps & {
+  trackViewport?: boolean;
+  /** The page has no header: on Android the content starts under the clock and slides behind a strip. */
+  noHeader?: boolean;
+  /** Inside a sheet: on Android it already moves with the keyboard by itself. */
+  sheet?: boolean;
+  /** Android: what must stay visible under the field being written (a button, the answer). */
+  keyboardReveal?: number;
+  /** Android: what must not go out at the top meanwhile (the word asked). It wins over `keyboardReveal`. */
+  keepVisible?: RefObject<ComponentRef<typeof View> | null>;
+}) {
   const { colors } = useTheme();
   const swipeHandlers = useTabSwipe(tab);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -85,6 +118,44 @@ export function Screen({
       return () => { currentListeners.delete(listener); };
     },
   }), []);
+  const space = useAndroidInsets(noHeader);
+  const insets = useSafeAreaInsets();
+  const { space: keyboard, onPageLayout } = useKeyboardSpace(!sheet, insets.bottom);
+
+  // Android: with the keyboard open the page is shorter; the field being written is brought into view
+  const offset = useRef(0);
+  const reveal = () => {
+    const input = TextInput.State.currentlyFocusedInput();
+    const page = scrollRef.current;
+    if (!input || !page) return;
+    input.measureInWindow((_x, top, _w, height) => {
+      (page as unknown as ScrollLike).measureInWindow((_px, pageTop, _pw, pageHeight) => {
+        const under = top + height - (pageTop + pageHeight);
+        const scroll = (firstTop: number) => {
+          // The field and what follows it, without pushing out at the top what must be read (or the
+          // field itself); the field comes before everything
+          const wanted = Math.min(under + (keyboardReveal ?? spacing.lg), firstTop - pageTop - spacing.sm);
+          const move = Math.max(wanted, under + spacing.xs);
+          // A quiz (keyboardReveal) goes back too, to show as much of the question as possible
+          if (move > 1 || (keyboardReveal !== undefined && move < -1)) page.scrollTo({ y: Math.max(0, offset.current + move) });
+        };
+        const first = keepVisible?.current;
+        if (first) first.measureInWindow((_fx, firstTop) => scroll(firstTop));
+        else scroll(top);
+      });
+    });
+  };
+  const revealRef = useRef(reveal);
+  useEffect(() => {
+    revealRef.current = reveal;
+  });
+  const [contentHeight, setContentHeight] = useState(0);
+  useEffect(() => {
+    if (keyboard === 0) return;
+    // Again when the page has settled (the next word slides in)
+    const timers = [80, 380].map((wait) => setTimeout(() => revealRef.current(), wait));
+    return () => timers.forEach(clearTimeout);
+  }, [keyboard, contentHeight, keyboardReveal]);
   const notifyViewport = () => listeners.current.forEach((listener) => listener());
 
   const measureTopInset = () => measureTopInsetOf(() => scrollRef.current, topInset);
@@ -95,20 +166,30 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       style={[{ backgroundColor: colors.background }, style]}
-      contentContainerStyle={[styles.content, contentContainerStyle]}
+      contentContainerStyle={[
+        styles.content,
+        contentContainerStyle,
+        space.top > 0 && { paddingTop: space.top + spacing.lg },
+        space.bottom > 0 && { paddingBottom: (keyboard > 0 ? 0 : space.bottom) + spacing.lg },
+      ]}
       {...rest}
       ref={scrollRef}
       scrollToOverflowEnabled={tourActive}
-      scrollEventThrottle={scrollEventThrottle ?? (trackViewport ? 64 : undefined)}
-      onScroll={trackViewport ? (event) => { onScroll?.(event); notifyViewport(); } : onScroll}
+      scrollEventThrottle={scrollEventThrottle ?? (ANDROID ? 32 : trackViewport ? 64 : undefined)}
+      onScroll={ANDROID || trackViewport ? (event) => {
+        offset.current = event.nativeEvent.contentOffset.y;
+        onScroll?.(event);
+        if (trackViewport) notifyViewport();
+      } : onScroll}
       onLayout={(event) => {
         onLayout?.(event);
         measureTopInset();
         if (trackViewport) notifyViewport();
       }}
-      onContentSizeChange={trackViewport ? (width, height) => {
+      onContentSizeChange={ANDROID || trackViewport ? (width, height) => {
         onContentSizeChange?.(width, height);
-        notifyViewport();
+        if (ANDROID) setContentHeight(height);
+        if (trackViewport) notifyViewport();
       } : onContentSizeChange}
     >
       <ScreenScroll.Provider value={scrollRef}>
@@ -121,13 +202,16 @@ export function Screen({
     </ScrollView>
   );
 
-  if (!swipeHandlers) {
+  if (!swipeHandlers && !ANDROID) {
     return scrollView;
   }
 
   return (
-    <View style={styles.container} {...swipeHandlers}>
+    <View style={[styles.container, { paddingBottom: keyboard, backgroundColor: colors.background }]} onLayout={onPageLayout} {...swipeHandlers}>
       {scrollView}
+      {space.top > 0 ? (
+        <View pointerEvents="none" style={[styles.statusStrip, { height: space.top, backgroundColor: colors.background }]} />
+      ) : null}
     </View>
   );
 }
@@ -146,6 +230,7 @@ export function ListScreen<T>({
 }: FlatListProps<T> & TabSwipeProps) {
   const { colors } = useTheme();
   const swipeHandlers = useTabSwipe(tab);
+  const space = useAndroidInsets();
   const listRef = useRef<FlatList<T>>(null);
   const topInset = useRef<number | null>(null);
   const tourActive = useOnboardingStore((state) => state.tourActive);
@@ -179,7 +264,7 @@ export function ListScreen<T>({
         initialNumToRender={15}
         windowSize={7}
         style={[{ backgroundColor: colors.background }, style]}
-        contentContainerStyle={[styles.listContent, contentContainerStyle]}
+        contentContainerStyle={[styles.listContent, contentContainerStyle, space.bottom > 0 && { paddingBottom: space.bottom + spacing.lg }]}
         {...rest}
       />
       </ScreenTopInset.Provider>
@@ -198,6 +283,12 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: spacing.lg,
+  },
+  statusStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   separator: {
     height: spacing.md,

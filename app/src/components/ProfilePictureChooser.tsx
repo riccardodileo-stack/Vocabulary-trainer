@@ -55,7 +55,7 @@ export function ProfilePictureChooser({ avatar, photo, onAvatar, onPhoto }: Prof
           }}
         />
       </Card>
-      <Button label={t.editProfile.choosePhoto} tone="secondary" onPress={choosePhoto} />
+      <Button icon="photo" label={t.editProfile.choosePhoto} tone="secondary" onPress={choosePhoto} />
     </View>
   );
 }

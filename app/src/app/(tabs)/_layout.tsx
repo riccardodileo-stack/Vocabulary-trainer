@@ -1,9 +1,12 @@
-// Bottom tab bar. Each Trigger name matches a route in this folder.
-// Icons: `sf` = SF Symbols (iOS), `md` = Material Symbols (Android).
+// The tabs on Android and the web, with our floating bar (components/FloatingTabBar.tsx). iOS keeps
+// the system bar: _layout.ios.tsx. A new tab goes in both.
 
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Tabs } from 'expo-router/js-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FloatingTabBar, floatingTabBarSpace } from '@/components/FloatingTabBar';
 import { useT } from '@/i18n';
+import { TabBarSpace } from '@/navigation/tabBarSpace';
 import { useChallengeStore } from '@/store/challengeStore';
 import { useProfileStore } from '@/store/profileStore';
 import { useTheme } from '@/theme';
@@ -11,40 +14,23 @@ import { useTheme } from '@/theme';
 export default function TabsLayout() {
   const t = useT();
   const { colors } = useTheme();
-  // Challenges waiting for the user: a badge on their tab
+  const insets = useSafeAreaInsets();
+  // Challenges waiting for the user and friend requests to answer: badges on their tabs
   const myTurn = useChallengeStore((state) => state.myTurn);
-  // Friend requests to answer: a badge on the profile tab
   const requests = useProfileStore((state) => state.incomingRequests);
 
   return (
-    <NativeTabs tintColor={colors.primary}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>{t.tabs.home}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="words">
-        <NativeTabs.Trigger.Label>{t.tabs.words}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="menu_book" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="train">
-        <NativeTabs.Trigger.Label>{t.tabs.train}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="target" md="target" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="challenges">
-        <NativeTabs.Trigger.Label>{t.tabs.challenges}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'trophy', selected: 'trophy.fill' }} md="emoji_events" />
-        {/* Only with challenges waiting: a hidden badge still showed "0" on some phones */}
-        {myTurn > 0 ? <NativeTabs.Trigger.Badge>{String(myTurn)}</NativeTabs.Trigger.Badge> : null}
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>{t.tabs.profile}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} md="person" />
-        {requests > 0 ? <NativeTabs.Trigger.Badge>{String(requests)}</NativeTabs.Trigger.Badge> : null}
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <TabBarSpace.Provider value={floatingTabBarSpace(insets.bottom)}>
+      <Tabs
+        tabBar={(props) => <FloatingTabBar {...props} />}
+        // A hidden tab stops working in the background: lighter on old phones
+        screenOptions={{ headerShown: false, freezeOnBlur: true, sceneStyle: { backgroundColor: colors.background } }}>
+        <Tabs.Screen name="index" options={{ title: t.tabs.home }} />
+        <Tabs.Screen name="words" options={{ title: t.tabs.words }} />
+        <Tabs.Screen name="train" options={{ title: t.tabs.train }} />
+        <Tabs.Screen name="challenges" options={{ title: t.tabs.challenges, tabBarBadge: myTurn || undefined }} />
+        <Tabs.Screen name="profile" options={{ title: t.tabs.profile, tabBarBadge: requests || undefined }} />
+      </Tabs>
+    </TabBarSpace.Provider>
   );
 }

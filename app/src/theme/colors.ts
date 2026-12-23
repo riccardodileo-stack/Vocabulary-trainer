@@ -142,4 +142,4 @@ export const topicTints = {
   sport: { light: '#3E631D', dark: '#BCE989' },
   culture: { light: '#8E3589', dark: '#E9ACE6' },
   feelings: { light: '#A73F43', dark: '#FFAAA7' },
-} as const;
+} as const;

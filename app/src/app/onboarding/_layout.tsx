@@ -3,10 +3,11 @@
 // comes the account (welcome screens) or, already signed in, the app with the guided tour.
 
 import { Stack } from 'expo-router';
+import { pageHeader } from '@/navigation/androidHeader';
 
 export default function OnboardingLayout() {
   return (
-    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', title: '' }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...pageHeader, title: '' }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
     </Stack>
   );

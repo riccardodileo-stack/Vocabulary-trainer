@@ -3,7 +3,7 @@
 // - mode 'signin': signs in, or creates the account when the email is new;
 // - mode 'link':   a guest registers: the same account (same id, nick, friends) gets the email.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { accountProblem, normalizeEmailCode } from '@/domain/account';
@@ -16,7 +16,7 @@ import { Appear } from './Appear';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Section } from './Section';
-import { TextField } from './TextField';
+import { TextField, type TextFieldRef } from './TextField';
 
 /** Seconds before another code can be asked (Supabase also limits how often). */
 const RESEND_AFTER_S = 60;
@@ -35,6 +35,14 @@ export function EmailCodeForm({ mode, onVerified }: EmailCodeFormProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
+
+  // The code is the only thing to write: its field opens the keyboard by itself (once it has slid in)
+  const codeRef = useRef<TextFieldRef>(null);
+  useEffect(() => {
+    if (!sentTo) return;
+    const timer = setTimeout(() => codeRef.current?.focus(), 450);
+    return () => clearTimeout(timer);
+  }, [sentTo]);
 
   // Countdown before "send another code"
   useEffect(() => {
@@ -109,6 +117,7 @@ export function EmailCodeForm({ mode, onVerified }: EmailCodeFormProps) {
     <Appear from="right">
       <Section title={t.account.codeTitle} hint={t.account.codeHint(sentTo)}>
         <TextField
+          ref={codeRef}
           value={code}
           onChangeText={(text) => {
             setCode(normalizeEmailCode(text));

@@ -34,7 +34,7 @@ export default function AddWordSheet() {
   }
 
   return (
-    <Screen contentContainerStyle={styles.content}>
+    <Screen sheet contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <AppText variant="title" accessibilityRole="header" style={styles.title}>
           {t.words.add}
@@ -50,4 +50,4 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.xl },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   title: { flex: 1 },
-});
+});

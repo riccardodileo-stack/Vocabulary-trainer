@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AnswerCard } from '@/components/AnswerCard';
 import { AppText } from '@/components/AppText';
+import { Icon } from '@/components/Icon';
 import { Appear } from '@/components/Appear';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -37,6 +38,7 @@ import { contentItemOfWord } from '@/domain/contentReport';
 import { closeTraining, TrainingResults } from '@/components/TrainingResults';
 import { useContentReport } from '@/hooks/useContentReport';
 import { useT } from '@/i18n';
+import { titleOptions } from '@/navigation/titleOptions';
 import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
@@ -44,7 +46,7 @@ import { loadExample } from '@/services/exampleHint';
 import { useActivityStore } from '@/store/activityStore';
 import { useActivePair } from '@/store/settingsStore';
 import { useWordStore, useWordsOfPair } from '@/store/wordStore';
-import { radius, spacing, touchTarget, useTheme } from '@/theme';
+import { iconSize, radius, spacing, touchTarget, useTheme } from '@/theme';
 import { useDisplayCase } from '@/hooks/useDisplayCase';
 
 type ChoiceParams = QuizParams & { kind?: string };
@@ -242,7 +244,7 @@ export default function ChoiceScreen() {
   if (finished || !question) {
     return (
       <>
-        <Stack.Screen options={{ title: t.quiz.resultTitle, headerRight: () => null }} />
+        <Stack.Screen options={{ ...titleOptions(t.quiz.resultTitle), headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
           mistakes={mistakes.map(({ question: wrong, given }) => ({
@@ -258,7 +260,6 @@ export default function ChoiceScreen() {
                   setPicked(null);
                 }
           }
-          firstToday={round.firstToday}
           wordsBefore={listening ? undefined : questions.map((asked) => asked.word)}
           onAgain={() => startRound(options)}
           report={report}
@@ -274,7 +275,7 @@ export default function ChoiceScreen() {
     <>
       <Stack.Screen
         options={{
-          title: t.quiz.progress(index + 1, count),
+          ...titleOptions(t.quiz.progress(index + 1, count)),
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
       />
@@ -373,14 +374,10 @@ export default function ChoiceScreen() {
                     {show(option, optionLanguage)}
                   </AppText>
                   {state === 'right' ? (
-                    <AppText variant="bodyBold" color="primaryStrong">
-                      ✓
-                    </AppText>
+                    <Icon name="check" size={iconSize.sm} color="primaryStrong" />
                   ) : null}
                   {state === 'wrong' ? (
-                    <AppText variant="bodyBold" color="danger">
-                      ✕
-                    </AppText>
+                    <Icon name="close" size={iconSize.sm} color="danger" />
                   ) : null}
                 </Pressable>
               );

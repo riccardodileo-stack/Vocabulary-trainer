@@ -5,12 +5,13 @@ import { Stack, router } from 'expo-router';
 
 import { HeaderButton } from '@/components/HeaderButton';
 import { useT } from '@/i18n';
+import { pageHeader } from '@/navigation/androidHeader';
 
 export default function SettingsLayout() {
   const t = useT();
 
   return (
-    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...pageHeader }}>
       <Stack.Screen
         name="index"
         options={{
@@ -28,6 +29,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="import-list" options={{ title: t.importList.title }} />
       <Stack.Screen name="feedback" options={{ title: t.feedback.title }} />
       <Stack.Screen name="blocked" options={{ title: t.safety.blockedUsers }} />
+      <Stack.Screen name="debug" options={{ title: t.settings.debug }} />
       <Stack.Screen name="credits" options={{ title: t.legal.credits }} />
     </Stack>
   );

@@ -13,7 +13,7 @@
 //         and has to be written; it is practice, so the words' boxes don't change.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AnswerCard } from '@/components/AnswerCard';
@@ -59,7 +59,9 @@ import { meaningsToText, type Word } from '@/domain/word';
 import { contentItemOfWord } from '@/domain/contentReport';
 import { WORD_BANK } from '@/content/wordBank';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
+import { useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { useT } from '@/i18n';
+import { titleOptions } from '@/navigation/titleOptions';
 import { haptic } from '@/services/haptics';
 import { playSound } from '@/services/sounds';
 import { speak } from '@/services/speech';
@@ -87,6 +89,9 @@ export default function QuizScreen() {
   const words = useWordsOfPair(pair);
   const recordAnswer = useWordStore((state) => state.recordAnswer);
   const inputRef = useRef<TextFieldRef>(null);
+  /** The word asked: never pushed out of the page by the keyboard. */
+  const promptRef = useRef<ComponentRef<typeof View>>(null);
+  const compact = useWritingRoom();
   useFocusAfterTransition(inputRef);
 
   const { height: windowHeight } = useWindowDimensions();
@@ -300,7 +305,7 @@ export default function QuizScreen() {
   if (finished) {
     return (
       <>
-        <Stack.Screen options={{ title: t.quiz.resultTitle, headerLargeTitle: false, headerRight: () => null }} />
+        <Stack.Screen options={{ ...titleOptions(t.quiz.resultTitle), headerLargeTitle: false, headerRight: () => null }} />
         <TrainingResults
           total={questions.length}
           mistakes={mistakes.map((mistake) => ({
@@ -323,7 +328,6 @@ export default function QuizScreen() {
                 }
           }
           onAgain={quizPool(words, options).length > 0 ? () => startRound(options, blockId) : undefined}
-          firstToday={round.firstToday}
           wordsBefore={dictation ? undefined : questions.map((asked) => asked.word)}
           report={report}
           roundItems={roundItems}
@@ -342,7 +346,7 @@ export default function QuizScreen() {
     <>
       <Stack.Screen
         options={{
-          title: t.quiz.progress(index + 1, count),
+          ...titleOptions(t.quiz.progress(index + 1, count)),
           headerLargeTitle: false,
           headerRight: () => <HeaderButton label={t.quiz.end} onPress={endEarly} />,
         }}
@@ -350,6 +354,10 @@ export default function QuizScreen() {
       <LoadingOverlay visible={!examplesReady || !synonymsReady} label={t.exampleHint.preparing} />
 
       <Screen
+        // The answer card, once answered, or the button to check: visible over the keyboard
+        keyboardReveal={verdict ? 190 : 72}
+        keepVisible={promptRef}
+        contentContainerStyle={compact && styles.compact}
         automaticallyAdjustKeyboardInsets={false}
         contentInset={{ bottom: keyboardInset }}
         scrollIndicatorInsets={{ bottom: keyboardInset }}>
@@ -361,17 +369,18 @@ export default function QuizScreen() {
         {reviewing ? <ReviewBanner onSkip={skipReview} /> : null}
 
         {/* Keyed by the question: each new one slides in from the right */}
+        <View ref={promptRef} collapsable={false}>
         <Appear key={step} from="right" exit={false}>
           {dictation ? (
-            <Card style={styles.listenCard}>
-              <SpeakButton text={question.prompt} language={pair.source} size="lg" />
+            <Card style={[styles.listenCard, compact && styles.compactCard]}>
+              <SpeakButton text={question.prompt} language={pair.source} size={compact ? 'md' : 'lg'} />
               {/* The written word appears only after answering: before, it would be the answer */}
               <AppText color="textMuted" style={styles.centered}>
                 {verdict ? show(question.word.term, pair.source) : t.exercises.dictationHint}
               </AppText>
             </Card>
           ) : (
-          <Card style={styles.questionCard}>
+          <Card style={[styles.questionCard, compact && styles.compactCard]}>
             <AppText variant="hero" style={styles.centered} accessibilityRole="header">
               {show(question.prompt, options.direction === 'forward' ? pair.source : pair.target)}
             </AppText>
@@ -398,6 +407,7 @@ export default function QuizScreen() {
           </Card>
           )}
         </Appear>
+        </View>
 
         {!dictation && !reviewing && (verdict === null || exampleUsed) ? (
           <ExampleHint
@@ -409,6 +419,7 @@ export default function QuizScreen() {
             disabled={verdict !== null}
             hint={t.exampleHint.training}
             usedNote={t.exampleHint.trainingUsed}
+            compact={compact}
           />
         ) : null}
 
@@ -492,6 +503,9 @@ const styles = StyleSheet.create({
   centered: {
     textAlign: 'center',
   },
+  // With the keyboard open on Android
+  compact: { paddingTop: spacing.sm, gap: spacing.sm },
+  compactCard: { paddingVertical: spacing.sm },
   questionCard: {
     paddingVertical: spacing.xl,
   },

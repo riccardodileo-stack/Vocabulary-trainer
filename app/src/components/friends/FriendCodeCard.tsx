@@ -1,7 +1,7 @@
 // The user's friend code in the friends sheet (app/friends.tsx): folded under "YOUR CODE", opens
 // to show it big (selectable) with "Share".
 
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/SymbolView';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 
@@ -58,7 +58,7 @@ export function FriendCodeCard({ friendCode, nickname }: { friendCode: string; n
                 </AppText>
               ) : null}
             </View>
-            <Button label={`📤 ${t.friends.shareShort}`} size="sm" onPress={shareCode} />
+            <Button icon="share" label={t.friends.shareShort} size="sm" onPress={shareCode} />
           </Card>
           <AppText variant="small" color="textMuted" style={styles.hint}>
             {t.friends.yourCodeHint}
