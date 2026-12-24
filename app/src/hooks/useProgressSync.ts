@@ -106,6 +106,11 @@ function hasChanges(): boolean {
   return !synced || !sameProgress(synced.base, readLocal());
 }
 
+/** For who leaves the account: false only when the server has all the progress of `userId`. */
+export function progressNotSent(userId: string | null): boolean {
+  return useProgressSyncStore.getState().synced?.userId !== userId || hasChanges();
+}
+
 export function useProgressSync(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;

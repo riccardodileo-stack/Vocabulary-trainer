@@ -36,6 +36,11 @@ function openEdit() {
   router.push('/profile/edit');
 }
 
+/** Straight to the field of the name. */
+function openEditName() {
+  router.push({ pathname: '/profile/edit', params: { focus: 'name' } });
+}
+
 /** Friends open as a sheet from the bottom (app/friends.tsx), like the streak and the medals. */
 function openFriends() {
   router.push('/friends');
@@ -101,9 +106,16 @@ export default function ProfileScreen() {
 
           <View style={styles.info}>
             {profile.name ? null : (
-              <AppText variant="bodyBold" color="textMuted" numberOfLines={1}>
-                {t.profile.noName}
-              </AppText>
+              <Pressable
+                onPress={openEditName}
+                accessibilityRole="button"
+                hitSlop={spacing.sm}
+                style={({ pressed }) => [styles.noName, pressed && { opacity: 0.7 }]}>
+                <AppText variant="bodyBold" color="primaryStrong" style={styles.noNameText}>
+                  {t.profile.noName}
+                </AppText>
+                <Icon name="edit" size={iconSize.sm - 2} color="primaryStrong" />
+              </Pressable>
             )}
             <AppText variant="bodyBold" color={profile.nickname ? 'primary' : 'textMuted'} numberOfLines={1}>
               {profile.nickname ? `@${profile.nickname}` : t.profile.noNickname}
@@ -172,7 +184,8 @@ export default function ProfileScreen() {
               kind="name"
               label={t.profile.name}
               value={profile.name || t.profile.notSet}
-              onPress={openEdit}
+              // Only while it is missing: then it is changed from "Edit profile"
+              onPress={profile.name ? undefined : openEditName}
             />
             <ProfileAccountRow
               kind="nickname"
@@ -217,6 +230,8 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.sm,
   },
+  noName: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, maxWidth: '100%' },
+  noNameText: { flexShrink: 1 },
   pills: {
     flexDirection: 'row',
     flexWrap: 'wrap',

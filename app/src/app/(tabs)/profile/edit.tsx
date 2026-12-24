@@ -4,8 +4,8 @@
 // photo, uploaded) on the server, where friends see them (the nick must be free); the name only
 // on this phone.
 
-import { Stack, router } from 'expo-router';
-import { useState } from 'react';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -15,11 +15,12 @@ import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SelectableCircle } from '@/components/SelectableCircle';
-import { TextField } from '@/components/TextField';
+import { TextField, type TextFieldRef } from '@/components/TextField';
 import { AVATAR_PRESETS } from '@/content/avatars';
 import { NicknameField, type NicknameStatus } from '@/components/NicknameField';
 import { accountProblem } from '@/domain/account';
 import { isNameClean } from '@/domain/nameFilter';
+import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { useT } from '@/i18n';
 import { deleteOldPhotos, updateServerProfile, uploadProfilePhoto } from '@/services/account';
 import { showDialog } from '@/services/dialog';
@@ -36,6 +37,10 @@ function sameAvatar(a: ProfileAvatar, b: ProfileAvatar): boolean {
 export default function EditProfileScreen() {
   const t = useT();
   const profile = useProfileStore();
+  // From "Choose a name" in the profile: ready to write it
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const nameRef = useRef<TextFieldRef>(null);
+  useFocusAfterTransition(nameRef, focus === 'name');
 
   const [avatar, setAvatar] = useState<ProfileAvatar>(profile.avatar);
   const [name, setName] = useState(profile.name);
@@ -103,6 +108,28 @@ export default function EditProfileScreen() {
     router.back();
   };
 
+  // Opened to choose the name: its field is the first thing, not under the pictures
+  const nameFirst = focus === 'name';
+  const nameSection = (
+    <Section title={t.profile.name} hint={t.editProfile.nameHint}>
+      <TextField
+        ref={nameRef}
+        value={name}
+        onChangeText={setName}
+        placeholder={t.editProfile.namePlaceholder}
+        accessibilityLabel={t.profile.name}
+        maxLength={NAME_MAX_LENGTH}
+        autoCorrect={false}
+        textContentType="name"
+      />
+      {nameClean ? null : (
+        <AppText variant="small" color="danger" accessibilityLiveRegion="polite">
+          {t.editProfile.nameNotAllowed}
+        </AppText>
+      )}
+    </Section>
+  );
+
   return (
     <>
       <Stack.Screen options={{ title: t.editProfile.title, headerLargeTitle: false }} />
@@ -111,6 +138,8 @@ export default function EditProfileScreen() {
         <View style={styles.preview}>
           <Avatar avatar={avatar} size={120} ring />
         </View>
+
+        {nameFirst ? nameSection : null}
 
         <Section title={t.editProfile.picture}>
           <Card>
@@ -141,22 +170,7 @@ export default function EditProfileScreen() {
           ) : null}
         </Section>
 
-        <Section title={t.profile.name} hint={t.editProfile.nameHint}>
-          <TextField
-            value={name}
-            onChangeText={setName}
-            placeholder={t.editProfile.namePlaceholder}
-            accessibilityLabel={t.profile.name}
-            maxLength={NAME_MAX_LENGTH}
-            autoCorrect={false}
-            textContentType="name"
-          />
-          {nameClean ? null : (
-            <AppText variant="small" color="danger" accessibilityLiveRegion="polite">
-              {t.editProfile.nameNotAllowed}
-            </AppText>
-          )}
-        </Section>
+        {nameFirst ? null : nameSection}
 
         <Section title={t.profile.nickname} hint={t.editProfile.nicknameHint}>
           <NicknameField value={nickname} onChange={setNickname} onStatus={setNicknameStatus} current={profile.nickname} />

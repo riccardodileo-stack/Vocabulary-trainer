@@ -1,4 +1,7 @@
-import { router } from 'expo-router';
+// The form of a new word in a sheet: from Home, or from a synonym found in the page of a word (param
+// `term`: the word already written).
+
+import { router, useLocalSearchParams } from 'expo-router';
 import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
@@ -15,6 +18,7 @@ import { spacing } from '@/theme';
 export default function AddWordSheet() {
   const t = useT();
   const pair = useActivePair();
+  const { term } = useLocalSearchParams<{ term?: string }>();
 
   function close() {
     Keyboard.dismiss();
@@ -41,7 +45,7 @@ export default function AddWordSheet() {
         </AppText>
         <HeaderButton label={t.common.cancel} onPress={close} />
       </View>
-      <WordForm pair={pair} autoFocus={false} onSave={saveWord} />
+      <WordForm pair={pair} autoFocus={false} initialTerm={term} onSave={saveWord} />
     </Screen>
   );
 }

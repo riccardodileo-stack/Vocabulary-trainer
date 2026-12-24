@@ -8,8 +8,8 @@
 
 import type { LanguageCode } from './languages';
 import { isLanguageCode } from './languages';
-import { normalizeText } from './text';
-import { classifyMeanings, topicsOfMeanings, type Meaning, type Word } from './word';
+import { fitWord } from './limits';
+import { classifyMeanings, termKey, topicsOfMeanings, type Meaning, type Word } from './word';
 
 /** A word deleted on this phone, until the server has it. */
 export type Tombstone = { id: string; source: LanguageCode; target: LanguageCode; at: string };
@@ -45,7 +45,7 @@ export function wordChange(word: Word): WordChange {
     id: word.id,
     source: word.sourceLang,
     target: word.targetLang,
-    data: word,
+    data: fitWord(word),
     updated_at: wordUpdatedAt(word),
     deleted: false,
   };
@@ -123,7 +123,7 @@ export function parseSyncedWord(data: unknown, updatedAt: string): Word | null {
 
 /** Same pair, same term (ignoring case, accents and spaces). */
 function sameWordKey(word: Word): string {
-  return `${word.sourceLang}>${word.targetLang}:${normalizeText(word.term)}`;
+  return `${word.sourceLang}>${word.targetLang}:${termKey(word.term)}`;
 }
 
 export type MergeResult = {
@@ -181,7 +181,9 @@ export function mergeServerWords(words: Word[], tombstones: Tombstone[], rows: S
       kept.set(key, word);
       continue;
     }
-    const [winner, loser] = time(wordUpdatedAt(word)) > time(wordUpdatedAt(other)) ? [word, other] : [other, word];
+    // At the same time the id decides: two phones must keep the same copy, or each deletes the other's
+    const later = time(wordUpdatedAt(word)) - time(wordUpdatedAt(other)) || (word.id > other.id ? 1 : -1);
+    const [winner, loser] = later > 0 ? [word, other] : [other, word];
     kept.set(key, winner);
     removedCopies.push({ id: loser.id, source: loser.sourceLang, target: loser.targetLang, at: now.toISOString() });
     changed = true;

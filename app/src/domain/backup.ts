@@ -4,7 +4,7 @@
 import { isLanguageCode, type LanguagePair } from './languages';
 import { normalizeText } from './text';
 import { isTopicId } from './topics';
-import { createWord, emptyStats, isCefrLevel, meaningsFromSlashText, topicsOfMeanings, withClassification, type Meaning, type Word } from './word';
+import { createWord, emptyStats, isCefrLevel, meaningsFromSlashText, termKey, topicsOfMeanings, withClassification, type Meaning, type Word } from './word';
 
 const BACKUP_APP_NAME = 'Echo - WordKeeper';
 const BACKUP_VERSION = 2;
@@ -147,7 +147,7 @@ export function mergeWords(existing: Word[], imported: Word[]): MergeResult {
   let updated = 0;
   let skipped = 0;
 
-  const keyOf = (word: Word) => `${word.sourceLang}|${word.targetLang}|${normalizeText(word.term)}`;
+  const keyOf = (word: Word) => `${word.sourceLang}|${word.targetLang}|${termKey(word.term)}`;
   const indexByKey = new Map(words.map((word, index) => [keyOf(word), index]));
 
   for (const word of imported) {

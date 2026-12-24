@@ -3,21 +3,24 @@
 // while typing (topic network, offline rules, Wiktionary); once the user touches them, their
 // choice wins.
 
+import { router } from 'expo-router';
 import { SymbolView } from '@/components/SymbolView';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LanguagePair } from '@/domain/languages';
+import { MAX_EXAMPLE, MAX_MEANING, MAX_NOTE, MAX_TERM } from '@/domain/limits';
 import { guessPartOfSpeech, PARTS_OF_SPEECH, type PartOfSpeech } from '@/domain/partOfSpeech';
 import { normalizeText } from '@/domain/text';
 import { likelyMeaningTopic, suggestMeaningTopics } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
-import { createId, type NewWordInput, type Word } from '@/domain/word';
+import { createId, findSameWord, type NewWordInput, type Word } from '@/domain/word';
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { serverTopicsOf, useServerTopics, type ServerTopics } from '@/hooks/useServerTopics';
 import { useT } from '@/i18n';
 import type { ExampleSentence } from '@/services/tatoeba';
 import { fetchPartOfSpeech } from '@/services/wiktionary';
+import { useWordsOfPair } from '@/store/wordStore';
 import { fontSize, iconSize, spacing, touchTarget, useTextScale, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -50,6 +53,8 @@ type MeaningDraft = {
 type WordFormProps = {
   pair: LanguagePair;
   initialWord?: Word;
+  /** A new word already written (a synonym chosen elsewhere). */
+  initialTerm?: string;
   autoFocus?: boolean;
   /** Returns an error message to show, or null if the word was saved. */
   onSave: (input: NewWordInput) => string | null;
@@ -190,11 +195,12 @@ function CollapsibleField({
   );
 }
 
-export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete }: WordFormProps) {
+export function WordForm({ pair, initialWord, initialTerm, autoFocus = true, onSave, onDelete }: WordFormProps) {
   const t = useT();
+  const { colors } = useTheme();
   const textScale = useTextScale();
   const mainFieldStyle = [styles.mainField, { fontSize: fontSize.large * textScale }];
-  const [term, setTerm] = useState(initialWord?.term ?? '');
+  const [term, setTerm] = useState(initialWord?.term ?? initialTerm ?? '');
   const [drafts, setDrafts] = useState(() => draftsFromWord(initialWord));
   const [error, setError] = useState<string | null>(null);
   const termRef = useRef<TextFieldRef>(null);
@@ -243,6 +249,14 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
     updateDraft(draft.id, { examples: current ? `${current}\n${example}` : example });
   };
 
+
+  // Already in the vocabulary, or something alike: said while writing, before the rest is filled in
+  const words = useWordsOfPair(pair);
+  const typedTerm = useDeferredValue(term);
+  const same = useMemo(
+    () => findSameWord(words, { source: pair.source, target: pair.target }, typedTerm, initialWord?.id),
+    [words, pair.source, pair.target, typedTerm, initialWord?.id]
+  );
 
   const meaningTexts = drafts.map((draft) => draft.text.trim()).filter(Boolean);
   const onlyMeaning = meaningTexts.length <= 1;
@@ -328,6 +342,7 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
             value={term}
             onChangeText={setTerm}
             placeholder={t.wordForm.termPlaceholder}
+            maxLength={MAX_TERM}
             autoCapitalize="none"
             autoCorrect={false}
             ref={termRef}
@@ -335,6 +350,24 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
           />
           <SpeakButton text={term} language={pair.source} />
         </View>
+        {same ? (
+          <Appear from="down">
+            <Card style={[styles.same, { backgroundColor: colors.warningSoft, borderColor: colors.warning }]} accessibilityLiveRegion="polite">
+              <AppText>
+                {(same.exact ? t.wordForm.alreadyThere : t.wordForm.alikeThere)(
+                  same.word.term,
+                  same.word.meanings.map((meaning) => meaning.text).join(', ')
+                )}
+              </AppText>
+              <Button
+                label={t.wordForm.openThat}
+                size="sm"
+                tone="secondary"
+                onPress={() => router.push({ pathname: '/edit-word/[id]', params: { id: same.word.id } })}
+              />
+            </Card>
+          </Appear>
+        ) : null}
         {/* Right under the word: the meanings found fill the translation fields below */}
         <MeaningFinder pair={pair} term={term} meanings={meaningTexts} onAdd={addMeaning} />
       </Section>
@@ -355,6 +388,7 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
                   value={draft.text}
                   onChangeText={(text) => updateDraft(draft.id, { text })}
                   placeholder={t.wordForm.meaningPlaceholder}
+                  maxLength={MAX_MEANING}
                   autoCapitalize="none"
                   style={mainFieldStyle}
                   accessibilityActions={
@@ -372,6 +406,7 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
                     value={draft.note}
                     onChangeText={(note) => updateDraft(draft.id, { note })}
                     placeholder={t.wordForm.notePlaceholder}
+                    maxLength={MAX_NOTE}
                     autoCapitalize="none"
                   />
                 </CollapsibleField>
@@ -383,6 +418,7 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
                     value={draft.examples}
                     onChangeText={(examples) => updateDraft(draft.id, { examples })}
                     placeholder={t.wordForm.examplesPlaceholder}
+                    maxLength={MAX_EXAMPLE * 6}
                     multiline
                   />
                 </CollapsibleField>
@@ -430,6 +466,13 @@ export function WordForm({ pair, initialWord, autoFocus = true, onSave, onDelete
 }
 
 const styles = StyleSheet.create({
+  same: {
+    padding: spacing.md,
+    gap: spacing.sm,
+    // The tint is see-through: on Android the shadow would be seen inside the card
+    elevation: 0,
+    shadowOpacity: 0,
+  },
   termRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -6,6 +6,7 @@
 import { ACHIEVEMENT_RULES, computeAchievement, type Achievement, type AchievementId } from './achievements';
 import { daysBetween, type DayKey } from './dates';
 import { isLanguageCode, type LanguageCode } from './languages';
+import { cutText } from './limits';
 import { isMastered } from './review';
 import { isTopicId, type TopicId } from './topics';
 import type { Word } from './word';
@@ -67,7 +68,7 @@ export function buildProfileStats(
     .filter(isMastered)
     .sort((a, b) => when(b).localeCompare(when(a)))
     .slice(0, MAX_LEARNED_WORDS)
-    .map((word) => ({ term: word.term.slice(0, MAX_TERM_LENGTH), lang: word.sourceLang }));
+    .map((word) => ({ term: cutText(word.term, MAX_TERM_LENGTH), lang: word.sourceLang }));
 
   const medals: MedalValues = {};
   for (const achievement of achievements) {

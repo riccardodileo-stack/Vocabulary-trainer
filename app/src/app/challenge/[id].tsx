@@ -23,7 +23,6 @@ import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { TopicIcon } from '@/components/TopicBadge';
 import { CHALLENGE_BANK, WORD_BANK } from '@/content/wordBank';
-import { accountProblem } from '@/domain/account';
 import {
   buildBankRound,
   answerLanguageFor,
@@ -42,6 +41,7 @@ import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { useT } from '@/i18n';
+import { challengeProblem } from '@/services/challengeProblem';
 import { createChallengeRound, fetchChallenge, leaveChallenge } from '@/services/challenges';
 import { withExamples } from '@/services/challengeExamples';
 import { LoadingOverlay } from '@/components/LoadingOverlay';
@@ -133,7 +133,7 @@ export default function ChallengeScreen() {
           });
         }
       })
-      .catch((error) => setProblem(t.account.problems[accountProblem(error)])),
+      .catch((error) => setProblem(challengeProblem(t, error))),
     [id, t]
   );
   const load = useCallback(() => {
@@ -202,7 +202,7 @@ export default function ChallengeScreen() {
       await createChallengeRound(challenge.id, nextN, questions, topic);
       router.push({ pathname: '/challenge/play', params: { id: challenge.id, n: String(nextN) } });
     } catch (error) {
-      showDialog(t.account.problems[accountProblem(error)]);
+      showDialog(challengeProblem(t, error));
       load();
     } finally {
       setBusy(false);
@@ -222,7 +222,8 @@ export default function ChallengeScreen() {
             refreshChallenges();
             load();
           } catch (error) {
-            showDialog(t.account.problems[accountProblem(error)]);
+            showDialog(challengeProblem(t, error));
+            load();
           }
         },
       },

@@ -30,7 +30,6 @@ import { TextField, type TextFieldRef } from '@/components/TextField';
 import { TopicIcon } from '@/components/TopicBadge';
 import { WORD_BANK } from '@/content/wordBank';
 import { bankEntryOfWord, type ContentItem } from '@/domain/contentReport';
-import { accountProblem } from '@/domain/account';
 import {
   answerLanguageFor,
   EXAMPLE_PENALTY_SECONDS,
@@ -49,6 +48,7 @@ import { useChallengeChanges } from '@/hooks/useChallengeRealtime';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useWritingRoom } from '@/hooks/useKeyboardSpace';
 import { useT } from '@/i18n';
+import { challengeProblem, isOutOfDate } from '@/services/challengeProblem';
 import { fetchChallenge, finishChallengeRound, startChallengeRound } from '@/services/challenges';
 import { haptic } from '@/services/haptics';
 import { LIGHT_GRAPHICS } from '@/services/lightGraphics';
@@ -98,6 +98,11 @@ export default function ChallengeRoundScreen() {
   const [exampleShown, setExampleShown] = useState(false);
   const show = useDisplayCase();
   const sent = useRef(false);
+  // The answers couldn't be sent (no connection): they are still here, to send again
+  const [canSendAgain, setCanSendAgain] = useState(false);
+  const [sending, setSending] = useState(0);
+  /** One answer for each question, even with two fingers on two options. */
+  const locked = useRef(false);
 
   useEffect(soundsForScreen, []);
 
@@ -139,7 +144,10 @@ export default function ChallengeRoundScreen() {
       try {
         const round = await startChallengeRound(params.id, n);
         const questions = playQuestions(round.questions, round.settings, pair.target, WORD_BANK);
-        if (!cancelled) {
+        // Words this app doesn't have yet: with some missing the server would refuse the answers
+        if (!cancelled && questions.length !== round.total) {
+          setProblem(t.challenges.errors.oldApp);
+        } else if (!cancelled) {
           setStartedAt(Date.now());
           setLoaded({ questions, settings: round.settings, topic: round.topic });
         }
@@ -147,13 +155,7 @@ export default function ChallengeRoundScreen() {
         if (!cancelled) {
           const message = String((error as { message?: unknown })?.message ?? '');
           if (message.includes('no_tokens')) refreshChallenges();
-          setProblem(
-            message.includes('no_tokens')
-              ? t.challenges.acceptNoTokens
-              : message.includes('not_your_turn') || message.includes('invalid_round')
-                ? t.challenges.errors.notYourTurn
-                : t.account.problems[accountProblem(error)]
-          );
+          setProblem(message.includes('no_tokens') ? t.challenges.acceptNoTokens : challengeProblem(t, error));
         }
       }
     })();
@@ -196,11 +198,25 @@ export default function ChallengeRoundScreen() {
         setResult({ ...mine, theirs });
         refreshChallenges();
       } catch (error) {
+        // The answers may have arrived even if the reply was lost: then the round is there, finished
+        const saved = await fetchChallenge(params.id).then((detail) => detail.rounds.find((r) => r.n === n), () => undefined);
+        if (saved?.mine?.finished && saved.mine.correct !== null && saved.mine.timeMs !== null) {
+          const { theirs } = saved;
+          setResult({
+            correct: saved.mine.correct,
+            timeMs: saved.mine.timeMs,
+            theirs: theirs?.finished && theirs.correct !== null && theirs.timeMs !== null ? { correct: theirs.correct, timeMs: theirs.timeMs } : null,
+          });
+          refreshChallenges();
+          return;
+        }
         sent.current = false;
-        setProblem(t.account.problems[accountProblem(error)]);
+        setProblem(challengeProblem(t, error));
+        setCanSendAgain(!isOutOfDate(error));
       }
     })();
-  }, [done, loaded, answers, params.id, n, t, pair.target]);
+    // `sending` changes to try again
+  }, [done, loaded, answers, params.id, n, t, pair.target, sending]);
 
   // Waiting for the other: when he finishes this round (message from the server, see
   // hooks/useChallengeRealtime.ts) his result appears here, with the sound of how it went
@@ -236,7 +252,8 @@ export default function ChallengeRoundScreen() {
   }, [changes, changedIds, waitingTheirs, params.id, n]);
 
   const answer = (given: string, correct: boolean, pick?: string) => {
-    if (!question || flash !== null) return;
+    if (!question || flash !== null || locked.current) return;
+    locked.current = true;
     setFlash(correct);
     playSound(correct ? 'correct' : 'wrong');
     haptic(correct ? 'right' : 'wrong');
@@ -248,6 +265,7 @@ export default function ChallengeRoundScreen() {
       else store.recordAnswer(own.id, correct);
     }
     setTimeout(() => {
+      locked.current = false;
       const used = exampleShown ? { example: true as const } : {};
       setAnswers((current) => [...current, pick === undefined ? { correct, given, ...used } : { correct, given, pick, ...used }]);
       setIndex((current) => current + 1);
@@ -311,6 +329,16 @@ export default function ChallengeRoundScreen() {
         <Screen trackViewport>
           <GorichecoPose scene="sconfitta-assoluta" />
           <AppText color="danger">{problem}</AppText>
+          {canSendAgain ? (
+            <Button
+              label={t.challenges.sendAgain}
+              onPress={() => {
+                setProblem(null);
+                setCanSendAgain(false);
+                setSending((times) => times + 1);
+              }}
+            />
+          ) : null}
           <Button label={t.challenges.backToChallenge} tone="secondary" onPress={() => router.back()} />
         </Screen>
       </>
@@ -434,6 +462,7 @@ export default function ChallengeRoundScreen() {
             <TextField
               ref={inputRef}
               value={text}
+              maxLength={100}
               onChangeText={setText}
               placeholder={t.quiz.answerPlaceholder}
               accessibilityLabel={t.quiz.answerPlaceholder}

@@ -5,7 +5,7 @@
 // the meanings; a sense with a field label ("(medicine)") brings its category along.
 
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { LanguagePair } from '@/domain/languages';
 import { normalizeText } from '@/domain/text';
@@ -16,8 +16,9 @@ import { glossLabel, type SenseGroup } from '@/domain/wiktionarySenses';
 import { useT } from '@/i18n';
 import { fetchMeanings } from '@/services/meanings';
 import { fetchSenses } from '@/services/wiktionary';
-import { radius, spacing, touchTarget, useTheme } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
+import { AddChip } from './AddChip';
 import { AppText } from './AppText';
 import { Appear } from './Appear';
 import { Button } from './Button';
@@ -73,22 +74,13 @@ export function MeaningFinder({ pair, term, meanings, onAdd }: MeaningFinderProp
   const chip = (meaning: string, topics?: TopicId[]) => {
     const added = present.has(normalizeText(meaning));
     return (
-      <Pressable
+      <AddChip
         key={meaning}
-        onPress={() => onAdd(meaning, topics)}
-        disabled={added}
-        accessibilityRole="button"
+        label={meaning}
+        added={added}
+        onPress={added ? undefined : () => onAdd(meaning, topics)}
         accessibilityLabel={t.meanings.addAccessibility(meaning)}
-        accessibilityState={{ disabled: added }}
-        style={({ pressed }) => [
-          styles.chip,
-          { backgroundColor: added ? colors.primarySoft : colors.card, borderColor: added ? colors.primary : colors.border },
-          pressed && styles.pressed,
-        ]}>
-        <AppText variant="bodyBold" color={added ? 'primaryStrong' : 'text'}>
-          {added ? `✓ ${meaning}` : `+ ${meaning}`}
-        </AppText>
-      </Pressable>
+      />
     );
   };
 
@@ -183,15 +175,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-  },
-  chip: {
-    minHeight: touchTarget - spacing.xs,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  pressed: {
-    opacity: 0.7,
   },
 });

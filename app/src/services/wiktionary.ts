@@ -5,6 +5,7 @@
 
 import type { LanguageCode, LanguagePair } from '@/domain/languages';
 import { pickPartOfSpeech, type PartOfSpeech } from '@/domain/partOfSpeech';
+import { synonymsInSection, synonymsInThesaurus } from '@/domain/synonyms';
 import { splitSlashOptions, stripLeadingWord } from '@/domain/text';
 import {
   byPopularity,
@@ -40,7 +41,8 @@ async function kindsOf(text: string, language: LanguageCode): Promise<PartOfSpee
 async function loadKinds(title: string, language: LanguageCode): Promise<PartOfSpeech[]> {
   const response = await fetch(API_URL + encodeURIComponent(title), { headers: HEADERS });
   if (response.status === 404) {
-    return [];
+    const lower = withoutCapital(title);
+    return lower ? loadKinds(lower, language) : [];
   }
   if (!response.ok) {
     throw new Error(`Wiktionary error ${response.status}`);
@@ -83,6 +85,33 @@ async function rawPage(title: string): Promise<string> {
   return response.text();
 }
 
+/** "Network" -> "network": pages have the capital only for names (and German nouns). null = no capital. */
+function withoutCapital(word: string): string | null {
+  const lower = word.charAt(0).toLowerCase() + word.slice(1);
+  return lower === word ? null : lower;
+}
+
+/** The part of a word's page about its language; tried again without the capital the user may have written. */
+async function sectionOf(word: string, language: LanguageCode): Promise<string> {
+  const section = languageSection(await rawPage(word), language);
+  const lower = section ? null : withoutCapital(word);
+  return lower ? languageSection(await rawPage(lower), language) : section;
+}
+
+/**
+ * Synonyms of a word in its own language ("happy": glad, cheerful…), from its page and, when the
+ * page points to it, from Wiktionary's thesaurus. Empty when there are none; throws on network errors.
+ */
+export async function fetchSynonyms(language: LanguageCode, term: string): Promise<string[]> {
+  const word = stripLeadingWord(splitSlashOptions(term)[0] ?? term, language).trim();
+  return cached(`wk-syn:${language}:${word}`, async () => {
+    const found = synonymsInSection(await sectionOf(word, language), language);
+    const [thesaurus] = found.thesaurus;
+    const more = thesaurus ? synonymsInThesaurus(languageSection(await rawPage(`Thesaurus:${thesaurus}`), language), language) : [];
+    return [...found.words, ...more];
+  });
+}
+
 /**
  * The meanings of `term` grouped by sense ("stroke": colpo · bracciata · ictus…).
  * Empty when Wiktionary has nothing for this pair or word (the caller falls back to MyMemory).
@@ -99,10 +128,10 @@ export async function fetchSenses(pair: LanguagePair, term: string): Promise<Sen
 async function loadSenses({ source, target }: LanguagePair, word: string): Promise<SenseGroup[]> {
   if (source !== 'en') {
     // Italian "casa" -> English: its definitions are the translations
-    return sensesFromDefinitions(languageSection(await rawPage(word), source));
+    return sensesFromDefinitions(await sectionOf(word, source));
   }
 
-  let section = languageSection(await rawPage(word), 'en');
+  let section = await sectionOf(word, 'en');
   let groups = sensesFromTranslationTables(section, target);
   // "barracks" is only "plural of barrack": the translations are on the base word
   const lemma = groups.length === 0 ? lemmaOf(section) : null;

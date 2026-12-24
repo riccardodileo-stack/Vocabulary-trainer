@@ -1,5 +1,5 @@
-// The page of a word, to read: how it sounds, what it means, its examples and how well it is
-// known. "Edit" opens the form in a sheet over it (app/edit-word/[id].tsx).
+// The page of a word, to read: how it sounds, what it means, its examples, its synonyms and how
+// well it is known. "Edit" opens the form in a sheet over it (app/edit-word/[id].tsx).
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from '@/components/SymbolView';
@@ -17,6 +17,7 @@ import { Section } from '@/components/Section';
 import { SpeakButton } from '@/components/SpeakButton';
 import { TopicBadges } from '@/components/TopicBadge';
 import { WordStatsCard } from '@/components/WordStatsCard';
+import { WordSynonyms } from '@/components/WordSynonyms';
 import { splitExample } from '@/domain/highlight';
 import { isMastered } from '@/domain/review';
 import type { Word } from '@/domain/word';
@@ -105,6 +106,10 @@ function WordPage({ word }: { word: Word }) {
 
       <Section title={t.wordForm.examplesTitle}>
         <Examples key={word.id} word={word} />
+      </Section>
+
+      <Section title={t.wordForm.synonymsTitle}>
+        <WordSynonyms key={word.id} word={word} />
       </Section>
 
       <WordStatsCard word={word} />

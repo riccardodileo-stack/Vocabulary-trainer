@@ -26,6 +26,9 @@ export type ServerDailyBatch = {
 
 type RawBatch = { day: string; level: DailyLevel; topics: TopicId[] | null; ids: string[] | null; replaced: number | null };
 
+/** The server refuses longer lists (and the words of the day with them): now the built-in list is shorter. */
+const MAX_EXCLUDED = 2000;
+
 const byId = new Map(WORD_BANK.map((entry) => [entry.id, entry]));
 
 function toBatch(raw: RawBatch, pair: LanguagePair): ServerDailyBatch {
@@ -44,7 +47,7 @@ export async function fetchDailyBatch(pair: LanguagePair, level: DailyLevel, top
     p_target: pair.target,
     p_level: level,
     p_topics: topics,
-    p_exclude: exclude,
+    p_exclude: exclude.slice(0, MAX_EXCLUDED),
     p_list: BANK_LIST,
   });
   if (error) throw error;
@@ -57,7 +60,7 @@ export async function replaceDailyWord(pair: LanguagePair, id: string, exclude: 
     p_source: pair.source,
     p_target: pair.target,
     p_id: id,
-    p_exclude: exclude,
+    p_exclude: exclude.slice(0, MAX_EXCLUDED),
     p_list: BANK_LIST,
   });
   if (error) throw error;

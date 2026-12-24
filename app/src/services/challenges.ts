@@ -17,6 +17,7 @@ import {
   type StoredQuestion,
 } from '@/domain/challenge';
 import type { LanguageCode } from '@/domain/languages';
+import { cutBytes } from '@/domain/limits';
 import { isTopicId, type TopicId } from '@/domain/topics';
 
 import { supabase } from './supabase';
@@ -60,17 +61,18 @@ export async function createChallengeRound(id: string, n: number, questions: Sto
   if (error) throw error;
 }
 
-/** The questions of a round; the server starts the player's clock (only the first time). */
+/** The questions of a round (`total` = how many there are, also those this app can't read); the server starts the player's clock (only the first time). */
 export async function startChallengeRound(
   id: string,
   n: number
-): Promise<{ questions: StoredQuestion[]; topic: TopicId | null; settings: ChallengeSettings }> {
+): Promise<{ questions: StoredQuestion[]; total: number; topic: TopicId | null; settings: ChallengeSettings }> {
   const { data, error } = await supabase.rpc('start_challenge_round', { p_challenge: id, p_n: n });
   if (error) throw error;
   const round = (data ?? {}) as { questions?: unknown; topic?: unknown; settings?: unknown };
   const settings = parseChallengeSettings(round.settings);
   if (!settings) throw new Error('invalid_round');
-  return { questions: parseStoredQuestions(round.questions), topic: isTopicId(round.topic) ? round.topic : null, settings };
+  const total = Array.isArray(round.questions) ? round.questions.length : 0;
+  return { questions: parseStoredQuestions(round.questions), total, topic: isTopicId(round.topic) ? round.topic : null, settings };
 }
 
 /** Sends the answers; the server stops the clock and returns right answers and time. */
@@ -87,7 +89,8 @@ export async function finishChallengeRound(
       challenge: id,
       n,
       native,
-      answers: answers.map(({ given, pick, example }) => ({ given, pick, example })),
+      // The server refuses longer ones, and the round with them
+      answers: answers.map(({ given, pick, example }) => ({ given: given === undefined ? given : cutBytes(given, 200), pick, example })),
     },
   });
   if (error) {

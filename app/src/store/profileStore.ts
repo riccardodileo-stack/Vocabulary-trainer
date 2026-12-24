@@ -51,6 +51,8 @@ type ProfileState = EditableProfile & {
   setFriendCounts: (friends: number, incoming: number) => void;
   /** After signing out: the account fields are cleared; name and picture stay. */
   resetAccount: () => void;
+  /** The phone goes to someone else: name and picture too. */
+  forgetPerson: () => void;
 };
 
 export const useProfileStore = create<ProfileState>()(
@@ -98,6 +100,8 @@ export const useProfileStore = create<ProfileState>()(
         })),
 
       setFriendCounts: (friendsCount, incomingRequests) => set({ friendsCount, incomingRequests }),
+
+      forgetPerson: () => set({ name: '', avatar: { kind: 'preset', id: randomAvatarId() }, createdAt: new Date().toISOString() }),
 
       resetAccount: () =>
         set({

@@ -46,6 +46,7 @@ import { TOPIC_IDS } from '@/domain/topics';
 import { refreshChallenges } from '@/hooks/useChallengeSync';
 import { useT } from '@/i18n';
 import { fetchFriends } from '@/services/account';
+import { challengeProblem } from '@/services/challengeProblem';
 import { createChallenge } from '@/services/challenges';
 import { fetchFriendProfile } from '@/services/profileStats';
 import { withExamples } from '@/services/challengeExamples';
@@ -128,10 +129,8 @@ export default function NewChallengeScreen() {
       refreshChallenges();
       router.replace({ pathname: '/challenge/play', params: { id, n: '1' } });
     } catch (error) {
-      const message = String((error as { message?: unknown })?.message ?? '');
-      const known = (['already_playing', 'too_many', 'not_friends', 'no_tokens'] as const).find((code) => message.includes(code));
-      if (known === 'no_tokens') refreshChallenges();
-      setProblem(known ? t.challenges.errors[known] : t.account.problems[accountProblem(error)]);
+      if (String((error as { message?: unknown })?.message ?? '').includes('no_tokens')) refreshChallenges();
+      setProblem(challengeProblem(t, error));
     } finally {
       setSending(false);
     }

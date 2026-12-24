@@ -6,7 +6,7 @@
 
 import { dayKey, type DayKey } from './dates';
 import type { PartOfSpeech } from './partOfSpeech';
-import { meaningsInScope, quizPool, shuffle, type QuizOptions } from './quiz';
+import { hasMeaning, meaningsInScope, quizPool, shuffle, type QuizOptions } from './quiz';
 import { compareByUrgency, reviewBox } from './review';
 import { normalizeText, splitSlashOptions } from './text';
 import type { TopicId } from './topics';
@@ -165,7 +165,7 @@ export function buildChoiceQuiz(
     const alsoRight = forward
       ? word.meanings.flatMap((m) => splitSlashOptions(m.text))
       : vocabulary
-          .filter((other) => other.meanings.some((m) => normalizeText(m.text) === normalizeText(meaning.text)))
+          .filter((other) => hasMeaning(other, meaning.text))
           .flatMap((other) => splitSlashOptions(other.term));
 
     const candidates: AnswerCandidate[] = [

@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import Animated, { FadeInDown, FadeOutUp, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutUp, LayoutAnimationConfig, LinearTransition } from 'react-native-reanimated';
 
 import { motion, radius, spacing, useTheme } from '@/theme';
 
@@ -19,11 +19,15 @@ export function CountPill({ label, of, tone }: CountPillProps) {
     <Animated.View
       layout={LinearTransition.duration(motion.normal)}
       style={[styles.pill, { backgroundColor: tone === 'warning' ? colors.warningSoft : colors.primarySoft }]}>
-      <Animated.View key={of} entering={FadeInDown.duration(motion.normal)} exiting={FadeOutUp.duration(motion.fast)}>
-        <AppText variant="caption" color={tone === 'warning' ? 'warning' : 'primaryStrong'} numberOfLines={1}>
-          {label}
-        </AppText>
-      </Animated.View>
+      {/* Nothing moves the first time: in a tab not open yet Android never ends the animation, and
+          the count stayed invisible */}
+      <LayoutAnimationConfig skipEntering>
+        <Animated.View key={of} entering={FadeInDown.duration(motion.normal)} exiting={FadeOutUp.duration(motion.fast)}>
+          <AppText variant="caption" color={tone === 'warning' ? 'warning' : 'primaryStrong'} numberOfLines={1}>
+            {label}
+          </AppText>
+        </Animated.View>
+      </LayoutAnimationConfig>
     </Animated.View>
   );
 }

@@ -272,7 +272,7 @@ export function buildDictionaryRound(
       };
     });
   const taken = new Set(own.map((item) => normalizeText(first(item.term))));
-  const usable = shuffle(bank.filter((entry) => entry.text[pair.source] && entry.text[pair.target])).filter(
+  const usable = shuffle(bank.filter((entry) => entry.text[pair.source] && entry.text[pair.target] && !isSameInBothLanguages(entry, pair))).filter(
     (entry) => !taken.has(normalizeText(first(entry.text[pair.source])))
   );
   const notUsed = usable.filter((entry) => !isUsedEntry(entry, used, pair.source));
@@ -404,9 +404,17 @@ export function playQuestions(
         return [];
       }
       const suggestion = suggestionFromEntry(entry, { source: settings.source, target: language });
-      const known = question.options?.filter((id) => byId.has(id));
-      const options = known?.map((id) => first(byId.get(id)!.text[language]));
       const correctText = first(entry.text[language]);
+      // The options were different in the language of who made the round; in this one two words can be
+      // written the same (to learn, to study = "lernen"): only one stays, the right one if it is that
+      const shown = new Set([normalizeText(correctText)]);
+      const known = question.options?.filter((id) => {
+        const text = id === entry.id ? '' : normalizeText(first(byId.get(id)?.text[language] ?? ''));
+        if (id !== entry.id && (!text || shown.has(text))) return false;
+        shown.add(text);
+        return true;
+      });
+      const options = known?.map((id) => first(byId.get(id)!.text[language]));
       return [
         {
           prompt: suggestion.term,

@@ -155,11 +155,16 @@ export function quizPool(
   }
 }
 
+/** Whether a word has this translation, or one of its "/" options: "colpo / ictus" is also "colpo". */
+export function hasMeaning(word: Word, meaningText: string): boolean {
+  const wanted = splitSlashOptions(meaningText).map(normalizeText);
+  return word.meanings.some((meaning) => splitSlashOptions(meaning.text).some((text) => wanted.includes(normalizeText(text))));
+}
+
 /** Studied words that have this translation: "noioso" -> ["boring", "dull"]. */
 function termsWithMeaning(vocabulary: Word[], meaningText: string): string[] {
-  const target = normalizeText(meaningText);
   const terms = vocabulary
-    .filter((word) => word.meanings.some((meaning) => normalizeText(meaning.text) === target))
+    .filter((word) => hasMeaning(word, meaningText))
     .flatMap((word) => splitSlashOptions(word.term));
 
   return [...new Set(terms)];

@@ -12,6 +12,7 @@ import {
   belongsToPair,
   classifyMeanings,
   createWord,
+  hasSameTerm,
   statsAfterAnswer,
   statsAfterChoice,
   topicsOfMeanings,
@@ -164,8 +165,10 @@ export const useWordStore = create<WordState>()(
 
       addWord: (pair, input) => {
         const word = createWord(pair, input);
-        set((state) => changed(state, [...state.words, word]));
-        return get().words.find((item) => item.id === word.id) ?? word;
+        // A word already there never becomes two: it only gets the translations it misses
+        const { words } = mergeWords(get().words, [word]);
+        set((state) => changed(state, words));
+        return get().words.find((item) => belongsToPair(item, pair) && hasSameTerm(item, input.term)) ?? word;
       },
 
       updateWord: (id, changes) =>

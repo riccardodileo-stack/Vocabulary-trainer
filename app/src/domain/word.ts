@@ -2,8 +2,9 @@
 // No React and no storage here: these functions are easy to test and reuse.
 
 import type { LanguageCode, LanguagePair } from './languages';
+import { cutText, MAX_TERM } from './limits';
 import { guessPartOfSpeech, isPartOfSpeech, type PartOfSpeech } from './partOfSpeech';
-import { normalizeText, splitSlashOptions } from './text';
+import { normalizeText, removeAccents, splitSlashOptions, stripLeadingWord } from './text';
 import { suggestMeaningTopics } from './topicClassifier';
 import { isTopicId, TOPIC_IDS, type TopicId } from './topics';
 
@@ -143,7 +144,7 @@ export function emptyStats(): WordStats {
 }
 
 export function createWord(pair: LanguagePair, input: NewWordInput): Word {
-  const term = input.term.trim();
+  const term = cutText(input.term.trim(), MAX_TERM);
   const now = new Date().toISOString();
   return {
     id: createId(),
@@ -231,8 +232,53 @@ export function belongsToPair(word: Word, pair: LanguagePair): boolean {
   return word.sourceLang === pair.source && word.targetLang === pair.target;
 }
 
+/** What makes two terms the same word: not case, spaces or the kind of apostrophe (iPhones type ’). */
+export function termKey(term: string): string {
+  const text = normalizeText(term).replace(/[’`]/g, "'");
+  // An accent can be one character or two (è, e + `); most words have none and `normalize` is slow on Android
+  return /[^\u0000-\u007f]/.test(text) ? text.normalize('NFC') : text;
+}
+
 export function hasSameTerm(word: Word, term: string): boolean {
-  return normalizeText(word.term) === normalizeText(term);
+  return termKey(word.term) === termKey(term);
+}
+
+/** "to run" -> run, "colour / color" -> colour, color, "caffè" -> caffe. */
+function looseForms(term: string, language: LanguageCode): string[] {
+  return splitSlashOptions(termKey(term))
+    .map((form) => removeAccents(stripLeadingWord(form, language)))
+    .filter(Boolean);
+}
+
+/** Worked out once for each word: with thousands of words it is asked again at every key. */
+const formsOfWord = new WeakMap<Word, string[]>();
+function looseFormsOf(word: Word): string[] {
+  let forms = formsOfWord.get(word);
+  if (!forms) {
+    forms = looseForms(word.term, word.sourceLang);
+    formsOfWord.set(word, forms);
+  }
+  return forms;
+}
+
+export type SameWord = {
+  word: Word;
+  /** false = only alike (an article, "to", an accent or one of the "/" options): it may be another word. */
+  exact: boolean;
+};
+
+/**
+ * The word of the vocabulary that a term being written already is, or looks like; `exceptId` is the
+ * word being edited. The exact one comes first.
+ */
+export function findSameWord(words: readonly Word[], pair: LanguagePair, term: string, exceptId?: string): SameWord | null {
+  if (!term.trim()) return null;
+  const others = words.filter((word) => word.id !== exceptId && belongsToPair(word, pair));
+  const exact = others.find((word) => hasSameTerm(word, term));
+  if (exact) return { word: exact, exact: true };
+  const forms = new Set(looseForms(term, pair.source));
+  const alike = others.find((word) => looseFormsOf(word).some((form) => forms.has(form)));
+  return alike ? { word: alike, exact: false } : null;
 }
 
 /**

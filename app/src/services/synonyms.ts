@@ -6,13 +6,14 @@
 
 import { WORD_BANK, type BankEntry } from '@/content/wordBank';
 import type { LanguageCode, LanguagePair } from '@/domain/languages';
-import { matchingSynonym } from '@/domain/synonyms';
+import { distinctWords, matchingSynonym } from '@/domain/synonyms';
+import { isNameClean } from '@/domain/nameFilter';
 import { normalizeText, splitSlashOptions } from '@/domain/text';
-import type { Word } from '@/domain/word';
+import { belongsToPair, type Word } from '@/domain/word';
 
 import { BANK_EXAMPLES_TIMEOUT_MS } from './bankExamples';
 import { fetchMeanings } from './meanings';
-import { fetchSenses } from './wiktionary';
+import { fetchSenses, fetchSynonyms } from './wiktionary';
 
 /** Only the first questions are waited for: the others have time to arrive during the quiz. */
 export const SYNONYMS_WAITED = 10;
@@ -94,6 +95,41 @@ export async function prefetchSynonyms(terms: string[], pair: LanguagePair, time
 export async function findSynonym(word: Word, given: string): Promise<string | null> {
   const synonyms = await synonymsOf({ source: word.sourceLang, target: word.targetLang }, word.term);
   return matchingSynonym(given, synonyms, word.meanings.map((meaning) => meaning.text), word.targetLang);
+}
+
+/** Shown at most, of each kind: beyond these they are less and less alike. */
+const SHOWN = 10;
+
+/** Words of the vocabulary with a translation in common ("big" and "large" = grande): no network needed. */
+export function wordsWithSameTranslation(words: readonly Word[], word: Word): Word[] {
+  const pair = { source: word.sourceLang, target: word.targetLang };
+  const keys = (item: Word) => item.meanings.flatMap((meaning) => splitSlashOptions(meaning.text)).map(normalizeText);
+  const own = new Set(keys(word));
+  return words.filter((other) => other.id !== word.id && belongsToPair(other, pair) && keys(other).some((key) => own.has(key))).slice(0, SHOWN);
+}
+
+export type SynonymsFound = {
+  /** Words of the studied language with the same meaning. */
+  words: string[];
+  /** Other translations, not saved with the word. */
+  translations: string[];
+};
+
+/** "Look for synonyms" in the page of a word. Throws when nothing could be asked (offline). */
+export async function lookUpSynonyms(word: Word): Promise<SynonymsFound> {
+  const pair = { source: word.sourceLang, target: word.targetLang };
+  const [words, translations] = await Promise.allSettled([fetchSynonyms(pair.source, word.term), synonymsOf(pair, word.term)]);
+  const found: SynonymsFound = {
+    words: distinctWords((words.status === 'fulfilled' ? words.value : []).filter(isNameClean), [word.term], pair.source, SHOWN),
+    translations: distinctWords(
+      (translations.status === 'fulfilled' ? translations.value : []).filter(isNameClean),
+      word.meanings.map((meaning) => meaning.text),
+      pair.target,
+      SHOWN
+    ),
+  };
+  if (words.status === 'rejected' && found.translations.length === 0) throw words.reason;
+  return found;
 }
 
 /** Only for the tests. */

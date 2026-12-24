@@ -12,7 +12,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect } from 'react';
 
 import { groupFriends } from '@/domain/account';
-import { createProfile, fetchFriends, fetchMyProfile, uploadProfilePhoto, verifiedUser, watchSession } from '@/services/account';
+import { createProfile, currentUserId, fetchFriends, fetchMyProfile, uploadProfilePhoto, verifiedUser, watchSession } from '@/services/account';
 import { fetchNotice } from '@/services/safety';
 import { useAccountStore } from '@/store/accountStore';
 import { useChallengeStore } from '@/store/challengeStore';
@@ -73,6 +73,8 @@ async function onSession(session: Session | null) {
 
   try {
     const profile = await fetchMyProfile(user.id);
+    // Signed out (or in with another account) while the server was answering: this answer is old
+    if ((await currentUserId()) !== user.id) return;
     if (profile) {
       useProfileStore.getState().applyServerProfile(profile, account);
       setStatus('ready');

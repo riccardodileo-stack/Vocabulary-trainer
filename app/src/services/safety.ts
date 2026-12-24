@@ -3,6 +3,7 @@
 // See supabase/migrations/*_safety.sql on the `server` branch.
 
 import type { ContentItem, ContentReason } from '@/domain/contentReport';
+import { cutText } from '@/domain/limits';
 
 import { supabase } from './supabase';
 
@@ -33,11 +34,11 @@ export async function reportContent(item: ContentItem, reason: ContentReason, de
     p_bank_id: item.bankId ?? null,
     p_source_lang: item.sourceLang,
     p_target_lang: item.targetLang,
-    p_term: item.term.slice(0, 200),
-    p_translation: item.translation.slice(0, 500),
-    p_given: item.given?.slice(0, 200) ?? null,
-    p_example: item.example?.slice(0, 1000) ?? null,
-    p_details: details.trim().slice(0, 1000) || null,
+    p_term: cutText(item.term, 200),
+    p_translation: cutText(item.translation, 500),
+    p_given: item.given ? cutText(item.given, 200) : null,
+    p_example: item.example ? cutText(item.example, 1000) : null,
+    p_details: cutText(details.trim(), 1000) || null,
   });
   if (error) throw error;
   supabase.functions.invoke('feedback-mail', { body: { content: id } }).catch(() => undefined);
@@ -69,7 +70,7 @@ export async function reportUser(userId: string, reason: ReportReason, details: 
   const { data: id, error } = await supabase.rpc('report_user', {
     p_user: userId,
     p_reason: reason,
-    p_details: details.trim().slice(0, 1000) || null,
+    p_details: cutText(details.trim(), 1000) || null,
   });
   if (error) throw error;
   supabase.functions.invoke('feedback-mail', { body: { report: id } }).catch(() => undefined);

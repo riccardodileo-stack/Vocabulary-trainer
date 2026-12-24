@@ -11,6 +11,8 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
+import { cutText } from '@/domain/limits';
+
 import { supabase } from './supabase';
 
 const STORAGE_KEY = 'app-errors';
@@ -54,7 +56,7 @@ async function readWaiting(): Promise<ErrorReport[]> {
 export function captureError(error: unknown, fatal: boolean, isDev = __DEV__): Promise<unknown> {
   if (isDev) return Promise.resolve();
   const known = error instanceof Error ? error : new Error(String(error));
-  const message = `${known.name}: ${known.message}`.slice(0, 300);
+  const message = cutText(`${known.name}: ${known.message}`, 300);
   const key = `${place}|${message}`;
   if (seen.has(key)) return Promise.resolve();
   seen.add(key);
