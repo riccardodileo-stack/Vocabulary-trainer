@@ -30,7 +30,7 @@ Vive tutto in questa cartella e nel branch `server`: non tocca l'app.
 - **`app_versions`** (`migrations/20261223150000_app_versions.sql`): quale versione dell’app ha ogni utente, una riga per telefono e aggiornamento, con prima e ultima apertura (`report_app_version`). Si legge dalla vista `versions_in_use`; non aperta da 6 mesi = cancellata.
 - **`usage_installs`** e **`usage_sessions`** (`migrations/20261223170000_usage_stats.sql`): statistiche d’uso anonime (durata delle sessioni, conteggio di poche azioni, piano `free`/`premium`), con un codice casuale senza `user_id` (`report_usage`). Si leggono dalle viste `usage_daily`, `usage_retention`, `usage_frequency`, `usage_actions`; cancellate dopo 6 mesi dalla pulizia notturna.
 - **`feedback`** (`migrations/20261219120000_feedback.sql`): i feedback mandati dall'app (Impostazioni → *Dicci cosa ne pensi*): `liked`, `disliked`, `problems` (max 2.000 caratteri), `rating` (1–5), `screenshot_path`, il nick al momento dell'invio, `app_version`, `platform`, `os_version`, `device`, `ui_language`, `created_at` e `mailed_at` (quando è partita la mail). Si leggono in *Table Editor → feedback*. Se l'utente cancella l'account il feedback resta, senza `user_id`. Nessuno la legge dall'app (RLS senza regole, permessi tolti). Gli **screenshot** sono nel bucket **privato** `feedback` (`<id utente>/<nome casuale>.jpg`, JPEG/PNG, max 3 MB): l'utente può solo caricare nella sua cartella; si aprono da *Storage → feedback* o dal link nella mail (valido 7 giorni).
-- **`user_blocks`** (`migrations/20261220150000_safety.sql`): chi ha bloccato chi (`blocker`, `blocked`, `created_at`). Chi blocca smette di essere amico dell'altro, le sfide in corso tra i due vengono annullate (`cancelled`) e i due non si trovano più nella ricerca per nick né possono mandarsi richieste (a chi è bloccato la richiesta risponde `not_found`, come se il codice non esistesse). Il bloccato non viene avvisato.
+- **`user_blocks`** (`migrations/20261220150000_safety.sql`): chi ha bloccato chi (`blocker`, `blocked`, `created_at`). Chi blocca smette di essere amico dell'altro, la sfida in corso tra i due vale come abbandonata da chi blocca (`leave_challenge`: persa se era stata accettata, altrimenti ritirata) e i due non si trovano più nella ricerca per nick né possono mandarsi richieste (a chi è bloccato la richiesta risponde `not_found`, come se il codice non esistesse). Il bloccato non viene avvisato.
 - **`reports`** (stesso file): le segnalazioni (`reporter`, `reported`, `reported_nickname` al momento della segnalazione, `reason` tra `nickname`/`photo`/`dictionary`/`behaviour`/`other`, `details` max 1.000 caratteri, `status` `open`/`closed`, `created_at`, `mailed_at`). Arrivano anche per mail (`feedback-mail`). Si gestiscono da *Table Editor → reports*: si toglie il contenuto (nick, foto) o si cancella l'utente da *Authentication → Users*, poi `status = closed`. Le regole degli store chiedono di agire entro 24 ore.
 - **`blocked_words`** (stesso file): le parole offensive (IT, EN, ES, FR, DE) vietate nei nick. Un nick è rifiutato se una parola di almeno 5 lettere compare dentro il nick (anche scritta con 0→o, 1→i, 3→e, 4→a, 5→s, 7→t) o se una parola corta è un pezzo intero del nick (separato da `_`, `.` o numeri). Le parole con `whole_only = true` (es. `penis`, `figa`) contano solo intere, perché stanno dentro parole normali (`penisola`, `figaro`). Per aggiungerne una: *Table Editor → blocked_words*. Un trigger su `profiles` rifiuta i nick vietati con `nickname_not_allowed`.
 - **`content_reports`** (`migrations/20261220190000_content_reports.sql`): i contenuti sbagliati segnalati dopo una risposta in un quiz o nel riepilogo di una sfida (*Segnala un problema*): `reason` tra `translation` (traduzione sbagliata), `my_answer` (la risposta data era giusta), `example`, `spelling`; `origin` `bank` (lista integrata) o `challenge`; `bank_id` (id nella lista integrata, se noto), lingue, parola, traduzione mostrata, risposta data, esempio, dettagli, `status` `open`/`fixed`/`rejected`. Arrivano anche per mail. Le parole scritte dall'utente non arrivano qui: le corregge lui. La lista integrata si corregge in `app/src/content/wordBank.ts`.
@@ -79,7 +79,7 @@ Toglie la foto dal profilo, registra un avviso, chiude la segnalazione e fa comp
 | `remove_friend(id)` | utente loggato | toglie un amico o annulla una richiesta |
 | `my_friends()` | utente loggato | amici e richieste con nick, avatar e foto: `friend`, `incoming`, `outgoing` |
 | `nickname_status(nickname)` | tutti (anche senza login) | `free`, `taken`, `not_allowed` (parola vietata) o `invalid`; `nickname_available` ora risponde `true` solo se `free` |
-| `block_user(utente)` / `unblock_user(utente)` | utente loggato | blocca (toglie l'amicizia e annulla le sfide in corso) / sblocca |
+| `block_user(utente)` / `unblock_user(utente)` | utente loggato | blocca (toglie l'amicizia; la sfida in corso conta come abbandonata) / sblocca |
 | `my_blocked_users()` | utente loggato | gli utenti bloccati: `id`, `nickname`, `avatar`, `photo_path`, `blocked_at` |
 | `report_user(utente, motivo, dettagli)` | utente loggato | salva una segnalazione e risponde con l'id; errori `invalid_user`, `invalid_report`, `too_many_reports` (più di 20 in 24 ore) |
 | `report_content(motivo, origine, id lista, lingua, lingua, parola, traduzione, risposta, esempio, dettagli)` | utente loggato | segnala un contenuto sbagliato; risponde con l'id. Errori `invalid_report`, `rate_limited` (più di 30 al giorno) |
@@ -98,7 +98,7 @@ Toglie la foto dal profilo, registra un avviso, chiude la segnalazione e fa comp
 | `create_challenge(amico, impostazioni, domande, categoria)` | crea la sfida con il round 1 (che gioca subito chi sfida) e restituisce l'id; errori `not_friends`, `invalid_challenge`, `already_playing` (c'è già una sfida aperta con lui), `too_many` (30 aperte) |
 | `create_challenge_round(sfida, n, domande, categoria)` | crea il round successivo (lo fa chi ha appena giocato il round precedente per secondo); `not_your_turn`, `invalid_round` |
 | `start_challenge_round(sfida, n)` | segna l'inizio (per il tempo) e restituisce domande, categoria e impostazioni |
-| `finish_challenge_round(sfida, n, risposte)` | segna la fine, salva risposte giuste e tempo (max 1 ora), passa il turno; quando hanno giocato entrambi assegna il round e, a 3 round vinti o dopo il 5°, chiude la sfida e aggiorna `challenge_rewards` |
+| `finish_challenge_round_as(…)` (solo la funzione `finish-round`) | segna la fine, salva risposte giuste e tempo (max 1 ora), passa il turno; quando hanno giocato entrambi assegna il round e, a 3 round vinti o dopo il 5°, chiude la sfida e aggiorna `challenge_rewards` |
 | `leave_challenge(sfida)` | annulla (chi sfida, prima della risposta), rifiuta (lo sfidato) o si arrende (sconfitta): `cancelled`, `declined`, `lost` |
 | `my_challenges()` | le proprie sfide (aperte e ultime finite) con l'avversario, i round vinti e `next`: `play`, `create` o `wait` |
 | `challenge_detail(sfida)` | una sfida con tutti i round; i risultati dell'altro si vedono solo dopo aver giocato lo stesso round |
@@ -155,16 +155,7 @@ Alcuni file del server **sono generati dall'app** e non vanno modificati qui: `f
 
 `npm run server-copies -- --check` confronta le copie con il branch `server` (esce con errore se sono diverse) e controlla che `knownWords.ts` usi ancora le stesse `foldForModel` e `fnv1a` di `app/src/domain/topicClassifier.ts`; se cambiano, quel file si aggiorna a mano.
 
-**Da fare dopo l'aggiornamento dei tester**: la vecchia `finish_challenge_round` (dove il verdetto delle risposte scritte lo dava l'app) funziona ancora, per le versioni vecchie dell'app. Quando tutti hanno la versione nuova va spenta con una nuova migration:
-
-```sql
-create or replace function public.finish_challenge_round(p_challenge uuid, p_n integer, p_answers jsonb)
-returns jsonb language plpgsql security definer set search_path = '' as $$
-begin
-  raise exception 'app_update_required';
-end;
-$$;
-```
+La vecchia `finish_challenge_round` (dove il verdetto delle risposte scritte lo dava l'app) è **chiusa dal 24/12/2026** (`migrations/20261224100000_hardening.sql`): un'app di prima del 20/12 non può più finire un round, va aggiornata.
 
 ### Progressi, errori e backup
 
@@ -296,7 +287,9 @@ Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 **Da fare prima della pubblicazione**
 1. Togliere `set_challenge_unlimited` e la colonna `unlimited` (debug) e la sezione Debug dell'app.
 2. Attivare il **CAPTCHA** (Turnstile) per tutti gli accessi: serve anche un pezzo nell'app. Rimandato: come farlo è nel documento "cose da fare prima del lancio".
-3. Fatto il 20/12/2026 (`finish-round`): resta da spegnere la vecchia `finish_challenge_round` quando tutti i tester hanno aggiornato l'app (vedi sopra).
+3. Fatto il 20/12/2026 (`finish-round`); la vecchia `finish_challenge_round` è chiusa dal 24/12/2026.
+
+**Controllo del 24/12/2026** (`migrations/20261224100000_hardening.sql`): `profiles` si legge direttamente solo per sé (prima bastava una richiesta in attesa per leggere la riga dell'altro, codice amico compreso); tolti ai ruoli dell'app i permessi di scrittura sulle prime tabelle (già fermati dalla RLS); il trigger `challenge_rounds_check` rifiuta (`invalid_round`) le domande che l'altro non potrebbe giocare; `sync_words` salta la parola che la tabella rifiuta invece di fermare tutte le altre e ha un limite di 20 MB per utente. **Ancora aperto**: `set_challenge_unlimited` (gettoni illimitati, Debug) la può usare chiunque; da togliere o limitare prima dell'uscita.
 4. Servizio di posta con un dominio vostro al posto di Gmail; impostare `site_url` (ora `localhost`) sul dominio.
 5. Controllo automatico delle foto (Sightengine o OpenAI moderation): rimandato, per ora le foto si tolgono dopo una segnalazione.
 6. Fatto il 20/12/2026: le foto rimaste nel bucket le cancella la pulizia notturna (`cleanup`).

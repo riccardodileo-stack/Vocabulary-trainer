@@ -30,6 +30,18 @@ function reply(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 }
 
+/** At most `max` bytes: the database counts those ("è" is 2, an emoji 4) and refuses the whole round. */
+function cutBytes(text: string, max: number): string {
+  let used = 0;
+  let result = '';
+  for (const letter of text.slice(0, max)) {
+    used += new TextEncoder().encode(letter).length;
+    if (used > max) break;
+    result += letter;
+  }
+  return result;
+}
+
 type Settings = { words?: string; source?: LanguageCode; target?: LanguageCode };
 type Question = { bank?: string; term?: string; meanings?: string[]; options?: string[] };
 
@@ -73,7 +85,7 @@ Deno.serve(async (req) => {
 
   const checked = questions.map((question, i) => {
     const answer = answers[i] && typeof answers[i] === 'object' ? answers[i] : {};
-    const given = typeof answer.given === 'string' ? answer.given.slice(0, 200) : '';
+    const given = typeof answer.given === 'string' ? cutBytes(answer.given, 200) : '';
     const out: Record<string, unknown> = { given, example: answer.example === true };
     if (Array.isArray(question.options)) {
       // Multiple choice: the database compares the option picked
