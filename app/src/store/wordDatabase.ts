@@ -5,8 +5,13 @@ import type { WordDatabase } from './wordStorage';
 
 const FILE = 'words.db';
 
-/** Loaded only when needed: where the module is missing the words stay where they were. */
+/**
+ * Loaded only when needed: where the module is missing the words stay where they were.
+ * `require` and not `import()`: with `expo start --no-dev` an `import()` becomes a separate file
+ * that the phone can't download, and the database would not open.
+ */
 export const openWordDatabase: (() => Promise<WordDatabase>) | null = async () => {
-  const { openDatabaseAsync } = await import('expo-sqlite');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { openDatabaseAsync } = require('expo-sqlite') as typeof import('expo-sqlite');
   return openDatabaseAsync(FILE);
 };
