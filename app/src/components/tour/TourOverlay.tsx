@@ -18,7 +18,7 @@
 import { GorichecoPose } from '@/components/goricheco/GorichecoPose';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, PixelRatio, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -44,6 +44,12 @@ import { locateTarget, setTourOrigin, type TourRect } from './registry';
 const PAD = 8;
 /** How dark the rest is. */
 const DIM = 'rgba(0, 0, 0, 0.62)';
+/** Edges on whole pixels of the screen: in between, a thin line showed where the dark pieces meet. */
+const PIXELS = PixelRatio.get();
+function onPixel(value: number) {
+  'worklet';
+  return Math.round(value * PIXELS) / PIXELS;
+}
 /** How long the window and the bubble take to move to the next step. */
 const MOVE_MS = 320;
 const MOVE_EASING = Easing.out(Easing.cubic);
@@ -210,18 +216,18 @@ function Tour() {
   }, [moving, shownStep, bubbleHeight, reduceMotion, bubbleOpacity]);
 
   // Four dark rectangles around the window, moved only with transforms
-  const aboveStyle = useAnimatedStyle(() => ({ transform: [{ translateY: Math.round(hy.get()) - H }] }));
-  const belowStyle = useAnimatedStyle(() => ({ transform: [{ translateY: Math.round(hy.get() + hh.get()) }] }));
+  const aboveStyle = useAnimatedStyle(() => ({ transform: [{ translateY: onPixel(hy.get()) - H }] }));
+  const belowStyle = useAnimatedStyle(() => ({ transform: [{ translateY: onPixel(hy.get() + hh.get()) }] }));
   // Left and right: full-screen rectangles squeezed to the window's height and pushed beside it
   const leftStyle = useAnimatedStyle(() => {
-    const y = Math.round(hy.get());
-    const h = Math.max(0, Math.round(hy.get() + hh.get()) - y);
-    return { transform: [{ translateX: Math.round(hx.get()) - W }, { translateY: y + h / 2 - H / 2 }, { scaleY: h / H }] };
+    const y = onPixel(hy.get());
+    const h = Math.max(0, onPixel(hy.get() + hh.get()) - y);
+    return { transform: [{ translateX: onPixel(hx.get()) - W }, { translateY: y + h / 2 - H / 2 }, { scaleY: h / H }] };
   });
   const rightStyle = useAnimatedStyle(() => {
-    const y = Math.round(hy.get());
-    const h = Math.max(0, Math.round(hy.get() + hh.get()) - y);
-    return { transform: [{ translateX: Math.round(hx.get() + hw.get()) }, { translateY: y + h / 2 - H / 2 }, { scaleY: h / H }] };
+    const y = onPixel(hy.get());
+    const h = Math.max(0, onPixel(hy.get() + hh.get()) - y);
+    return { transform: [{ translateX: onPixel(hx.get() + hw.get()) }, { translateY: y + h / 2 - H / 2 }, { scaleY: h / H }] };
   });
   // The four corners follow the window's corners (hidden while it is a point)
   const cornerVisible = () => {
@@ -230,19 +236,19 @@ function Tour() {
   };
   const topLeftStyle = useAnimatedStyle(() => ({
     opacity: cornerVisible(),
-    transform: [{ translateX: Math.round(hx.get()) }, { translateY: Math.round(hy.get()) }],
+    transform: [{ translateX: onPixel(hx.get()) }, { translateY: onPixel(hy.get()) }],
   }));
   const topRightStyle = useAnimatedStyle(() => ({
     opacity: cornerVisible(),
-    transform: [{ translateX: Math.round(hx.get() + hw.get()) - CORNER }, { translateY: Math.round(hy.get()) }],
+    transform: [{ translateX: onPixel(hx.get() + hw.get()) - CORNER }, { translateY: onPixel(hy.get()) }],
   }));
   const bottomLeftStyle = useAnimatedStyle(() => ({
     opacity: cornerVisible(),
-    transform: [{ translateX: Math.round(hx.get()) }, { translateY: Math.round(hy.get() + hh.get()) - CORNER }],
+    transform: [{ translateX: onPixel(hx.get()) }, { translateY: onPixel(hy.get() + hh.get()) - CORNER }],
   }));
   const bottomRightStyle = useAnimatedStyle(() => ({
     opacity: cornerVisible(),
-    transform: [{ translateX: Math.round(hx.get() + hw.get()) - CORNER }, { translateY: Math.round(hy.get() + hh.get()) - CORNER }],
+    transform: [{ translateX: onPixel(hx.get() + hw.get()) - CORNER }, { translateY: onPixel(hy.get() + hh.get()) - CORNER }],
   }));
   const bubbleStyle = useAnimatedStyle(() => ({
     opacity: bubbleOpacity.get(),

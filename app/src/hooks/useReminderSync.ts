@@ -69,7 +69,7 @@ export function useReminderSync(ready: boolean) {
       // Permission is asked when the user turns the reminder on, never here
       const { granted } = await getPermissionsAsync();
       if (!granted || cancelled) return;
-      await scheduleReminders(reminders);
+      await scheduleReminders(reminders, t.reminder.channel);
       scheduled = key;
     };
 

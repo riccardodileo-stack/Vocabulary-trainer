@@ -65,7 +65,7 @@ function OfferWindow({ onClose }: { onClose: () => void }) {
 
   const accept = async () => {
     setAsking(true);
-    const granted = await ensureNotificationPermission().catch(() => false);
+    const granted = await ensureNotificationPermission(t.reminder.channel).catch(() => false);
     const settings = useSettingsStore.getState();
     settings.setReminderOffered();
     if (granted) {

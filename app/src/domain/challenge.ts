@@ -475,11 +475,11 @@ export function roundWinner(
   return null;
 }
 
-/** "1:05" or "42,3 s" for the time of a round. */
-export function formatRoundTime(ms: number): string {
+/** "1:05" or "42,3 s" for the time of a round. `decimal`: `t.common.decimal`, "42.3" in English. */
+export function formatRoundTime(ms: number, decimal: string): string {
   const seconds = Math.max(0, ms) / 1000;
   if (seconds < 60) {
-    return `${seconds.toFixed(1).replace('.', ',')} s`;
+    return `${seconds.toFixed(1).replace('.', decimal)} s`;
   }
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
@@ -626,8 +626,6 @@ export type ChallengeRewards = {
   tokens: number;
   /** When the next token comes back (null when full). */
   nextTokenAt: string | null;
-  /** DEBUG: challenges without tokens (Settings → Debug). To remove before the release. */
-  unlimited: boolean;
 };
 
 export function parseChallengeRewards(value: unknown): ChallengeRewards {
@@ -640,13 +638,12 @@ export function parseChallengeRewards(value: unknown): ChallengeRewards {
     // A server without tokens yet: all of them
     tokens: typeof data.tokens === 'number' ? Math.min(count(data.tokens), MAX_TOKENS) : MAX_TOKENS,
     nextTokenAt: text(data.next_token_at),
-    unlimited: data.unlimited === true,
   };
 }
 
 /** Whether a new challenge can be started. */
-export function canStartChallenge(rewards: Pick<ChallengeRewards, 'tokens' | 'unlimited'>): boolean {
-  return rewards.unlimited || rewards.tokens > 0;
+export function canStartChallenge(rewards: Pick<ChallengeRewards, 'tokens'>): boolean {
+  return rewards.tokens > 0;
 }
 
 /** Hours and minutes until `at` (rounded up to the minute; zero when past). */

@@ -31,9 +31,10 @@ export async function refreshFriendCounts(): Promise<void> {
 /**
  * Creates the profile of the signed-in user (guest or new email account) and opens the app.
  * The friend code the phone already showed is kept if still free. A photo of the phone, if
- * chosen, is uploaded first (into the user's folder on the server).
+ * chosen, is uploaded first (into the user's folder on the server). The name is optional and stays
+ * on this phone.
  */
-export async function finishProfile(nickname: string, avatar: string, photoUri: string | null): Promise<void> {
+export async function finishProfile(nickname: string, avatar: string, photoUri: string | null, name: string): Promise<void> {
   const local = useProfileStore.getState();
   const user = await verifiedUser();
   if (!user) {
@@ -41,7 +42,7 @@ export async function finishProfile(nickname: string, avatar: string, photoUri: 
   }
   const photoPath = photoUri ? await uploadProfilePhoto(user.id, photoUri) : null;
   const profile = await createProfile(nickname, avatar, local.friendCode, photoPath);
-  local.updateProfile({ avatar: photoUri ? { kind: 'photo', uri: photoUri } : { kind: 'preset', id: avatar } });
+  local.updateProfile({ name, avatar: photoUri ? { kind: 'photo', uri: photoUri } : { kind: 'preset', id: avatar } });
   // photoPath first, so the local photo file is kept as the copy of the server's photo
   useProfileStore.setState({ photoPath: profile.photo_path });
   useProfileStore.getState().applyServerProfile(profile, {

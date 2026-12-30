@@ -56,10 +56,10 @@ export function RoundResult({ result, questions, answers, source, canAdd, isAdde
           </AppText>
           <View style={styles.time}>
             <ChallengeSymbol name="timer" color="textMuted" />
-            <AppText color="textMuted">{formatRoundTime(result.timeMs)}</AppText>
+            <AppText color="textMuted">{formatRoundTime(result.timeMs, t.common.decimal)}</AppText>
           </View>
           <AppText color="textMuted" style={styles.centered}>
-            {result.theirs ? t.challenges.theirResult(result.theirs.correct, formatRoundTime(result.theirs.timeMs)) : t.challenges.waitTheirTurn}
+            {result.theirs ? t.challenges.theirResult(result.theirs.correct, formatRoundTime(result.theirs.timeMs, t.common.decimal)) : t.challenges.waitTheirTurn}
           </AppText>
         </OutcomeCard>
 

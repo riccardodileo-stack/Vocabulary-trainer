@@ -1,4 +1,4 @@
-// DEBUG, to remove before the release: everything that happens "by itself" in the app, on request.
+// DEBUG (only with the app started from the computer, see _layout.tsx): everything that happens "by itself" in the app, on request.
 // Windows (streak, medals, notices), end screens, sounds, vibrations, voices, reminders and tours:
 // to check them on a phone without waiting for the right day or the right score.
 
@@ -89,7 +89,7 @@ export default function DebugScreen() {
               label={t.debug.notification}
               hint={t.debug.notificationHint}
               onPress={async () => {
-                if (await ensureNotificationPermission().catch(() => false)) await sendTestReminder(t.settings.debug, t.debug.notification);
+                if (await ensureNotificationPermission(t.reminder.channel).catch(() => false)) await sendTestReminder(t.settings.debug, t.debug.notification);
               }}
             />
           </ListGroup>

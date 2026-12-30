@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { changesToSend, mergeServerWords, parseSyncedWord, type ServerWordRow } from '../wordSync';
+import { changesToSend, mainPair, mergeServerWords, parseSyncedWord, type ServerWordRow } from '../wordSync';
 import type { Word } from '../word';
 import { makeWord } from './helpers';
 
@@ -81,5 +81,14 @@ describe('parseSyncedWord', () => {
     const word = parseSyncedWord({ id: 'x', term: 'dog', sourceLang: 'en', targetLang: 'it', meanings: [{ text: 'cane' }] }, T1);
     expect(word).toMatchObject({ id: 'x', term: 'dog', updatedAt: T1, createdAt: T1, tags: [], stats: { correct: 0, wrong: 0, streak: 0 } });
     expect(word?.meanings[0].examples).toEqual([]);
+  });
+});
+
+describe('mainPair', () => {
+  it('the pair with most words, ignoring what is not a pair', () => {
+    const word = (sourceLang: string, targetLang: string) => ({ ...makeWord('a', ['b']), sourceLang, targetLang }) as Word;
+    expect(mainPair([])).toBeNull();
+    expect(mainPair([word('en', 'it'), word('es', 'it'), word('es', 'it')])).toEqual({ source: 'es', target: 'it' });
+    expect(mainPair([word('xx', 'it'), word('it', 'it')])).toBeNull();
   });
 });

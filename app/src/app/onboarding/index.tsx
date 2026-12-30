@@ -26,8 +26,8 @@ export default function OnboardingHello() {
         </AppText>
       </View>
       <Button label={t.onboarding.start} onPress={() => router.push('/onboarding/learn')} />
-      {/* Already has an account: straight to signing in (the questions can be changed later) */}
-      <Button label={t.onboarding.haveAccount} tone="secondary" onPress={() => useOnboardingStore.getState().finishSetup()} />
+      {/* Already has an account: straight to signing in (the languages come from its words) */}
+      <Button label={t.onboarding.haveAccount} tone="secondary" onPress={() => useOnboardingStore.getState().skipSetup()} />
     </Screen>
   );
 }

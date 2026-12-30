@@ -6,7 +6,7 @@
 // - two copies of the same word (same pair, same term) made on two phones become one: the most
 //   recent stays, the other is deleted everywhere.
 
-import type { LanguageCode } from './languages';
+import type { LanguageCode, LanguagePair } from './languages';
 import { isLanguageCode } from './languages';
 import { fitWord } from './limits';
 import { classifyMeanings, termKey, topicsOfMeanings, type Meaning, type Word } from './word';
@@ -199,4 +199,19 @@ export function mergeServerWords(words: Word[], tombstones: Tombstone[], rows: S
     removedCopies,
     changed: changed || deletedHere.size !== tombstones.length,
   };
+}
+
+/** The pair of languages with most words, or null without words. */
+export function mainPair(words: readonly Word[]): LanguagePair | null {
+  const counts = new Map<string, { pair: LanguagePair; words: number }>();
+  let main: { pair: LanguagePair; words: number } | null = null;
+  for (const { sourceLang, targetLang } of words) {
+    if (!isLanguageCode(sourceLang) || !isLanguageCode(targetLang) || sourceLang === targetLang) continue;
+    const key = `${sourceLang}-${targetLang}`;
+    const entry = counts.get(key) ?? { pair: { source: sourceLang, target: targetLang }, words: 0 };
+    entry.words += 1;
+    counts.set(key, entry);
+    if (!main || entry.words > main.words) main = entry;
+  }
+  return main?.pair ?? null;
 }

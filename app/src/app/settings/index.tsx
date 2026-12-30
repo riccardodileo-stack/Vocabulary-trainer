@@ -126,8 +126,8 @@ export default function SettingsScreen() {
         </ListGroup>
       </Section>
 
-      {/* DEBUG: to remove before the release */}
-      <DebugSettings />
+      {/* Only with the app started from the computer: not in a published version */}
+      {__DEV__ ? <DebugSettings /> : null}
     </Screen>
   );
 }

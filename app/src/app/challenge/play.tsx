@@ -70,7 +70,12 @@ type Result = { correct: number; timeMs: number; theirs: { correct: number; time
 export default function ChallengeRoundScreen() {
   const t = useT();
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ id: string; n: string }>();
+  const params = useLocalSearchParams<{ id: string; n: string; created?: string }>();
+  // Just created (challenge/new.tsx): under this page there are the challenges, not this one's page
+  const backToChallenge = () => {
+    if (params.created) router.replace({ pathname: '/challenge/[id]', params: { id: params.id } });
+    else router.back();
+  };
   const n = Number(params.n) || 1;
   const pair = useActivePair();
   const words = useWordStore((state) => state.words);
@@ -339,7 +344,7 @@ export default function ChallengeRoundScreen() {
               }}
             />
           ) : null}
-          <Button label={t.challenges.backToChallenge} tone="secondary" onPress={() => router.back()} />
+          <Button label={t.challenges.backToChallenge} tone="secondary" onPress={backToChallenge} />
         </Screen>
       </>
     );
@@ -381,7 +386,7 @@ export default function ChallengeRoundScreen() {
           canAdd={(item) => !findOwnWord(words, item, ownPair) && !added.includes(item.prompt)}
           isAdded={(item) => added.includes(item.prompt)}
           onAdd={addToVocabulary}
-          onBack={() => router.back()}
+          onBack={backToChallenge}
           onReport={openRoundReport}>
           <ContentReportSheet items={reportItems} onClose={() => setReportItems(null)} />
         </RoundResult>
@@ -492,6 +497,7 @@ const TICK_MS = LIGHT_GRAPHICS ? 200 : 100;
  * whole page was drawn again ten times a second, and writing the answer became slow.
  */
 function Clock({ startedAt, extraMs }: { startedAt: number; extraMs: number }) {
+  const t = useT();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -501,7 +507,7 @@ function Clock({ startedAt, extraMs }: { startedAt: number; extraMs: number }) {
 
   return (
     <AppText variant="bodyBold" color="textMuted" style={styles.tabular}>
-      {formatRoundTime(Math.max(0, now - startedAt) + extraMs)}
+      {formatRoundTime(Math.max(0, now - startedAt) + extraMs, t.common.decimal)}
     </AppText>
   );
 }

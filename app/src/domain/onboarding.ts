@@ -5,36 +5,60 @@ import type { BankEntry } from '../content/wordBank';
 import { pickDailySuggestions, type DailyLevel, type DailySuggestion } from './dailyWords';
 import type { DayKey } from './dates';
 import type { LanguagePair } from './languages';
+import { levelsForNextWord, type LevelAnswer } from './levelFinder';
+import { normalizeText } from './text';
 import type { TopicId } from './topics';
+import { CEFR_LEVELS, type CefrLevel } from './word';
 
-/** Words proposed at the end of the questions. */
-export const ONBOARDING_WORDS_COUNT = 10;
+/** Words to add at the first launch: the cards go on until there are this many. */
+export const FIRST_WORDS_GOAL = 10;
+/** Who knows almost every word stops here anyway. */
+export const FIRST_WORDS_MAX_CARDS = 40;
+
+export type FirstWordAnswer = LevelAnswer & { id: string; term: string };
+
+/** The words that can be proposed, by level: the ones of the chosen topics first. */
+export type FirstWordQueues = Record<CefrLevel, DailySuggestion[]>;
 
 /**
- * The first words: of the chosen level and topics, not known, not already in the vocabulary.
- * When the topics don't have enough of them, the others of the same level fill the list.
- * Always the same for the same choices (no surprise when going back and forth).
+ * Not the words already known or in the vocabulary. Always in the same order for the same
+ * choices (no surprise when going back and forth).
  */
-export function onboardingWords(
+export function firstWordQueues(
   entries: BankEntry[],
   options: {
     pair: LanguagePair;
-    level: DailyLevel;
     topics: readonly TopicId[];
     knownIds: ReadonlySet<string>;
     vocabularyTerms: ReadonlySet<string>;
-    count?: number;
   }
-): DailySuggestion[] {
-  const count = options.count ?? ONBOARDING_WORDS_COUNT;
-  const base = { ...options, day: 'first-run' as DayKey, count };
-  const chosen = pickDailySuggestions(entries, base);
-  if (chosen.length >= count || options.topics.length === 0) {
-    return chosen;
+): FirstWordQueues {
+  const queue = (level: CefrLevel) => {
+    const ofLevel = entries.filter((entry) => entry.level === level);
+    const base = { ...options, day: 'first-run' as DayKey, level: 'all' as const, count: FIRST_WORDS_MAX_CARDS };
+    const chosen = pickDailySuggestions(ofLevel, base);
+    if (options.topics.length === 0) return chosen;
+    const knownIds = new Set([...options.knownIds, ...chosen.map((word) => word.id)]);
+    return [...chosen, ...pickDailySuggestions(ofLevel, { ...base, topics: [], knownIds })];
+  };
+  return Object.fromEntries(CEFR_LEVELS.map((level) => [level, queue(level)])) as FirstWordQueues;
+}
+
+/** The next card: from the level the answers point to; null when it is time for the summary. */
+export function nextFirstWord(queues: FirstWordQueues, chosen: DailyLevel, answers: readonly FirstWordAnswer[]): DailySuggestion | null {
+  if (firstWordsAdded(answers) >= FIRST_WORDS_GOAL || answers.length >= FIRST_WORDS_MAX_CARDS) return null;
+  const ids = new Set(answers.map((answer) => answer.id));
+  // Two entries of different levels can be the same word
+  const terms = new Set(answers.map((answer) => normalizeText(answer.term)));
+  for (const level of levelsForNextWord(chosen, answers)) {
+    const next = queues[level].find((word) => !ids.has(word.id) && !terms.has(normalizeText(word.term)));
+    if (next) return next;
   }
-  const taken = new Set(chosen.map((word) => word.id));
-  const others = pickDailySuggestions(entries, { ...base, topics: [], knownIds: new Set([...options.knownIds, ...taken]) });
-  return [...chosen, ...others].slice(0, count);
+  return null;
+}
+
+export function firstWordsAdded(answers: readonly FirstWordAnswer[]): number {
+  return answers.filter((answer) => !answer.known).length;
 }
 
 // ---------------------------------------------------------------------------------------------

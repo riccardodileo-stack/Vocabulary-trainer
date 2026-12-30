@@ -15,7 +15,8 @@ import { Card } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SelectableCircle } from '@/components/SelectableCircle';
-import { TextField, type TextFieldRef } from '@/components/TextField';
+import { NameField } from '@/components/NameField';
+import type { TextFieldRef } from '@/components/TextField';
 import { AVATAR_PRESETS } from '@/content/avatars';
 import { NicknameField, type NicknameStatus } from '@/components/NicknameField';
 import { accountProblem } from '@/domain/account';
@@ -28,8 +29,6 @@ import { deleteProfilePhoto, pickProfilePhoto } from '@/services/profilePhoto';
 import { useProfileStore, type ProfileAvatar } from '@/store/profileStore';
 import { spacing } from '@/theme';
 
-const NAME_MAX_LENGTH = 30;
-
 function sameAvatar(a: ProfileAvatar, b: ProfileAvatar): boolean {
   return a.kind === 'preset' ? b.kind === 'preset' && a.id === b.id : b.kind === 'photo' && a.uri === b.uri;
 }
@@ -37,7 +36,7 @@ function sameAvatar(a: ProfileAvatar, b: ProfileAvatar): boolean {
 export default function EditProfileScreen() {
   const t = useT();
   const profile = useProfileStore();
-  // From "Choose a name" in the profile: ready to write it
+  // From the name in the profile: ready to write it
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const nameRef = useRef<TextFieldRef>(null);
   useFocusAfterTransition(nameRef, focus === 'name');
@@ -108,76 +107,64 @@ export default function EditProfileScreen() {
     router.back();
   };
 
-  // Opened to choose the name: its field is the first thing, not under the pictures
-  const nameFirst = focus === 'name';
-  const nameSection = (
-    <Section title={t.profile.name} hint={t.editProfile.nameHint}>
-      <TextField
-        ref={nameRef}
-        value={name}
-        onChangeText={setName}
-        placeholder={t.editProfile.namePlaceholder}
-        accessibilityLabel={t.profile.name}
-        maxLength={NAME_MAX_LENGTH}
-        autoCorrect={false}
-        textContentType="name"
-      />
-      {nameClean ? null : (
-        <AppText variant="small" color="danger" accessibilityLiveRegion="polite">
-          {t.editProfile.nameNotAllowed}
-        </AppText>
-      )}
-    </Section>
-  );
+  // Opened from the name: only that, so "Save" stays in view above the keyboard
+  const nameOnly = focus === 'name';
+  const canSave = !saving && nicknameStatus === 'free' && nameClean;
 
   return (
     <>
-      <Stack.Screen options={{ title: t.editProfile.title, headerLargeTitle: false }} />
+      <Stack.Screen options={{ title: nameOnly ? t.profile.editName : t.editProfile.title, headerLargeTitle: false }} />
 
       <Screen>
-        <View style={styles.preview}>
-          <Avatar avatar={avatar} size={120} ring />
-        </View>
+        {nameOnly ? null : (
+          <View style={styles.preview}>
+            <Avatar avatar={avatar} size={120} ring />
+          </View>
+        )}
 
-        {nameFirst ? nameSection : null}
+        {nameOnly ? null : (
+          <Section title={t.editProfile.picture}>
+            <Card>
+              <View style={styles.grid}>
+                {AVATAR_PRESETS.map((preset, index) => {
+                  const option: ProfileAvatar = { kind: 'preset', id: preset.id };
+                  const selected = sameAvatar(option, avatar);
 
-        <Section title={t.editProfile.picture}>
-          <Card>
-            <View style={styles.grid}>
-              {AVATAR_PRESETS.map((preset, index) => {
-                const option: ProfileAvatar = { kind: 'preset', id: preset.id };
-                const selected = sameAvatar(option, avatar);
+                  return (
+                    <SelectableCircle
+                      key={preset.id}
+                      selected={selected}
+                      onPress={() => setAvatar(option)}
+                      accessibilityLabel={t.editProfile.avatarLabel(index + 1)}>
+                      <Avatar avatar={option} size={56} />
+                    </SelectableCircle>
+                  );
+                })}
+              </View>
+            </Card>
+            <Button icon="photo" label={t.editProfile.choosePhoto} tone="secondary" onPress={choosePhoto} />
+            {avatar.kind === 'photo' ? (
+              <Button
+                label={t.editProfile.removePhoto}
+                tone="danger"
+                onPress={() => setAvatar({ kind: 'preset', id: AVATAR_PRESETS[0].id })}
+              />
+            ) : null}
+          </Section>
+        )}
 
-                return (
-                  <SelectableCircle
-                    key={preset.id}
-                    selected={selected}
-                    onPress={() => setAvatar(option)}
-                    accessibilityLabel={t.editProfile.avatarLabel(index + 1)}>
-                    <Avatar avatar={option} size={56} />
-                  </SelectableCircle>
-                );
-              })}
-            </View>
-          </Card>
-          <Button icon="photo" label={t.editProfile.choosePhoto} tone="secondary" onPress={choosePhoto} />
-          {avatar.kind === 'photo' ? (
-            <Button
-              label={t.editProfile.removePhoto}
-              tone="danger"
-              onPress={() => setAvatar({ kind: 'preset', id: AVATAR_PRESETS[0].id })}
-            />
-          ) : null}
+        <Section title={t.profile.name} hint={t.editProfile.nameHint}>
+          <NameField ref={nameRef} value={name} onChange={setName} onSubmit={nameOnly && canSave ? save : undefined} />
         </Section>
 
-        {nameFirst ? null : nameSection}
-
-        <Section title={t.profile.nickname} hint={t.editProfile.nicknameHint}>
-          <NicknameField value={nickname} onChange={setNickname} onStatus={setNicknameStatus} current={profile.nickname} />
-        </Section>
+        {nameOnly ? null : (
+          <Section title={t.profile.nickname} hint={t.editProfile.nicknameHint}>
+            <NicknameField value={nickname} onChange={setNickname} onStatus={setNicknameStatus} current={profile.nickname} />
+          </Section>
+        )}
 
         {error ? <AppText color="danger">{error}</AppText> : null}
-        <Button label={t.common.save} onPress={save} disabled={saving || nicknameStatus !== 'free' || !nameClean} />
+        <Button label={t.common.save} onPress={save} disabled={!canSave} />
       </Screen>
     </>
   );
@@ -194,7 +181,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-
-
-
 });

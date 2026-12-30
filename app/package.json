@@ -7,6 +7,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.0",
     "expo": "~58.0.21",
+    "expo-asset": "~58.0.19",
     "expo-audio": "~58.0.11",
     "expo-constants": "~58.0.14",
     "expo-device": "~58.0.5",
@@ -25,7 +26,7 @@
     "expo-sharing": "~58.0.21",
     "expo-speech": "~58.0.4",
     "expo-splash-screen": "~58.0.12",
-    "expo-sqlite": "~58.0.14",
+    "expo-sqlite": "58.0.14",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-system-ui": "~58.0.7",
@@ -63,9 +64,15 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "server-copies": "node scripts/server-copies.mjs",
-    "pubblica": "npx eas-cli@latest update --branch tester --environment preview --platform all --message"
+    "pubblica": "npx eas-cli@latest update --branch tester --environment preview --platform all --message",
+    "apk": "npx eas-cli@latest build --platform android --profile tester"
   },
   "private": true,
+  "expo": {
+    "install": {
+      "exclude": ["expo-sqlite"]
+    }
+  },
   "jest": {
     "preset": "jest-expo",
     "testMatch": [

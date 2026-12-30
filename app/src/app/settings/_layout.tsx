@@ -29,8 +29,11 @@ export default function SettingsLayout() {
       <Stack.Screen name="import-list" options={{ title: t.importList.title }} />
       <Stack.Screen name="feedback" options={{ title: t.feedback.title }} />
       <Stack.Screen name="blocked" options={{ title: t.safety.blockedUsers }} />
-      <Stack.Screen name="debug" options={{ title: t.settings.debug }} />
       <Stack.Screen name="credits" options={{ title: t.legal.credits }} />
+      {/* Not in a published version, not even through a link */}
+      <Stack.Protected guard={__DEV__}>
+        <Stack.Screen name="debug" options={{ title: t.settings.debug }} />
+      </Stack.Protected>
     </Stack>
   );
 }

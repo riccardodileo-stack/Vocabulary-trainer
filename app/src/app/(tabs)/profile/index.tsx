@@ -105,18 +105,17 @@ export default function ProfileScreen() {
           </Pressable>
 
           <View style={styles.info}>
-            {profile.name ? null : (
-              <Pressable
-                onPress={openEditName}
-                accessibilityRole="button"
-                hitSlop={spacing.sm}
-                style={({ pressed }) => [styles.noName, pressed && { opacity: 0.7 }]}>
-                <AppText variant="bodyBold" color="primaryStrong" style={styles.noNameText}>
-                  {t.profile.noName}
-                </AppText>
-                <Icon name="edit" size={iconSize.sm - 2} color="primaryStrong" />
-              </Pressable>
-            )}
+            <Pressable
+              onPress={openEditName}
+              accessibilityRole="button"
+              accessibilityLabel={profile.name ? `${profile.name}. ${t.profile.editName}` : t.profile.noName}
+              hitSlop={spacing.sm}
+              style={({ pressed }) => [styles.name, pressed && { opacity: 0.7 }]}>
+              <AppText variant="bodyBold" color={profile.name ? 'text' : 'primaryStrong'} numberOfLines={profile.name ? 1 : 2} style={styles.nameText}>
+                {profile.name || t.profile.noName}
+              </AppText>
+              <Icon name="edit" size={iconSize.sm - 2} color="primaryStrong" />
+            </Pressable>
             <AppText variant="bodyBold" color={profile.nickname ? 'primary' : 'textMuted'} numberOfLines={1}>
               {profile.nickname ? `@${profile.nickname}` : t.profile.noNickname}
             </AppText>
@@ -184,8 +183,7 @@ export default function ProfileScreen() {
               kind="name"
               label={t.profile.name}
               value={profile.name || t.profile.notSet}
-              // Only while it is missing: then it is changed from "Edit profile"
-              onPress={profile.name ? undefined : openEditName}
+              onPress={openEditName}
             />
             <ProfileAccountRow
               kind="nickname"
@@ -230,8 +228,8 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.sm,
   },
-  noName: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, maxWidth: '100%' },
-  noNameText: { flexShrink: 1 },
+  name: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, maxWidth: '100%' },
+  nameText: { flexShrink: 1 },
   pills: {
     flexDirection: 'row',
     flexWrap: 'wrap',

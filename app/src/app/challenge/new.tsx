@@ -66,8 +66,7 @@ export default function NewChallengeScreen() {
   const pair = useActivePair();
   const myWords = useWordsOfPair(pair);
   const tokens = useChallengeStore((state) => state.tokens);
-  const unlimited = useChallengeStore((state) => state.unlimited);
-  const canStart = canStartChallenge({ tokens, unlimited });
+  const canStart = canStartChallenge({ tokens });
   const [friends, setFriends] = useState<FriendEntry[] | null>(null);
   const [friendId, setFriendId] = useState<string | null>(params.friendId ?? null);
   const [friendLanguages, setFriendLanguages] = useState<FriendLanguages>(null);
@@ -81,7 +80,12 @@ export default function NewChallengeScreen() {
 
   useEffect(() => {
     fetchFriends()
-      .then((entries) => setFriends(groupFriends(entries).friends))
+      .then((entries) => {
+        const list = groupFriends(entries).friends;
+        setFriends(list);
+        // Only one friend: nothing to choose
+        if (list.length === 1) setFriendId((current) => current ?? list[0].id);
+      })
       .catch((error) => setProblem(t.account.problems[accountProblem(error)]));
   }, [t]);
 
@@ -127,7 +131,7 @@ export default function NewChallengeScreen() {
       const questions = await withExamples<StoredQuestion>(built, WORD_BANK, { source: effective.source, target: answerLanguageFor(effective, pair.target) });
       const id = await createChallenge(friend.id, effective, questions, topic);
       refreshChallenges();
-      router.replace({ pathname: '/challenge/play', params: { id, n: '1' } });
+      router.replace({ pathname: '/challenge/play', params: { id, n: '1', created: '1' } });
     } catch (error) {
       if (String((error as { message?: unknown })?.message ?? '').includes('no_tokens')) refreshChallenges();
       setProblem(challengeProblem(t, error));
@@ -292,11 +296,9 @@ export default function NewChallengeScreen() {
         <AppText color="textMuted">{t.challenges.rules}</AppText>
 
         {problem ? <AppText color="danger">{problem}</AppText> : null}
-        {!unlimited ? (
-          <AppText variant="small" color={canStart ? 'textMuted' : 'danger'} style={styles.centered}>
-            {canStart ? t.challenges.cost(tokens) : t.challenges.noTokens}
-          </AppText>
-        ) : null}
+        <AppText variant="small" color={canStart ? 'textMuted' : 'danger'} style={styles.centered}>
+          {canStart ? t.challenges.cost(tokens) : t.challenges.noTokens}
+        </AppText>
         <Button
           label={friend ? t.challenges.send(friend.nickname) : t.challenges.chooseFriend}
           onPress={start}

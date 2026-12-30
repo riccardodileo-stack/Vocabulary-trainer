@@ -21,20 +21,24 @@ export function configureNotifications() {
   });
 }
 
+/** The channel of the reminders in the settings of Android, with its name in the language of the app. */
+async function prepareChannel(name: string): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name,
+    // eslint-disable-next-line import/namespace -- re-exported with `export *`, the lint rule can't follow it
+    importance: Notifications.AndroidImportance.DEFAULT,
+  }).catch((error) => {
+    // Expo Go of SDK 58 fails here on Android, whatever the options. The reminders arrive anyway,
+    // on the default channel: the failure must not stop the switch from turning on
+    console.warn('Notification channel error:', error);
+  });
+}
+
 /** Asks for permission if needed. Returns false if the user refused. */
-export async function ensureNotificationPermission(): Promise<boolean> {
-  if (Platform.OS === 'android') {
-    // On Android 13+ the permission prompt appears only once a channel exists
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Daily reminder',
-      // eslint-disable-next-line import/namespace -- re-exported with `export *`, the lint rule can't follow it
-      importance: Notifications.AndroidImportance.DEFAULT,
-    }).catch((error) => {
-      // Expo Go of SDK 58 fails here on Android, whatever the options. The reminders arrive anyway,
-      // on the default channel: the failure must not stop the switch from turning on
-      console.warn('Notification channel error:', error);
-    });
-  }
+export async function ensureNotificationPermission(channelName: string): Promise<boolean> {
+  // On Android 13+ the permission prompt appears only once a channel exists
+  await prepareChannel(channelName);
 
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) {
@@ -50,7 +54,9 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 export type ScheduledReminder = { at: Date; title: string; body: string };
 
 /** Replaces the reminders waiting on the phone with these (one per day, domain/reminderPlan.ts). */
-export async function scheduleReminders(reminders: ScheduledReminder[]): Promise<void> {
+export async function scheduleReminders(reminders: ScheduledReminder[], channelName: string): Promise<void> {
+  // Also here: the permission may come from before, and the name follows the language
+  await prepareChannel(channelName);
   await Notifications.cancelAllScheduledNotificationsAsync();
   for (const { at, title, body } of reminders) {
     await Notifications.scheduleNotificationAsync({

@@ -16,7 +16,10 @@ export function AgeConfirm({ value, onChange }: { value: boolean; onChange: (val
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        <AppText style={styles.label}>{t.safety.ageConfirm}</AppText>
+        {/* The words work too: it is the last thing between the user and the app */}
+        <AppText style={styles.label} onPress={() => onChange(!value)} suppressHighlighting accessible={false}>
+          {t.safety.ageConfirm}
+        </AppText>
         <AppSwitch value={value} onValueChange={onChange} accessibilityLabel={t.safety.ageConfirm} />
       </View>
       <AppText variant="small" color="textMuted">

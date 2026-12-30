@@ -65,7 +65,7 @@ function RoundRow({ round, nickname }: { round: ChallengeRound; nickname: string
       : undefined;
   const result = (played: typeof mine, hidden: boolean) =>
     played && played.correct !== null && played.timeMs !== null
-      ? `${t.challenges.correctShort(played.correct)} · ${formatRoundTime(played.timeMs).replace(' ', NBSP)}`
+      ? `${t.challenges.correctShort(played.correct)} · ${formatRoundTime(played.timeMs, t.common.decimal).replace(' ', NBSP)}`
       : hidden
         ? t.challenges.hiddenUntilYouPlay
         : t.challenges.notPlayed;
@@ -112,7 +112,6 @@ export default function ChallengeScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const tokens = useChallengeStore((state) => state.tokens);
-  const unlimited = useChallengeStore((state) => state.unlimited);
   const nextTokenAt = useChallengeStore((state) => state.nextTokenAt);
 
   const [celebrate, setCelebrate] = useState(false);
@@ -172,7 +171,7 @@ export default function ChallengeScreen() {
   const answered = challenge.rounds.some((round) => (challenge.challenger ? round.theirs !== null : round.mine !== null));
   // The opponent opening round 1 for the first time accepts the challenge: it costs a token
   const accepting = !challenge.challenger && next === 'play' && nextN === 1 && lastRound?.mine === null;
-  const canAccept = canStartChallenge({ tokens, unlimited });
+  const canAccept = canStartChallenge({ tokens });
   const tokenWait = timeUntil(nextTokenAt);
   // The words are in the user's own language: the answers are in another one, better to say it before
   const ownLanguageWords = challenge.settings.words === 'bank' && challenge.settings.source === pair.target;
@@ -279,9 +278,7 @@ export default function ChallengeScreen() {
             {accepting ? (
               <AppText variant="small" color={canAccept ? 'textMuted' : 'danger'} style={styles.centered}>
                 {canAccept
-                  ? unlimited
-                    ? t.challenges.acceptFree
-                    : t.challenges.acceptCost(tokens)
+                  ? t.challenges.acceptCost(tokens)
                   : `${t.challenges.acceptNoTokens} ${tokenWait ? t.challenges.tokenNext(tokenWait.hours, tokenWait.minutes) : ''}`.trim()}
               </AppText>
             ) : null}

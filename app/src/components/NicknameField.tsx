@@ -17,6 +17,8 @@ import { TextField } from './TextField';
 export type NicknameStatus = 'empty' | 'invalid' | 'checking' | 'free' | 'taken' | 'notAllowed' | 'offline';
 
 const CHECK_DELAY_MS = 500;
+/** Without a connection it asks again by itself: nothing to retype when it comes back. */
+const RETRY_DELAY_MS = 4000;
 
 type NicknameFieldProps = {
   value: string;
@@ -51,11 +53,17 @@ export function NicknameField({ value, onChange, onStatus, current }: NicknameFi
     }
     report('checking');
     let cancelled = false;
-    const timer = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
       nicknameAvailability(value)
         .then((answer) => !cancelled && report(answer === 'free' ? 'free' : answer === 'not_allowed' ? 'notAllowed' : 'taken'))
-        .catch(() => !cancelled && report('offline'));
-    }, CHECK_DELAY_MS);
+        .catch(() => {
+          if (cancelled) return;
+          report('offline');
+          timer = setTimeout(check, RETRY_DELAY_MS);
+        });
+    };
+    timer = setTimeout(check, CHECK_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);

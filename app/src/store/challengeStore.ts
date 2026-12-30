@@ -15,8 +15,6 @@ type ChallengeState = ChallengeRewards & {
   myTurn: number;
   setRewards: (rewards: ChallengeRewards) => void;
   setMyTurn: (count: number) => void;
-  /** DEBUG: shown at once in Settings, before the server answers. */
-  setUnlimited: (on: boolean) => void;
   reset: () => void;
 };
 
@@ -27,7 +25,6 @@ const EMPTY: ChallengeRewards & { myTurn: number } = {
   nextSaveAt: null,
   tokens: MAX_TOKENS,
   nextTokenAt: null,
-  unlimited: false,
   myTurn: 0,
 };
 
@@ -37,7 +34,6 @@ export const useChallengeStore = create<ChallengeState>()(
       ...EMPTY,
       setRewards: (rewards) => set(rewards),
       setMyTurn: (myTurn) => set({ myTurn }),
-      setUnlimited: (unlimited) => set({ unlimited }),
       reset: () => set(EMPTY),
     }),
     { name: 'challenges', version: 1, storage: persistStorage }

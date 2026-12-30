@@ -132,13 +132,6 @@ export async function claimChallengeSave(): Promise<boolean> {
   return data === true;
 }
 
-/** DEBUG, to remove before the release: challenges without tokens for this account. */
-export async function setChallengeUnlimited(on: boolean): Promise<boolean> {
-  const { data, error } = await supabase.rpc('set_challenge_unlimited', { p_on: on });
-  if (error) throw error;
-  return data === true;
-}
-
 /**
  * Challenges in real time (hooks/useChallengeRealtime.ts): listens to the private Realtime channel
  * of the user, where the server sends `{ id }` whenever one of their challenges changes (trigger

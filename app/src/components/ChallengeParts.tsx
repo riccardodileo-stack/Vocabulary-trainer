@@ -97,12 +97,12 @@ export function statusLine(t: Translations, challenge: Pick<ChallengeSummary, 's
 }
 
 /** The tokens as a row of tickets: the ones left in color, the ones used grey. */
-export function TokenRow({ tokens, max, unlimited }: { tokens: number; max: number; unlimited: boolean }) {
+export function TokenRow({ tokens, max }: { tokens: number; max: number }) {
   return (
     <View style={tokenStyles.row}>
       {Array.from({ length: max }, (_, i) => (
-        <View key={i} style={!unlimited && i >= tokens && tokenStyles.used}>
-          <ChallengeSymbol name="token" size={iconSize.md} color={unlimited || i < tokens ? 'primary' : 'textMuted'} />
+        <View key={i} style={i >= tokens && tokenStyles.used}>
+          <ChallengeSymbol name="token" size={iconSize.md} color={i < tokens ? 'primary' : 'textMuted'} />
         </View>
       ))}
     </View>

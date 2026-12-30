@@ -43,8 +43,9 @@ export function setHeaderScrolled(routeKey: string, value: boolean) {
 
 type HeaderProps = {
   route: { key: string; name: string };
+  /** The page behind this one (also in the stack that holds this one), if there is one. */
   back?: object;
-  navigation: { goBack: () => void; canGoBack: () => boolean; getState: () => { index: number } };
+  navigation: { goBack: () => void; getState: () => { routes: { key: string }[] } };
   options: {
     title?: string;
     headerLargeTitle?: boolean;
@@ -54,7 +55,7 @@ type HeaderProps = {
   };
 };
 
-function AndroidHeader({ route, navigation, options }: HeaderProps) {
+function AndroidHeader({ route, back, navigation, options }: HeaderProps) {
   const t = useT();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -63,9 +64,13 @@ function AndroidHeader({ route, navigation, options }: HeaderProps) {
   const title = options.title ?? '';
   const large = options.headerLargeTitle === true;
   const right = options.headerRight?.({ canGoBack: false });
+  // `back` and not the index in the state: while a page opens the state is still the one before it,
+  // and the first page opened in a stack had no back button.
+  const inStack = back != null && navigation.getState().routes[0]?.key !== route.key;
   // A window with its own "Done" is closed by it, as on iOS
-  const inStack = navigation.getState().index > 0 && !(options.presentation === 'modal' && right);
-  const canGoBack = options.headerBackVisible !== false && (inStack || (!right && !large && navigation.canGoBack()));
+  const closedByAction = !!right && options.presentation === 'modal';
+  const canGoBack =
+    options.headerBackVisible !== false && ((inStack && !closedByAction) || (back != null && !right && !large));
 
   useEffect(() => () => void scrolled.delete(route.key), [route.key]);
 

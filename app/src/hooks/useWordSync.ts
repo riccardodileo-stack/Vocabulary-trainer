@@ -8,10 +8,12 @@
 
 import { useEffect } from 'react';
 
-import { changesToSend, mergeServerWords, SYNC_CHUNK, wordUpdatedAt, type WordChange } from '@/domain/wordSync';
+import { changesToSend, mainPair, mergeServerWords, SYNC_CHUNK, wordUpdatedAt, type WordChange } from '@/domain/wordSync';
 import { onForeground } from '@/hooks/foreground';
 import { currentUserId } from '@/services/account';
 import { syncWords } from '@/services/words';
+import { useOnboardingStore } from '@/store/onboardingStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useWordStore } from '@/store/wordStore';
 
 /** Wait after a change, so a quiz or a list of edits sends once. */
@@ -70,7 +72,19 @@ async function runSync(): Promise<void> {
   // Saved only at the end: an interrupted first sync starts again from the beginning
   if (cursor) {
     useWordStore.setState({ syncedAs: { userId, cursor } });
+    takeLanguages();
   }
+}
+
+/**
+ * On a new phone, after "I already have an account": the languages are the ones of the phone, and who
+ * studies another pair would find an empty dictionary. The pair with most words is opened.
+ */
+function takeLanguages() {
+  if (!useOnboardingStore.getState().languagesFromWords) return;
+  const pair = mainPair(useWordStore.getState().words);
+  if (pair) useSettingsStore.setState({ studyLanguage: pair.source, nativeLanguage: pair.target });
+  useOnboardingStore.getState().languagesTaken();
 }
 
 /** Syncs now (or right after the sync already running). Errors: tried again next time. */

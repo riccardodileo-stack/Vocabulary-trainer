@@ -21,6 +21,17 @@ export const DAILY_LEVEL_LABELS: Record<Exclude<DailyLevel, 'all'>, string> = {
   advanced: 'C1–C2',
 };
 
+/** The choices of the level: everything, or one of the three bands. */
+export function useDailyLevelOptions(): { value: DailyLevel; label: string }[] {
+  const t = useT();
+  return [
+    { value: 'all', label: t.settings.dailyLevelAll },
+    { value: 'beginner', label: DAILY_LEVEL_LABELS.beginner },
+    { value: 'intermediate', label: DAILY_LEVEL_LABELS.intermediate },
+    { value: 'advanced', label: DAILY_LEVEL_LABELS.advanced },
+  ];
+}
+
 export function StudySettings() {
   const t = useT();
   const settings = useSettingsStore();
@@ -34,12 +45,7 @@ export function StudySettings() {
     icon: LANGUAGES[code].flag,
   });
 
-  const dailyLevelOptions: { value: DailyLevel; label: string }[] = [
-    { value: 'all', label: t.settings.dailyLevelAll },
-    { value: 'beginner', label: DAILY_LEVEL_LABELS.beginner },
-    { value: 'intermediate', label: DAILY_LEVEL_LABELS.intermediate },
-    { value: 'advanced', label: DAILY_LEVEL_LABELS.advanced },
-  ];
+  const dailyLevelOptions = useDailyLevelOptions();
 
   return (
     <>

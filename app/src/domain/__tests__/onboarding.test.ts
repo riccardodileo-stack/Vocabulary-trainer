@@ -1,35 +1,110 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { WORD_BANK } from '../../content/wordBank';
-import { DAILY_LEVELS } from '../dailyWords';
-import { canSkipSection, nextSectionStep, onboardingWords, ONBOARDING_WORDS_COUNT, SECTION_TOURS, sectionTourAt, TOUR_STEPS, tourSteps } from '../onboarding';
+import type { DailyLevel } from '../dailyWords';
+import { foundLevel } from '../levelFinder';
+import {
+  canSkipSection,
+  FIRST_WORDS_GOAL,
+  FIRST_WORDS_MAX_CARDS,
+  firstWordQueues,
+  firstWordsAdded,
+  nextFirstWord,
+  nextSectionStep,
+  SECTION_TOURS,
+  sectionTourAt,
+  TOUR_STEPS,
+  tourSteps,
+  type FirstWordAnswer,
+} from '../onboarding';
+import { CEFR_LEVELS, type CefrLevel } from '../word';
 
 const pair = { source: 'en' as const, target: 'it' as const };
 const none = new Set<string>();
 
 describe('first words', () => {
-  it('ten words of the chosen level and topics', () => {
-    const words = onboardingWords(WORD_BANK, { pair, level: 'beginner', topics: ['food'], knownIds: none, vocabularyTerms: none });
-    expect(words).toHaveLength(ONBOARDING_WORDS_COUNT);
-    const byId = new Map(WORD_BANK.map((entry) => [entry.id, entry]));
-    for (const word of words) {
-      expect(DAILY_LEVELS.beginner).toContain(byId.get(word.id)!.level);
+  const options = { pair, topics: [], knownIds: none, vocabularyTerms: none };
+
+  /** Someone who knows every word up to a level (null = none) goes through the cards. */
+  function play(knows: CefrLevel | null, chosen: DailyLevel, queues = firstWordQueues(WORD_BANK, options)) {
+    const answers: FirstWordAnswer[] = [];
+    for (let word = nextFirstWord(queues, chosen, answers); word; word = nextFirstWord(queues, chosen, answers)) {
+      const known = knows !== null && CEFR_LEVELS.indexOf(word.level) <= CEFR_LEVELS.indexOf(knows);
+      answers.push({ id: word.id, term: word.term, level: word.level, known });
     }
-    expect(words.filter((word) => word.topics?.includes('food')).length).toBeGreaterThanOrEqual(5);
+    return { answers, added: answers.filter((answer) => !answer.known).map((answer) => answer.level), level: foundLevel(chosen, answers) };
+  }
+
+  it('goes on until ten words are added, never the same twice', () => {
+    for (const knows of [null, 'A1', 'A2', 'B1', 'B2', 'C1'] as const) {
+      const { answers } = play(knows, 'all');
+      expect(firstWordsAdded(answers)).toBe(FIRST_WORDS_GOAL);
+      expect(new Set(answers.map((answer) => answer.id)).size).toBe(answers.length);
+      expect(new Set(answers.map((answer) => answer.term.toLowerCase())).size).toBe(answers.length);
+      expect(answers.length).toBeLessThanOrEqual(25);
+    }
   });
 
-  it('the same choices give the same words, without the ones already in the vocabulary', () => {
-    const options = { pair, level: 'all' as const, topics: [], knownIds: none, vocabularyTerms: none };
-    const first = onboardingWords(WORD_BANK, options);
-    expect(onboardingWords(WORD_BANK, options).map((word) => word.id)).toEqual(first.map((word) => word.id));
-    const again = onboardingWords(WORD_BANK, { ...options, vocabularyTerms: new Set([first[0].term.toLowerCase()]) });
-    expect(again.map((word) => word.id)).not.toContain(first[0].id);
+  it('stops anyway for who knows everything', () => {
+    const { answers, level } = play('C2', 'all');
+    expect(answers).toHaveLength(FIRST_WORDS_MAX_CARDS);
+    expect(level).toBe('advanced');
   });
 
-  it('fills with other topics when the chosen ones are not enough', () => {
-    const words = onboardingWords(WORD_BANK, { pair, level: 'advanced', topics: ['sport'], knownIds: none, vocabularyTerms: none, count: 30 });
-    expect(words).toHaveLength(30);
-    expect(new Set(words.map((word) => word.id)).size).toBe(30);
+  it('"I know it" on a B1 word brings harder ones, "Add" does not', () => {
+    const queues = firstWordQueues(WORD_BANK, options);
+    const first = nextFirstWord(queues, 'intermediate', [])!;
+    expect(first.level).toBe('B1');
+    const after = (known: boolean) => nextFirstWord(queues, 'intermediate', [{ id: first.id, term: first.term, level: first.level, known }])!.level;
+    expect(CEFR_LEVELS.indexOf(after(true))).toBeGreaterThan(CEFR_LEVELS.indexOf('B1'));
+    expect(CEFR_LEVELS.indexOf(after(false))).toBeLessThanOrEqual(CEFR_LEVELS.indexOf('B1'));
+  });
+
+  it('finds the level whatever was chosen, and most of the words added are of that level', () => {
+    const expected = [
+      [null, 'beginner'],
+      ['A1', 'beginner'],
+      ['A2', 'intermediate'],
+      ['B1', 'intermediate'],
+      ['B2', 'advanced'],
+      ['C1', 'advanced'],
+    ] as const;
+    for (const chosen of ['all', 'beginner', 'intermediate', 'advanced'] as const) {
+      for (const [knows, level] of expected) {
+        const result = play(knows, chosen);
+        expect([chosen, knows, result.level]).toEqual([chosen, knows, level]);
+        if (chosen !== 'advanced') {
+          const next = CEFR_LEVELS[(knows ? CEFR_LEVELS.indexOf(knows) : -1) + 1];
+          const near = result.added.filter((added) => Math.abs(CEFR_LEVELS.indexOf(added) - CEFR_LEVELS.indexOf(next)) <= 1);
+          expect(near.length).toBeGreaterThanOrEqual(7);
+        }
+      }
+    }
+  });
+
+  it('says nothing about the level after a few answers', () => {
+    expect(foundLevel('all', [{ level: 'B1', known: true }])).toBeNull();
+  });
+
+  it('starts from the chosen topics, without the words already in the vocabulary', () => {
+    const queues = firstWordQueues(WORD_BANK, { ...options, topics: ['food'] });
+    expect(queues.A2[0].topics).toContain('food');
+    // The others come after, so a small topic never ends the cards
+    expect(queues.C2.length).toBeGreaterThan(FIRST_WORDS_GOAL);
+    expect(new Set(queues.C2.map((word) => word.id)).size).toBe(queues.C2.length);
+    const first = queues.B1[0];
+    const again = firstWordQueues(WORD_BANK, { ...options, topics: ['food'], vocabularyTerms: new Set([first.term.toLowerCase()]) });
+    expect(again.B1.map((word) => word.id)).not.toContain(first.id);
+  });
+
+  it('works for every pair of languages', () => {
+    for (const source of ['en', 'it', 'de', 'fr', 'es'] as const) {
+      for (const target of ['en', 'it', 'de', 'fr', 'es'] as const) {
+        if (source === target) continue;
+        const { added } = play('A2', 'all', firstWordQueues(WORD_BANK, { ...options, pair: { source, target } }));
+        expect(added).toHaveLength(FIRST_WORDS_GOAL);
+      }
+    }
   });
 });
 

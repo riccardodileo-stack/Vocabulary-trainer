@@ -52,7 +52,7 @@ export default function NotificationsSettingsScreen() {
       return;
     }
     // Permission is asked only now, when the user turns the reminder on
-    const granted = Platform.OS !== 'web' && (await ensureNotificationPermission());
+    const granted = Platform.OS !== 'web' && (await ensureNotificationPermission(t.reminder.channel));
     if (granted) {
       settings.setReminderEnabled(true);
     } else {

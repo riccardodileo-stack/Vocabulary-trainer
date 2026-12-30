@@ -204,13 +204,14 @@ describe('who wins, time, won saves', () => {
   });
 
   it('shows the time of a round', () => {
-    expect(formatRoundTime(42300)).toBe('42,3 s');
-    expect(formatRoundTime(65000)).toBe('1:05');
+    expect(formatRoundTime(42300, ',')).toBe('42,3 s');
+    expect(formatRoundTime(42300, '.')).toBe('42.3 s');
+    expect(formatRoundTime(65000, ',')).toBe('1:05');
   });
 
   it('a save can be claimed with 5 wins, after 4 days and with room for it', () => {
     const now = new Date('2026-11-27T12:00:00Z');
-    const rewards = { wins: 5, losses: 0, saveCounter: 5, nextSaveAt: null, tokens: 5, nextTokenAt: null, unlimited: false };
+    const rewards = { wins: 5, losses: 0, saveCounter: 5, nextSaveAt: null, tokens: 5, nextTokenAt: null };
     expect(canClaimSave(rewards, 0, MAX_SAVES, now)).toBe(true);
     expect(canClaimSave(rewards, MAX_SAVES, MAX_SAVES, now)).toBe(false);
     expect(canClaimSave({ ...rewards, saveCounter: 4 }, 0, MAX_SAVES, now)).toBe(false);
@@ -247,19 +248,17 @@ describe('the wheel before a round with a random topic', () => {
 
 describe('tokens', () => {
   it('reads them, all of them from a server without tokens', () => {
-    expect(parseChallengeRewards({ tokens: 2, next_token_at: '2026-12-01T14:00:00Z', unlimited: false })).toMatchObject({
+    expect(parseChallengeRewards({ tokens: 2, next_token_at: '2026-12-01T14:00:00Z' })).toMatchObject({
       tokens: 2,
       nextTokenAt: '2026-12-01T14:00:00Z',
-      unlimited: false,
     });
     expect(parseChallengeRewards({ wins: 1 }).tokens).toBe(MAX_TOKENS);
     expect(parseChallengeRewards({ tokens: 99 }).tokens).toBe(MAX_TOKENS);
   });
 
-  it('a new challenge needs a token, unless unlimited (debug)', () => {
-    expect(canStartChallenge({ tokens: 1, unlimited: false })).toBe(true);
-    expect(canStartChallenge({ tokens: 0, unlimited: false })).toBe(false);
-    expect(canStartChallenge({ tokens: 0, unlimited: true })).toBe(true);
+  it('a new challenge needs a token', () => {
+    expect(canStartChallenge({ tokens: 1 })).toBe(true);
+    expect(canStartChallenge({ tokens: 0 })).toBe(false);
   });
 
   it('time to the next token', () => {

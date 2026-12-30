@@ -58,7 +58,7 @@ export default function ChallengesScreen() {
   const t = useT();
   const { colors } = useTheme();
   const language = useUiLanguage();
-  const { wins, losses, saveCounter, nextSaveAt, tokens, nextTokenAt, unlimited } = useChallengeStore();
+  const { wins, losses, saveCounter, nextSaveAt, tokens, nextTokenAt } = useChallengeStore();
   const [showTokensHint, setShowTokensHint] = useState(false);
   const [list, setList] = useState<ChallengeSummary[] | null>(null);
   const [offline, setOffline] = useState(false);
@@ -93,7 +93,7 @@ export default function ChallengesScreen() {
   const finished = (list ?? []).filter((c) => c.status !== 'active').slice(0, HISTORY_LIMIT);
   const waitSave = nextSaveAt && Date.parse(nextSaveAt) > checkedAt ? new Date(nextSaveAt) : null;
   const nextToken = tokens < MAX_TOKENS && checkedAt > 0 ? timeUntil(nextTokenAt, new Date(checkedAt)) : null;
-  const canStart = canStartChallenge({ tokens, unlimited });
+  const canStart = canStartChallenge({ tokens });
 
   return (
     <>
@@ -170,17 +170,15 @@ export default function ChallengesScreen() {
             <AppText variant="bodyBold" style={styles.flex}>
               {t.challenges.tokens} <AppText color="textMuted">ⓘ</AppText>
             </AppText>
-            <TokenRow tokens={tokens} max={MAX_TOKENS} unlimited={unlimited} />
+            <TokenRow tokens={tokens} max={MAX_TOKENS} />
           </View>
           <AppText variant="small" color={canStart ? 'textMuted' : 'danger'}>
-            {unlimited
-              ? t.challenges.tokensUnlimited
-              : !canStart
-                ? t.challenges.noTokens
-                : nextToken
-                  ? t.challenges.tokenNext(nextToken.hours, nextToken.minutes)
-                  : t.challenges.tokensFull}
-            {!unlimited && !canStart && nextToken ? ` ${t.challenges.tokenNext(nextToken.hours, nextToken.minutes)}.` : ''}
+            {!canStart
+              ? t.challenges.noTokens
+              : nextToken
+                ? t.challenges.tokenNext(nextToken.hours, nextToken.minutes)
+                : t.challenges.tokensFull}
+            {!canStart && nextToken ? ` ${t.challenges.tokenNext(nextToken.hours, nextToken.minutes)}.` : ''}
           </AppText>
           {showTokensHint ? (
             <Appear from="down">

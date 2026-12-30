@@ -5,6 +5,7 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
@@ -138,6 +139,8 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       {/* Its color is what shows for a moment while a page opens or closes on Android */}
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: navigationTheme.colors.background }}>
+      {/* Clock and battery: outside Expo Go Android draws them white even on a light page */}
+      {Platform.OS === 'android' ? <StatusBar style={look.scheme === 'dark' ? 'light' : 'dark'} /> : null}
       <AchievementTracker />
       <ModerationNotice />
       {signedIn && setupDone ? <StreakCelebration /> : null}
