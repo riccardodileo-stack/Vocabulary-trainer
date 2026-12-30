@@ -41,6 +41,12 @@ Vive tutto in questa cartella e nel branch `server`: non tocca l'app.
   on conflict (bank_id, lang) do update set sentence = excluded.sentence, updated_at = now();
   ```
   Una parola nuova della lista va prima aggiunta anche in `wordBank.ts` (l'app conosce solo quelle); i telefoni prendono le correzioni entro 30 giorni (le frasi nuove subito).
+- **Dizionario e frasi nostri** (`migrations/20261230100000_own_dictionary.sql`, dati caricati con `scripts/load_word_data.py`): l'app non chiede più parole e frasi ad altri siti, salvo le parole che qui non ci sono.
+  - **`dictionary_senses`**: ~387.000 sensi (`kind` `t` = senso di una parola inglese con le traduzioni, `d` = parola di un'altra lingua con la definizione in inglese), `pos`, `gloss` (spiegazione in inglese o etichetta), `popularity` (in quante lingue Wiktionary traduce quel senso), `topics`, e le parole nelle 5 lingue (`en`…`de`, array). Indice GIN su `dictionary_keys(...)`: le parole in forma chiave (`dictionary_key`: minuscole, senza accenti né "to").
+  - **`dictionary_synonyms`**: per ogni parola comune (`lang`, `term` in forma chiave) le parole della stessa lingua con lo stesso significato, la più vicina prima.
+  - **`tatoeba_sentences`** (`id` = numero su tatoeba.org, `lang`, `text`, `author`, `cc0`) e **`tatoeba_pairs`** (`a`, `b`): ~147.000 frasi di Tatoeba in ~83.000 coppie, scelte per mostrare le parole comuni. **La licenza (CC BY 2.0 FR) chiede di citare l'autore**: l'app lo mostra sotto ogni frase.
+  - Funzioni (utenti con account o ospiti): **`dictionary_lookup(p_source, p_target, p_term)`** (sensi ordinati dal più comune, max 60), **`dictionary_synonyms_of(p_lang, p_term)`**, **`search_examples(p_roots, p_source, p_target)`** (frasi con la parola: prima le nostre di `bank_examples`, poi quelle di Tatoeba con numero, autore e licenza; `p_roots` = come iniziano le parole cercate, l'app poi tiene quelle giuste). Indici di ricerca sul testo (`example_words`) di `bank_examples` e `tatoeba_sentences`.
+  - I dati vengono da `app/design/word-data` (README lì): Wiktionary (estratto di kaikki.org, CC BY-SA 4.0) e le esportazioni settimanali di Tatoeba. **Per aggiornarli**: rigenerare i 4 file `.tsv`, poi `python3 supabase/scripts/load_word_data.py <cartella>` dalla radice del repository: riempie delle copie e alla fine le scambia con le tabelle, l'app non le vede mai a metà. Circa 135 MB nel database. Ricordarsi di aggiornare anche il repository pubblico `echo-word-data` (licenza CC BY-SA).
 - **Sfide in tempo reale** (`migrations/20261221100000_challenge_realtime.sql`): il trigger `challenges_notify` (dopo insert/update su `challenges`) manda con `realtime.send` un messaggio privato `challenge` con `{"id": <sfida>}` sui canali `user:<challenger>` e `user:<opponent>`; se Realtime fallisce la sfida si salva comunque. La regola "own user channel" su `realtime.messages` lascia ascoltare a ogni utente solo il proprio canale (provato: il proprio si apre, quello di un altro risponde *Unauthorized*). L'app usa `hooks/useChallengeRealtime.ts`. Piano gratuito: 200 connessioni contemporanee, 2 milioni di messaggi al mese.
 - **Parole del giorno** (`migrations/20261220230000_daily_words.sql`, dati in `20261220230100_bank_words_data.sql`): **`bank_words`** è la copia della lista integrata dell'app (`id`, `level`, `topics`, `text` jsonb con le 5 lingue; stessi id di `wordBank.ts`), **`daily_batches`** le parole di ogni utente per giorno e coppia di lingue (`ids` 5, `level` e `topics` con cui sono state scelte, `replaced` 0–3 e `dropped`, le parole tolte con "La so già"). RLS senza regole: solo le funzioni.
   - **`daily_words(p_source, p_target, p_level, p_topics, p_exclude)`** (utenti, anche ospiti): la lista di oggi; se non c'è (o è vuota e le impostazioni sono cambiate) la crea. Il giorno è `daily_today()` = data di Roma, per tutti. Le altre impostazioni valgono dal giorno dopo.
@@ -102,11 +108,10 @@ Toglie la foto dal profilo, registra un avviso, chiude la segnalazione e fa comp
 | `leave_challenge(sfida)` | annulla (chi sfida, prima della risposta), rifiuta (lo sfidato) o si arrende (sconfitta): `cancelled`, `declined`, `lost` |
 | `my_challenges()` | le proprie sfide (aperte e ultime finite) con l'avversario, i round vinti e `next`: `play`, `create` o `wait` |
 | `challenge_detail(sfida)` | una sfida con tutti i round; i risultati dell'altro si vedono solo dopo aver giocato lo stesso round |
-| `my_challenge_rewards()` | vittorie, sconfitte, contatore, data del prossimo salvaserie possibile, `tokens`, `max_tokens`, `next_token_at` (quando torna il prossimo gettone), `unlimited` |
-| `set_challenge_unlimited(on)` | ⚠️ **DEBUG, da togliere prima della pubblicazione**: sfide senza gettoni per chi la chiama (Impostazioni → Debug nell'app) |
+| `my_challenge_rewards()` | vittorie, sconfitte, contatore, data del prossimo salvaserie possibile, `tokens`, `max_tokens`, `next_token_at` (quando torna il prossimo gettone) |
 | `claim_challenge_save()` | prende un salvaserie se il contatore è a 5 e sono passati 4 giorni dall'ultimo (l'app lo chiede solo se c'è posto) |
 
-**Gettone dello sfidato** (`migrations/20261219170000_challenge_accept_token.sql`): `start_challenge_round` fa pagare 1 gettone allo sfidato la prima volta che apre il round 1 (`no_tokens` se non ne ha; non con `unlimited`); non viene mai restituito. `leave_challenge` considera accettata la sfida da quando lo sfidato ha aperto il round 1: da lì lasciarla è una resa.
+**Gettone dello sfidato** (`migrations/20261219170000_challenge_accept_token.sql`): `start_challenge_round` fa pagare 1 gettone allo sfidato la prima volta che apre il round 1 (`no_tokens` se non ne ha); non viene mai restituito. `leave_challenge` considera accettata la sfida da quando lo sfidato ha aperto il round 1: da lì lasciarla è una resa.
 
 **Numero di round ed esempi** (`migrations/20261219150000_challenge_rounds_examples.sql`): `settings.rounds` = 1, 3, 5 o 7 (`create_challenge` rifiuta altri valori con `invalid_challenge`; senza = 5, come le sfide create prima). `challenge_rounds_of(settings)` lo legge; la partita finisce quando uno ha vinto più della metà dei round o dopo l'ultimo, e `create_challenge_round` non accetta round oltre. In `finish_challenge_round` ogni risposta con `"example": true` (tasto *Mostra un esempio*) aggiunge `challenge_example_ms()` = 3.000 ms al tempo del round, e resta segnata nelle risposte salvate.
 
@@ -277,15 +282,24 @@ Risponde `source: dictionary` (dalla tabella). Se il modello non risponde, `mess
 Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 
 - **Tabelle**: RLS attiva su tutte; le uniche regole permettono di **leggere** (il proprio profilo e quello di amici e richieste, le amicizie proprie, la propria serie e quella degli amici che non la nascondono, `meaning_topics` a tutti). Nessuno scrive direttamente: tutte le scritture passano dalle funzioni `security definer` con `search_path = ''`, che controllano chi chiama (`auth.uid()`). Le funzioni interne (`challenge_award`, `challenge_expire`, `challenge_refill`, `challenge_refund`, `new_friend_code`, `valid_photo_path`) non sono chiamabili da fuori, così come `hit_rate_limit`, `is_suspended` e le funzioni `admin_*`; senza login solo `nickname_available` e `nickname_status`. Controllato online il 20/12/2026: RLS attiva su tutte le 14 tabelle, nessuna funzione `security definer` senza `search_path`.
-- **Foto**: bucket `avatars` con lettura pubblica (si trova solo conoscendo il percorso), scrittura solo nella propria cartella, max 1 MB, solo JPEG/PNG/WebP.
+- **Foto**: bucket `avatars` con lettura pubblica (si trova solo conoscendo il percorso), scrittura solo nella propria cartella, max 512 KB, solo JPEG (l'app manda circa 60 KB), al massimo 10 file per utente; gli screenshot dei feedback 20 al giorno (`has_room_for_file`).
 - **Sfide**: le risposte a scelta multipla le controlla il database (`pick`), le scritte la funzione `finish-round` con il controllo dell'app; un round più veloce di 0,5 s a domanda viene rifiutato (`too_fast`).
 - **Richieste di amicizia**: max 50 mandate in attesa per utente e max 100 ricevute in attesa per utente (contro i flood da tanti account ospite).
 - **Limiti per utente** (`rate_events`): vedi sopra. **Moderazione**: segnalazioni, blocchi, nick vietati, foto tolte con sospensione al secondo avviso (sezione *Moderazione*).
 - **Login**: codice di 6 cifre valido 15 minuti, limiti di Supabase per IP (10 ospiti/ora, 30 mail/ora per tutto il progetto, 30 verifiche); password non usate (minimo 8 caratteri e riautenticazione per cambiarla, nel caso).
 - **Segreti**: nel repo e nella sua storia ci sono solo la chiave pubblica (`anon`, ora *publishable*) e segnaposto; il token personale sta solo in `supabase/.temp` (ignorato da git).
 
+**Controllo del 28/12/2026, prima del rilascio** (`migrations/20261228100000_release_security.sql`):
+- **Letture dirette**: l'app legge da sola solo il proprio profilo; su tutte le altre tabelle è stato tolto anche il permesso di leggere (prima `meaning_topics`, 77 MB, si poteva scaricare senza account, fino a finire il traffico del mese). Una tabella nuova nasce chiusa: se l'app deve leggerla, serve un `grant select` oltre alla regola.
+- **Serie**: `save_streak` taglia i numeri impossibili: una serie non può essere più lunga dell'età dell'account + 2 giorni (+ `streaks.head_start`, i giorni di chi si allenava prima che ci fossero gli account).
+- **Parole**: al massimo 900 sincronizzazioni all'ora e 30.000 righe per utente contando anche le parole cancellate (prima quelle non avevano limite).
+- **Sfide**: due richieste nello stesso momento non fanno più pagare due gettoni allo sfidato né aprono due sfide tra gli stessi amici (indice `challenges_one_active`).
+- **Mail**: `feedback-mail` manda al massimo 100 mail al giorno in tutto (`MAILS_A_DAY`), per non consumare la quota di Gmail che serve ai codici di accesso; ogni mail parte una volta sola anche con due chiamate insieme.
+- **Nick riservati**: nessuno può spacciarsi per il team (`echo`, `admin`, `support`, `staff`… come parola intera; `shiningbulbs` e `wordkeeper` ovunque): sono in `blocked_words`.
+- **Avvisi**: la pulizia notturna chiede `project_health()` e scrive al team se il database supera 350 MB (il piano gratuito ne ha 500), i file 700 MB, o se ci sono segnalazioni rimaste senza mail. Cancella fino a 10.000 file orfani a notte.
+
 **Da fare prima della pubblicazione**
-1. Togliere `set_challenge_unlimited` e la colonna `unlimited` (debug) e la sezione Debug dell'app.
+1. Fatto il 28/12/2026: `set_challenge_unlimited` non esiste più e la pagina Debug c'è solo avviando l'app dal computer. La colonna `unlimited` resta, sempre falsa.
 2. Attivare il **CAPTCHA** (Turnstile) per tutti gli accessi: serve anche un pezzo nell'app. Rimandato: come farlo è nel documento "cose da fare prima del lancio".
 3. Fatto il 20/12/2026 (`finish-round`); la vecchia `finish_challenge_round` è chiusa dal 24/12/2026.
 
@@ -309,5 +323,5 @@ Come è protetto il server, e cosa resta da fare prima della pubblicazione.
 3. ~~Login (ospiti e mail), profili e amici~~ (fatto, anche il servizio di posta per i codici).
 4. ~~Foto profilo, ricerca amici per nick, serie e salvaserie~~ (fatto).
 5. ~~Profilo degli amici (riepilogo degli studi, privacy)~~ (fatto).
-6. ~~Sfide tra amici, gettoni, storico~~ (fatto). Prima della pubblicazione: togliere `set_challenge_unlimited` e la colonna `unlimited` (debug). Prossimi: avversario casuale e notifiche push "tocca a te" (con la development build); eventualmente correzione delle risposte sul server.
+6. ~~Sfide tra amici, gettoni, storico~~ (fatto). Prossimi: avversario casuale e notifiche push "tocca a te" (con la development build); eventualmente correzione delle risposte sul server.
 7. Google e Apple, con la development build.

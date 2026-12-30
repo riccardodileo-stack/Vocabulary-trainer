@@ -8,7 +8,9 @@
 //
 // The app calls it right after submit_feedback. The feedback is already saved: if the mail
 // can't leave (no network, secrets missing) nothing is lost, it stays in the table.
-// Only the sender of a feedback can have it mailed, and only once (mailed_at).
+// Only the sender of a feedback can have it mailed, and only once (mailed_at). At most MAILS_A_DAY go out
+// in a day, all users together: the same Gmail address sends the login codes, and a few fake accounts
+// could use up its daily quota. The ones left out stay in the tables; the nightly mail says how many.
 //
 // Secrets (Project Settings > Edge Functions > Secrets, or `npx supabase secrets set`):
 //   SMTP_USER    the Gmail address that sends (echowordkeeper@gmail.com)
@@ -26,6 +28,32 @@ const CORS = {
 
 function reply(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
+}
+
+/** Gmail lets about 500 leave in a day: most are kept for the login codes. */
+const MAILS_A_DAY = 100;
+
+type Table = 'feedback' | 'reports' | 'content_reports';
+
+/**
+ * Takes the turn of a mail by writing mailed_at before sending: two calls at once send one mail.
+ * 'full': enough mails for today.
+ */
+async function takeTurn(table: Table, id: string): Promise<'mine' | 'already' | 'full'> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const counts = await Promise.all(
+    (['feedback', 'reports', 'content_reports'] as const).map((name) =>
+      supabase.from(name).select('id', { count: 'exact', head: true }).gt('mailed_at', since)
+    )
+  );
+  if (counts.reduce((sum, { count }) => sum + (count ?? 0), 0) >= MAILS_A_DAY) return 'full';
+  const { data } = await supabase.from(table).update({ mailed_at: new Date().toISOString() }).eq('id', id).is('mailed_at', null).select('id');
+  return data && data.length > 0 ? 'mine' : 'already';
+}
+
+/** The mail did not leave: it can be tried again. */
+async function giveBackTurn(table: Table, id: string): Promise<void> {
+  await supabase.from(table).update({ mailed_at: null }).eq('id', id);
 }
 
 /** Screenshots can be opened from the mail for a week (then from the dashboard). */
@@ -62,13 +90,15 @@ Deno.serve(async (req) => {
         Da gestire in Table Editor → reports (status open → closed). Per rimuovere un contenuto: cambiare il nick,
         togliere la foto o eliminare l'utente da Authentication → Users.<br>${report.created_at} · id ${report.id}
       </p>`;
+    const turn = await takeTurn('reports', report.id);
+    if (turn !== 'mine') return reply({ ok: true, [turn]: true });
     try {
       await send(`Segnalazione: @${report.reported_nickname ?? '?'} (${reasons[report.reason] ?? report.reason})`, html);
     } catch (error) {
       console.error('send report mail', error);
+      await giveBackTurn('reports', report.id);
       return reply({ ok: false, error: 'mail_failed' }, 502);
     }
-    await supabase.from('reports').update({ mailed_at: new Date().toISOString() }).eq('id', report.id);
     return reply({ ok: true });
   }
 
@@ -96,13 +126,15 @@ Deno.serve(async (req) => {
         Le parole della lista integrata sono in app/src/content/wordBank.ts. Gestire in Table Editor → content_reports
         (status open → fixed o rejected).<br>${item.created_at} · id ${item.id}
       </p>`;
+    const turn = await takeTurn('content_reports', item.id);
+    if (turn !== 'mine') return reply({ ok: true, [turn]: true });
     try {
       await send(`Contenuto: ${reason} — ${item.term} (${item.source_lang}→${item.target_lang})`, html);
     } catch (error) {
       console.error('send content mail', error);
+      await giveBackTurn('content_reports', item.id);
       return reply({ ok: false, error: 'mail_failed' }, 502);
     }
-    await supabase.from('content_reports').update({ mailed_at: new Date().toISOString() }).eq('id', item.id);
     return reply({ ok: true });
   }
 
@@ -132,13 +164,15 @@ Deno.serve(async (req) => {
       ${row.created_at} · id ${row.id}
     </p>`;
 
+  const turn = await takeTurn('feedback', row.id);
+  if (turn !== 'mine') return reply({ ok: true, [turn]: true });
   try {
     await send(`Feedback ${stars} da ${who}`, html);
   } catch (error) {
     console.error('send feedback mail', error);
+    await giveBackTurn('feedback', row.id);
     return reply({ ok: false, error: 'mail_failed' }, 502);
   }
 
-  await supabase.from('feedback').update({ mailed_at: new Date().toISOString() }).eq('id', row.id);
   return reply({ ok: true });
 });
