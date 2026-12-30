@@ -1,6 +1,6 @@
 // Form shared by the "new word" and "edit word" screens.
 // Each meaning has its own categories and the word has a kind; both are filled in by themselves
-// while typing (topic network, offline rules, Wiktionary); once the user touches them, their
+// while typing (topic network, offline rules, dictionary); once the user touches them, their
 // choice wins.
 
 import { router } from 'expo-router';
@@ -18,8 +18,8 @@ import { createId, findSameWord, type NewWordInput, type Word } from '@/domain/w
 import { useFocusAfterTransition } from '@/hooks/useFocusAfterTransition';
 import { serverTopicsOf, useServerTopics, type ServerTopics } from '@/hooks/useServerTopics';
 import { useT } from '@/i18n';
-import type { ExampleSentence } from '@/services/tatoeba';
-import { fetchPartOfSpeech } from '@/services/wiktionary';
+import type { FoundExample } from '@/services/examples';
+import { fetchPartOfSpeech } from '@/services/dictionary';
 import { useWordsOfPair } from '@/store/wordStore';
 import { fontSize, iconSize, spacing, touchTarget, useTextScale, useTheme } from '@/theme';
 
@@ -43,7 +43,7 @@ type MeaningDraft = {
   examples: string;
   noteOpen?: boolean;
   examplesOpen?: boolean;
-  /** Topics given to this meaning (by the user, by Wiktionary or saved before). */
+  /** Topics given to this meaning (by the user, by the dictionary or saved before). */
   topics: TopicId[];
   /** The translation `topics` was decided for: when the text changes, suggestions take over. */
   topicsFor: string;
@@ -93,7 +93,7 @@ function draftsFromWord(word: Word | undefined): MeaningDraft[] {
 
 /**
  * Topics found on the phone for a meaning: the user's choice; the ones given for this very
- * translation (Wiktionary, saved word); otherwise the network's suggestion for the current text.
+ * translation (dictionary, saved word); otherwise the network's suggestion for the current text.
  */
 function phoneTopics(draft: MeaningDraft, term: string, pair: LanguagePair, onlyMeaning: boolean): TopicId[] {
   if (draft.topicsByUser || (draft.topicsFor && draft.topicsFor === draft.text.trim())) {
@@ -138,16 +138,16 @@ function inputFromDrafts(
   };
 }
 
-/** Wait after the last key before asking Wiktionary. */
+/** Wait after the last key before asking the dictionary. */
 const DICTIONARY_DELAY_MS = 800;
 
-/** What a Wiktionary answer is about: the word and its first translation. */
+/** What an answer of the dictionary is about: the word and its first translation. */
 function lookupKey(term: string, meanings: string[]): string {
   return `${normalizeText(term)}|${normalizeText(meanings[0] ?? '')}`;
 }
 
 /** The translation the sentence uses, so the example goes under the right meaning. */
-function meaningIndexFor(drafts: MeaningDraft[], sentence: ExampleSentence): number {
+function meaningIndexFor(drafts: MeaningDraft[], sentence: FoundExample): number {
   const translation = normalizeText(sentence.translation);
   const index = drafts.findIndex((draft) => draft.text.trim() && translation.includes(normalizeText(draft.text)));
   return Math.max(index, 0);
@@ -208,7 +208,7 @@ export function WordForm({ pair, initialWord, initialTerm, autoFocus = true, onS
   const [chosenKind, setChosenKind] = useState<PartOfSpeech | null>(
     initialWord?.partOfSpeechSource === 'user' ? initialWord.partOfSpeech : null
   );
-  // Last Wiktionary answer and the word/translation it was for
+  // Last answer of the dictionary and the word/translation it was for
   const [dictionaryKind, setDictionaryKind] = useState<{ key: string; kind: PartOfSpeech } | null>(
     initialWord?.partOfSpeechSource === 'dictionary'
       ? {
@@ -242,7 +242,7 @@ export function WordForm({ pair, initialWord, initialTerm, autoFocus = true, onS
     setDrafts((current) => [...current, draft]);
   };
 
-  const addExample = (sentence: ExampleSentence) => {
+  const addExample = (sentence: FoundExample) => {
     const draft = drafts[meaningIndexFor(drafts, sentence)];
     const example = `${sentence.text} — ${sentence.translation}`;
     const current = draft.examples.trim();
@@ -276,7 +276,7 @@ export function WordForm({ pair, initialWord, initialTerm, autoFocus = true, onS
   const kind = chosenKind ?? fromDictionary ?? guessPartOfSpeech(term, meaningTexts, pair);
   const kindSource = chosenKind ? 'user' : fromDictionary ? 'dictionary' : 'guess';
 
-  // Ask Wiktionary the kind of word, a moment after the user stops typing
+  // Ask the dictionary the kind of word, a moment after the user stops typing
   const firstMeaning = meaningTexts[0] ?? '';
   useEffect(() => {
     if (chosenKind || !term.trim()) {
@@ -303,7 +303,7 @@ export function WordForm({ pair, initialWord, initialTerm, autoFocus = true, onS
 
   /**
    * A meaning found online: in the first empty meaning, or in a new one. `topics` come with
-   * it when Wiktionary says the field ("(medicine) …" -> health).
+   * it when the dictionary says the field ("(medicine) …" -> health).
    */
   const addMeaning = (text: string, topics?: TopicId[]) => {
     const given = topics?.length ? { topics, topicsFor: text.trim() } : {};

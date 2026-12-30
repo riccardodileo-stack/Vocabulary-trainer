@@ -1,14 +1,14 @@
-// Background check of the kind of word (noun, verb…) on Wiktionary.
+// Background check of the kind of word (noun, verb…) in the dictionary (services/dictionary.ts).
 // Words whose kind was only guessed offline (partOfSpeechSource 'guess') are looked up one at a
 // time while the app is open; the result is saved with source 'dictionary', so each word is
 // looked up once. A choice made by hand ('user') is never touched.
 
 import { useEffect } from 'react';
 
-import { fetchPartOfSpeech } from '@/services/wiktionary';
+import { fetchPartOfSpeech } from '@/services/dictionary';
 import { useWordStore } from '@/store/wordStore';
 
-/** Pause between two words: gentle with Wiktionary and with the phone's battery. */
+/** Pause between two words: gentle with the server and with the phone's battery. */
 const PAUSE_MS = 400;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,7 +34,7 @@ export function useWordKindCheck(enabled: boolean) {
             word.meanings.map((meaning) => meaning.text)
           );
           const current = useWordStore.getState().words.find((candidate) => candidate.id === word.id);
-          // Not found on Wiktionary: the guess stays, but it isn't looked up again
+          // Not in the dictionary: the guess stays, but it isn't looked up again
           if (!cancelled && current?.partOfSpeechSource === 'guess') {
             useWordStore.getState().updateWord(word.id, {
               partOfSpeech: kind ?? current.partOfSpeech,
@@ -42,7 +42,7 @@ export function useWordKindCheck(enabled: boolean) {
             });
           }
         } catch {
-          // Offline or Wiktionary unavailable: try again at the next launch
+          // Offline or server unavailable: try again at the next launch
           return;
         }
         await wait(PAUSE_MS);

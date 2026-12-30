@@ -5,9 +5,7 @@ import type { Word } from '@/domain/word';
 import { findSynonym, prefetchSynonyms, resetSynonymsForTests, SYNONYMS_WAITED } from '../synonyms';
 
 const mockSenses = jest.fn<(pair: unknown, term: string) => Promise<{ translations: string[] }[]>>();
-const mockMeanings = jest.fn<(pair: unknown, term: string) => Promise<string[]>>();
-jest.mock('../wiktionary', () => ({ fetchSenses: (pair: unknown, term: string) => mockSenses(pair, term) }));
-jest.mock('../meanings', () => ({ fetchMeanings: (pair: unknown, term: string) => mockMeanings(pair, term) }));
+jest.mock('../dictionary', () => ({ fetchSenses: (pair: unknown, term: string) => mockSenses(pair, term) }));
 jest.mock('../bankExamples', () => ({ BANK_EXAMPLES_TIMEOUT_MS: 3000 }));
 
 const PAIR = { source: 'en', target: 'it' } as const;
@@ -17,13 +15,11 @@ const word = (term: string, meaning: string) =>
 beforeEach(() => {
   resetSynonymsForTests();
   mockSenses.mockReset().mockResolvedValue([]);
-  mockMeanings.mockReset().mockResolvedValue([]);
 });
 
 describe('findSynonym', () => {
-  it('uses Wiktionary and MyMemory, asked once', async () => {
-    mockSenses.mockResolvedValue([{ translations: ['colpo'] }]);
-    mockMeanings.mockResolvedValue(['ictus']);
+  it('uses the translations of the dictionary, asked once', async () => {
+    mockSenses.mockResolvedValue([{ translations: ['colpo'] }, { translations: ['ictus'] }]);
     await prefetchSynonyms(['stroke'], PAIR);
     expect(await findSynonym(word('stroke', 'bracciata'), 'ictus')).toBe('ictus');
     expect(await findSynonym(word('stroke', 'bracciata'), 'colpo')).toBe('colpo');
@@ -32,7 +28,6 @@ describe('findSynonym', () => {
 
   it('uses our own list too, also offline', async () => {
     mockSenses.mockRejectedValue(new Error('offline'));
-    mockMeanings.mockRejectedValue(new Error('offline'));
     expect(await findSynonym(word('Heightened', 'Accresciuto'), 'intensificato')).toBe('intensificato');
     expect(await findSynonym(word('Blunt', 'Diretto'), 'affilato')).toBeNull();
   });

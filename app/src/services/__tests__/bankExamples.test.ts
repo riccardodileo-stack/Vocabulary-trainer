@@ -29,13 +29,13 @@ const mockRpc = jest.fn(async (_name: string, args: { p_ids: string[]; p_langs: 
 }));
 jest.mock('../supabase', () => ({ supabase: { rpc: (name: string, args: never) => mockRpc(name, args) } }));
 
-const mockTatoeba = jest.fn(async () => [{ id: 1, text: 'A sentence from Tatoeba.', translation: 'Una frase.' }]);
-jest.mock('../tatoeba', () => ({ fetchExampleForMeanings: async () => (await mockTatoeba())[0] ?? null }));
+const mockFound = jest.fn(async () => ({ text: 'A sentence found. [Tatoeba #1 bob]', translation: 'Una frase.' }));
+jest.mock('../examples', () => ({ findExample: () => mockFound() }));
 
 beforeEach(() => {
   mockStorage.clear();
   mockRpc.mockClear();
-  mockTatoeba.mockClear();
+  mockFound.mockClear();
   resetBankExamplesForTests();
 });
 
@@ -70,7 +70,7 @@ describe('bank examples', () => {
     expect(hasBankExamples(['chess'], ['en'])).toBe(false);
   });
 
-  it('gives challenge rounds our sentences, and Tatoeba only to the other words', async () => {
+  it('gives challenge rounds the sentence of their built-in word, and looks for one only for the others', async () => {
     expect(WORD_BANK.some((entry) => entry.id === 'chess')).toBe(true);
     const questions: StoredQuestion[] = [
       { bank: 'chess' },
@@ -79,8 +79,8 @@ describe('bank examples', () => {
     ];
     const result = await withExamples(questions, WORD_BANK, { source: 'en', target: 'it' });
     expect(result[0].example).toBe('In chess the queen is the strongest piece.');
-    expect(result[1].example).toBe('A sentence from Tatoeba.');
+    expect(result[1].example).toBe('A sentence found. [Tatoeba #1 bob]');
     expect(result[2].example).toBe('My own example.');
-    expect(mockTatoeba).toHaveBeenCalledTimes(1);
+    expect(mockFound).toHaveBeenCalledTimes(1);
   });
 });

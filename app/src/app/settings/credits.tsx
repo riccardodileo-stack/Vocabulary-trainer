@@ -32,7 +32,7 @@ export default function CreditsScreen() {
                 {t.legal.uses[credit.use]}
               </AppText>
               <AppText variant="small" color="primary" onPress={() => open(credit.licenseUrl)} accessibilityRole="link">
-                {credit.license === 'API' ? t.legal.apiTerms : t.legal.license(credit.license)}
+                {t.legal.license(credit.license)}
               </AppText>
             </View>
           ))}

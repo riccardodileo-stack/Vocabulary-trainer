@@ -10,8 +10,8 @@ export const LEGAL_URLS = {
 } as const;
 
 /**
- * Public copy of the word data derived from CC BY-SA sources (senseTopics.ts, topicModel.ts),
- * required by the share-alike licence. Empty = not published yet. Update it when they are regenerated.
+ * Public copy of the word data derived from CC BY-SA sources (senseTopics.ts, topicModel.ts, the
+ * dictionary and the sentences on the server: design/word-data), required by the share-alike licence. Empty = not published yet. Update it when they are regenerated.
  */
 export const OPEN_DATA_URL = '';
 
@@ -46,13 +46,6 @@ export const DATA_CREDITS = [
     license: 'CC BY 2.0 FR',
     licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/',
     use: 'examples',
-  },
-  {
-    name: 'MyMemory (Translated)',
-    url: 'https://mymemory.translated.net',
-    license: 'API',
-    licenseUrl: 'https://mymemory.translated.net/doc/spec.php',
-    use: 'translations',
   },
 ] as const;
 

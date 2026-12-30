@@ -1,4 +1,4 @@
-// Remembers the answers of the online services (Wiktionary, MyMemory, Tatoeba) on the phone:
+// Remembers the answers of the online services (Wiktionary, Tatoeba) and of the search in our sentences on the phone:
 // the second time a word is looked up the answer is instant, works offline and doesn't count
 // against the services' request limits.
 

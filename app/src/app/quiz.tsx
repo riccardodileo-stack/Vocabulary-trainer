@@ -23,7 +23,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ContentReportSheet } from '@/components/ContentReportSheet';
 import { HeaderButton } from '@/components/HeaderButton';
-import { HighlightedText } from '@/components/HighlightedText';
+import { ExampleCredits, ExampleSentence } from '@/components/ExampleSentence';
 import { ProgressBar } from '@/components/ProgressBar';
 import type { Mastery } from '@/components/MasteryChange';
 import { ReviewBanner } from '@/components/ReviewBanner';
@@ -457,9 +457,10 @@ export default function QuizScreen() {
                 const { sentence, translation } = splitExample(example);
                 return (
                   <View key={example}>
-                    <HighlightedText text={`• ${sentence}`} terms={[question.word.term]} language={pair.source} />
+                    <ExampleSentence text={`• ${sentence}`} terms={[question.word.term]} language={pair.source} credit={false} />
                     {translation ? (
-                      <HighlightedText
+                      <ExampleSentence
+                        credit={false}
                         text={translation}
                         terms={question.word.meanings.map((meaning) => meaning.text)}
                         language={pair.target}
@@ -467,6 +468,7 @@ export default function QuizScreen() {
                         style={styles.translation}
                       />
                     ) : null}
+                    <ExampleCredits texts={[sentence, translation]} />
                   </View>
                 );
               })}

@@ -10,7 +10,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { HeaderButton } from '@/components/HeaderButton';
-import { HighlightedText } from '@/components/HighlightedText';
+import { ExampleCredits, ExampleSentence } from '@/components/ExampleSentence';
 import { Pill } from '@/components/Pill';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -140,10 +140,11 @@ function Examples({ word }: { word: Word }) {
         const { sentence, translation } = splitExample(example);
         return (
           <View key={example}>
-            <HighlightedText text={sentence} terms={[word.term]} language={word.sourceLang} />
+            <ExampleSentence text={sentence} terms={[word.term]} language={word.sourceLang} credit={false} />
             {translation ? (
-              <HighlightedText text={translation} terms={word.meanings.map((meaning) => meaning.text)} language={word.targetLang} color="textMuted" />
+              <ExampleSentence credit={false} text={translation} terms={word.meanings.map((meaning) => meaning.text)} language={word.targetLang} color="textMuted" />
             ) : null}
+            <ExampleCredits texts={[sentence, translation]} link />
           </View>
         );
       })}

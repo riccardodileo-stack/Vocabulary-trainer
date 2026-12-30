@@ -1,22 +1,16 @@
-// Example sentences from Tatoeba (tatoeba.org, free, CC BY licence).
+// Example sentences from Tatoeba (tatoeba.org, free, CC BY 2.0 FR or CC0). Asked only when our own
+// sentences have none (services/examples.ts). Each one carries its number and its author
+// (domain/exampleCredit.ts); a sentence without a clear licence is left out.
 // Docs: https://api.tatoeba.org
 
-import { sentenceForMeanings } from '@/domain/exampleMatch';
+import { withCredit } from '@/domain/exampleCredit';
+import type { ParallelSentence } from '@/domain/exampleMatch';
 import { LANGUAGES, type LanguagePair } from '@/domain/languages';
 
 import { cached } from './netCache';
 
-export type ExampleSentence = {
-  id: number;
-  text: string;
-  translation: string;
-};
-
-type TatoebaSentence = {
-  id: number;
-  text: string;
-  translations: { text: string }[];
-};
+type Licensed = { id: number; text: string; license?: string | null; owner?: string | null };
+type TatoebaSentence = Licensed & { translations: Licensed[] };
 
 const API_URL = 'https://api.tatoeba.org/unstable/sentences';
 
@@ -26,41 +20,24 @@ function exactQuery(term: string): string {
   return `"${words.join(' ')}"`;
 }
 
-/** Sentences looked at to find one with the right meaning. */
+/** Sentences asked for: enough to find one with the right meaning. */
 const CANDIDATES = 30;
 
-/**
- * A short sentence where the word has one of these meanings (its translation contains one of
- * them, see domain/exampleMatch.ts); null when none does: better no example than a misleading one.
- */
-export async function fetchExampleForMeanings(
-  pair: LanguagePair,
-  term: string,
-  meanings: string[]
-): Promise<{ text: string; translation: string } | null> {
-  const key = `tm:${pair.source}:${pair.target}:${term.trim().toLowerCase()}`;
-  const found = await cached(key, async () =>
-    (await search(pair, term, CANDIDATES)).map((sentence) => ({
-      text: sentence.text,
-      translations: sentence.translations.map((item) => item.text),
-    }))
-  );
-  return sentenceForMeanings(found, meanings, pair.target);
-}
+const isFree = (item: Licensed) => item.license === 'CC0 1.0' || item.license === 'CC BY 2.0 FR';
 
-/** Short sentences containing the word, each with a translation in the native language. */
-export async function fetchExampleSentences(pair: LanguagePair, term: string, limit = 3): Promise<ExampleSentence[]> {
-  return cached(`tt:${pair.source}:${pair.target}:${limit}:${term.trim().toLowerCase()}`, () =>
-    loadExampleSentences(pair, term, limit)
-  );
-}
+/** CC0 asks for nothing, but saying where a sentence comes from is right anyway. */
+const credited = (item: Licensed) =>
+  withCredit(item.text.trim(), { id: item.id, author: item.owner ?? '', ...(item.license === 'CC0 1.0' ? { cc0: true as const } : {}) });
 
-async function loadExampleSentences(pair: LanguagePair, term: string, limit: number): Promise<ExampleSentence[]> {
-  return (await search(pair, term, limit)).map((sentence) => ({
-    id: sentence.id,
-    text: sentence.text,
-    translation: sentence.translations[0].text,
-  }));
+/** Short sentences with the word, each with its translations; every text has its credit inside. */
+export async function searchTatoeba(pair: LanguagePair, term: string): Promise<ParallelSentence[]> {
+  // "tc" and not the old keys: the answers saved by older versions have no authors
+  return cached(`tc:${pair.source}:${pair.target}:${term.trim().toLowerCase()}`, async () =>
+    (await search(pair, term, CANDIDATES))
+      .filter(isFree)
+      .map((sentence) => ({ text: credited(sentence), translations: sentence.translations.filter(isFree).map(credited) }))
+      .filter((sentence) => sentence.translations.length > 0)
+  );
 }
 
 async function search({ source, target }: LanguagePair, term: string, limit: number): Promise<TatoebaSentence[]> {
@@ -80,5 +57,5 @@ async function search({ source, target }: LanguagePair, term: string, limit: num
 
   const { data } = (await response.json()) as { data: TatoebaSentence[] };
 
-  return data.filter((sentence) => sentence.translations.length > 0);
+  return data.filter((sentence) => sentence.translations?.length > 0);
 }

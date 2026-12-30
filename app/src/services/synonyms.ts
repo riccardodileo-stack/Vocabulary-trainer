@@ -1,8 +1,8 @@
 // Other right translations of the words of a written quiz, to recognise an answer that is right
-// but not saved with the word (domain/synonyms.ts). From our own list, Wiktionary and MyMemory.
+// but not saved with the word (domain/synonyms.ts). From our own list and our dictionary.
 // They are asked for when the round starts, together with the example sentences and with the same
 // limit (3 s at most, see prefetchBankExamples); what is late goes on in the background.
-// The answers of the two sites stay on the phone for a month (services/netCache.ts).
+// The answers stay on the phone for a month (services/netCache.ts).
 
 import { WORD_BANK, type BankEntry } from '@/content/wordBank';
 import type { LanguageCode, LanguagePair } from '@/domain/languages';
@@ -12,12 +12,11 @@ import { normalizeText, splitSlashOptions } from '@/domain/text';
 import { belongsToPair, type Word } from '@/domain/word';
 
 import { BANK_EXAMPLES_TIMEOUT_MS } from './bankExamples';
-import { fetchMeanings } from './meanings';
-import { fetchSenses, fetchSynonyms } from './wiktionary';
+import { fetchSenses, fetchSynonyms } from './dictionary';
 
 /** Only the first questions are waited for: the others have time to arrive during the quiz. */
 export const SYNONYMS_WAITED = 10;
-/** Words asked for at the same time (kind to free services). */
+/** Words asked for at the same time. */
 const PARALLEL = 4;
 
 /** Requests of this session, by pair and word: the quiz and the check of an answer share them. */
@@ -40,21 +39,20 @@ function ownEntries(language: LanguageCode): Map<string, BankEntry[]> {
   return byWord;
 }
 
-function ownList({ source, target }: LanguagePair, term: string): string[] {
+/** The translations of a word in our own list (none for the words that aren't there). */
+export function ownTranslations({ source, target }: LanguagePair, term: string): string[] {
   return (ownEntries(source).get(normalizeText(term)) ?? []).flatMap((entry) => splitSlashOptions(entry.text[target]));
 }
 
 async function load(pair: LanguagePair, term: string): Promise<string[]> {
-  const [senses, meanings] = await Promise.allSettled([fetchSenses(pair, term), fetchMeanings(pair, term)]);
-  if (senses.status === 'rejected' && meanings.status === 'rejected') {
+  const own = ownTranslations(pair, term);
+  try {
+    return [...own, ...(await fetchSenses(pair, term)).flatMap((group) => group.translations)];
+  } catch {
     // Offline: asked again next time
     requests.delete(keyOf(pair, term));
+    return own;
   }
-  return [
-    ...ownList(pair, term),
-    ...(senses.status === 'fulfilled' ? senses.value.flatMap((group) => group.translations) : []),
-    ...(meanings.status === 'fulfilled' ? meanings.value : []),
-  ];
 }
 
 const keyOf = (pair: LanguagePair, term: string) => `${pair.source}:${pair.target}:${normalizeText(term)}`;

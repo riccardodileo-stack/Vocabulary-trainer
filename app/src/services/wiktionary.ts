@@ -1,5 +1,6 @@
 // Kind of word (noun, verb…) and meanings grouped by sense from Wiktionary (en.wiktionary.org):
-// free, no account needed.
+// free, no account needed. Asked only for the words our own dictionary doesn't have
+// (services/dictionary.ts, the one to use).
 // The English Wiktionary describes words of every language, grouped by language code.
 // Docs: https://en.wiktionary.org/api/rest_v1/#/Page%20content/get_page_definition__term_
 
@@ -22,8 +23,11 @@ import { cached } from './netCache';
 
 const API_URL = 'https://en.wiktionary.org/api/rest_v1/page/definition/';
 
-/** Wikimedia asks apps to say who they are (browsers can't set User-Agent, this header works). */
-const HEADERS = { 'Api-User-Agent': 'EchoWordKeeper/1.0 (Expo app)' };
+/**
+ * Wikimedia asks apps to say who they are and how to reach them (browsers can't set User-Agent, this
+ * header works): https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy
+ */
+const HEADERS = { 'Api-User-Agent': 'EchoWordKeeper/1.0 (echowordkeeper@gmail.com)' };
 
 const KINDS: Record<string, PartOfSpeech> = {
   Noun: 'noun',
@@ -114,7 +118,7 @@ export async function fetchSynonyms(language: LanguageCode, term: string): Promi
 
 /**
  * The meanings of `term` grouped by sense ("stroke": colpo · bracciata · ictus…).
- * Empty when Wiktionary has nothing for this pair or word (the caller falls back to MyMemory).
+ * Empty when Wiktionary has nothing for this pair or word (the caller falls back to our own list).
  * Throws on network errors.
  */
 export async function fetchSenses(pair: LanguagePair, term: string): Promise<SenseGroup[]> {

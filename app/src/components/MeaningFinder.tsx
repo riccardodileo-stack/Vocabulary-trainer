@@ -1,21 +1,19 @@
-// "Find meanings": the translations of the word grouped by sense, from Wiktionary
-// ("stroke": (act of hitting) colpo · (swimming) bracciata · (medicine) ictus…), so the less
-// common meanings aren't lost. When Wiktionary has nothing (or the pair has no English side)
-// the translation memory MyMemory gives a flat list instead. Tapping a translation adds it to
-// the meanings; a sense with a field label ("(medicine)") brings its category along.
+// "Find meanings": the translations of the word grouped by sense, from our dictionary
+// (made from Wiktionary, services/dictionary.ts: "stroke": (act of hitting) colpo · (swimming) bracciata · (medicine) ictus…), so the less
+// common meanings aren't lost. When it has nothing our own list may still know the word. Tapping a translation adds it to the meanings; a sense with a field label ("(medicine)") brings its category along.
 
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { LanguagePair } from '@/domain/languages';
 import { normalizeText } from '@/domain/text';
-import { topicsOfLabel } from '@/domain/topicClassifier';
 import type { TopicId } from '@/domain/topics';
 import { TopicIcon } from './TopicBadge';
-import { glossLabel, type SenseGroup } from '@/domain/wiktionarySenses';
+import type { DictionaryGroup } from '@/domain/dictionary';
 import { useT } from '@/i18n';
-import { fetchMeanings } from '@/services/meanings';
-import { fetchSenses } from '@/services/wiktionary';
+import { fetchSenses } from '@/services/dictionary';
+import { ownTranslations } from '@/services/synonyms';
+
 import { spacing, useTheme } from '@/theme';
 
 import { AddChip } from './AddChip';
@@ -34,12 +32,10 @@ type MeaningFinderProps = {
 /** Senses shown before "Show more". */
 const FIRST_GROUPS = 5;
 
-type Group = SenseGroup & { topics: TopicId[] };
-
 type Result =
   | { status: 'idle' | 'loading' | 'error' }
-  | { status: 'done'; term: string; source: 'wiktionary'; groups: Group[] }
-  | { status: 'done'; term: string; source: 'mymemory'; meanings: string[] };
+  | { status: 'done'; term: string; source: 'dictionary'; groups: DictionaryGroup[] }
+  | { status: 'done'; term: string; source: 'own'; meanings: string[] };
 
 export function MeaningFinder({ pair, term, meanings, onAdd }: MeaningFinderProps) {
   const t = useT();
@@ -51,15 +47,16 @@ export function MeaningFinder({ pair, term, meanings, onAdd }: MeaningFinderProp
     setResult({ status: 'loading' });
     setShowAll(false);
     try {
-      const senses = await fetchSenses(pair, term).catch(() => []);
+      const own = [...new Set(ownTranslations(pair, term.trim()))];
+      // Offline a word of our list still has its translations
+      const senses = await fetchSenses(pair, term).catch((error) => {
+        if (own.length > 0) return [];
+        throw error;
+      });
       if (senses.length > 0) {
-        const groups = senses.map((sense) => {
-          const label = glossLabel(sense.gloss);
-          return { ...sense, topics: label ? topicsOfLabel(label) : [] };
-        });
-        setResult({ status: 'done', term, source: 'wiktionary', groups });
+        setResult({ status: 'done', term, source: 'dictionary', groups: senses });
       } else {
-        setResult({ status: 'done', term, source: 'mymemory', meanings: await fetchMeanings(pair, term) });
+        setResult({ status: 'done', term, source: 'own', meanings: own });
       }
     } catch (error) {
       console.error('Meanings error:', error);
@@ -84,7 +81,7 @@ export function MeaningFinder({ pair, term, meanings, onAdd }: MeaningFinderProp
     );
   };
 
-  const groups = shown?.source === 'wiktionary' ? shown.groups : [];
+  const groups = shown?.source === 'dictionary' ? shown.groups : [];
   const visibleGroups = showAll ? groups : groups.slice(0, FIRST_GROUPS);
 
   return (
@@ -99,7 +96,7 @@ export function MeaningFinder({ pair, term, meanings, onAdd }: MeaningFinderProp
       {result.status === 'loading' ? <ActivityIndicator color={colors.primary} /> : null}
       {result.status === 'error' ? <AppText color="danger">{t.meanings.error}</AppText> : null}
 
-      {shown?.source === 'wiktionary' ? (
+      {shown?.source === 'dictionary' ? (
         <Appear key={shown.term} from="down" style={styles.results}>
           {visibleGroups.map((group, index) => (
             <View
@@ -140,15 +137,10 @@ export function MeaningFinder({ pair, term, meanings, onAdd }: MeaningFinderProp
         </Appear>
       ) : null}
 
-      {shown?.source === 'mymemory' ? (
+      {shown?.source === 'own' ? (
         <Appear key={shown.term} from="down" style={styles.results}>
           {shown.meanings.length === 0 ? <AppText color="textMuted">{t.meanings.none}</AppText> : null}
           <View style={styles.chips}>{shown.meanings.map((meaning) => chip(meaning))}</View>
-          {shown.meanings.length > 0 ? (
-            <AppText variant="small" color="textMuted">
-              {t.meanings.credit}
-            </AppText>
-          ) : null}
         </Appear>
       ) : null}
     </>

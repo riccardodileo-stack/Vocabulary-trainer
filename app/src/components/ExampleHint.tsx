@@ -14,7 +14,7 @@ import { AppText } from './AppText';
 import { Appear } from './Appear';
 import { Button } from './Button';
 import { Card } from './Card';
-import { HighlightedText } from './HighlightedText';
+import { ExampleSentence } from './ExampleSentence';
 
 type ExampleHintProps = {
   /** The sentence (saved, of the round, or from the internet); null = none found. */
@@ -63,7 +63,7 @@ export function ExampleHint({ load, highlight, language, onUse, disabled, hint, 
     return (
       <Appear from="down" exit={false}>
         <Card style={styles.card}>
-          <HighlightedText text={sentence} terms={[highlight]} language={language} />
+          <ExampleSentence text={sentence} terms={[highlight]} language={language} />
           {compact ? null : (
             <AppText variant="small" color="textMuted">
               {usedNote}
